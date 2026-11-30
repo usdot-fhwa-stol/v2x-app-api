@@ -10,10 +10,10 @@ import org.springframework.stereotype.Component;
 import lombok.Data;
 
 /**
- * Default values for whole-level topic variables (for example
- * {@code {subscribeAgency}}) used in provider ACL topic templates, keyed by
- * provider key then variable name. Each variable holds an ordered list of
- * values; comma-separated strings bind to a list:
+ * Default values for {@code {name}} placeholders in provider ACL topic
+ * templates, keyed by provider key then placeholder name. Each placeholder holds
+ * an ordered list of values (for AV, agency names such as {@code DDOT}), not
+ * topics. Comma-separated strings bind to a list:
  *
  * <pre>
  * mqtt:
@@ -23,9 +23,13 @@ import lombok.Data;
  *       "[subscribeAgency]": ${AV_SUBSCRIBE_AGENCIES:DDOT,Raven}
  * </pre>
  *
- * Variable names are camelCase, so they are written in bracket notation to
- * keep their case when bound. These env/yml values are the defaults;
- * per-provider values set through the v3 admin API take precedence.
+ * Spring binds this once at startup from {@code application.yml}, which reads
+ * the environment variables. It is not changed at runtime: per-provider values
+ * set through the v3 admin API are stored in {@code mqtt_provider_topic_variables}
+ * and take precedence over these defaults.
+ * <p>
+ * Placeholder names are camelCase, so they are written in bracket notation to
+ * keep their case when bound.
  */
 @Data
 @Component
@@ -35,9 +39,9 @@ public class MqttTopicProperties {
     private Map<String, Map<String, List<String>>> topicVariables = new LinkedHashMap<>();
 
     /**
-     * @return the configured variables for the provider, or an empty map
+     * @return a copy of the configured variables for the provider, or an empty map
      */
-    public Map<String, List<String>> variablesFor(String providerKey) {
+    public Map<String, List<String>> getTopicVariables(String providerKey) {
         Map<String, List<String>> variables = topicVariables.get(providerKey);
         if (variables == null) {
             return Map.of();

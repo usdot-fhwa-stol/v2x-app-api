@@ -12,11 +12,17 @@ import lombok.NoArgsConstructor;
  * provider ACL topic templates.
  * <p>
  * The token occupies one topic level and expands to the geohash characters
- * separated by {@code /}. Publishing uses the event location's geohash at
- * {@code publishPrecision}. Subscribing uses the device's geohash at
+ * separated by {@code /}. A <em>cell</em> is the area one geohash covers at a
+ * given precision; at precision 7 it is about 153 m x 153 m, and its topic path
+ * is, for example, {@code d/q/c/j/q/c/p}.
+ * <p>
+ * Publishing uses the cell containing the event location, at
+ * {@code publishPrecision}. Subscribing uses the device's cell at
  * {@code subscribePrecision} plus every neighbouring cell within
- * {@code subscribeGridRadius} rings (radius 1 is a 3x3 grid), padding with
- * {@code +} up to {@code levels} when the precision is lower than the level count.
+ * {@code subscribeGridRadius} rings, so the app still receives messages
+ * published just across a cell boundary. Radius 1 is a 3x3 grid: the device's
+ * cell and its 8 neighbours. When the precision is lower than {@code levels},
+ * the remaining levels are padded with {@code +}.
  */
 @Data
 @NoArgsConstructor
@@ -46,7 +52,12 @@ public class GeohashTopicSpec {
     private Integer subscribeGridRadius = DEFAULT_SUBSCRIBE_GRID_RADIUS;
 
     /**
-     * @return the number of geohash cells a subscription covers, (2r+1)^2
+     * Number of geohash cells (the device's cell and its neighbours) the app
+     * subscribes to for each subscribe topic: (2r+1)^2, so 9 for radius 1. A
+     * rule's subscription count is the number of resolved subscribe topics
+     * times this value, which is what {@code subscribeLimit} is checked against.
+     *
+     * @return the number of geohash cells a subscription covers
      */
     public int subscribeCellCount() {
         int side = 2 * subscribeGridRadius + 1;

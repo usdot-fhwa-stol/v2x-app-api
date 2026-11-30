@@ -32,12 +32,12 @@ class MqttTopicPropertiesTest {
         assertEquals(Map.of(
                 "publishAgency", List.of("DDOT"),
                 "subscribeAgency", List.of("DDOT", "Raven")),
-                properties.variablesFor("av"));
+                properties.getTopicVariables("av"));
     }
 
     @Test
     void unknownProviderHasNoVariables() {
-        assertTrue(bind(Map.of()).variablesFor("nmi").isEmpty());
+        assertTrue(bind(Map.of()).getTopicVariables("nmi").isEmpty());
     }
 
     @Test
@@ -50,7 +50,7 @@ class MqttTopicPropertiesTest {
 
         MqttTopicProperties properties = binder.bindOrCreate("mqtt", MqttTopicProperties.class);
 
-        assertEquals(List.of("DDOT"), properties.variablesFor("av").get("publishAgency"));
-        assertEquals(List.of("DDOT", "Raven"), properties.variablesFor("av").get("subscribeAgency"));
+        assertEquals(List.of("DDOT"), properties.getTopicVariables("av").get("publishAgency"));
+        assertEquals(List.of("DDOT", "Raven"), properties.getTopicVariables("av").get("subscribeAgency"));
     }
 }
