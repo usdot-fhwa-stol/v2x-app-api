@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import usdot.v2x.app.api.config.SensitiveRequestPaths;
+
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -159,9 +161,12 @@ public class ErrorLoggingService {
             errorLogData.put("userAgent", request.getHeader("User-Agent"));
             errorLogData.put("clientIp", getClientIpAddress(request));
 
-            // Capture request body for POST/PUT requests
+            // Capture request body for POST/PUT requests, except ones that may carry
+            // secrets
             if ("POST".equalsIgnoreCase(request.getMethod()) || "PUT".equalsIgnoreCase(request.getMethod())) {
-                errorLogData.put("requestBody", getRequestBody(request));
+                errorLogData.put("requestBody", SensitiveRequestPaths.isSensitive(request.getRequestURI())
+                        ? SensitiveRequestPaths.REDACTED
+                        : getRequestBody(request));
             }
         } catch (Exception e) {
             log.debug("Could not add request info to error log", e);

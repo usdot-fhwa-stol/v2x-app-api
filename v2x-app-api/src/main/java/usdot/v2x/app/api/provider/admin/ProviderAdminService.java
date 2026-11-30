@@ -405,7 +405,17 @@ public class ProviderAdminService {
         return port;
     }
 
-    static String normalizeRestBaseUrl(String url) {
+    public static String normalizeRestBaseUrl(String url) {
+        return normalizeHttpUrl("restBaseUrl", url);
+    }
+
+    /**
+     * Validates an absolute http(s) URL with a host and no user info, query or
+     * fragment, and strips trailing slashes.
+     *
+     * @return the normalized URL, or {@code null} when blank
+     */
+    public static String normalizeHttpUrl(String field, String url) {
         String value = strip(url);
         if (value == null) {
             return null;
@@ -414,16 +424,16 @@ public class ProviderAdminService {
         try {
             uri = new URI(value);
         } catch (URISyntaxException e) {
-            throw new IllegalArgumentException("restBaseUrl is not a valid URL", e);
+            throw new IllegalArgumentException(field + " is not a valid URL", e);
         }
         String scheme = uri.getScheme() == null ? null : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!"https".equals(scheme) && !"http".equals(scheme)) {
-            throw new IllegalArgumentException("restBaseUrl must be an http or https URL");
+            throw new IllegalArgumentException(field + " must be an http or https URL");
         }
         if (uri.getHost() == null || uri.getRawUserInfo() != null || uri.getRawQuery() != null
                 || uri.getRawFragment() != null || value.length() > 1024) {
             throw new IllegalArgumentException(
-                    "restBaseUrl must have a host and no user info, query or fragment (at most 1024 characters)");
+                    field + " must have a host and no user info, query or fragment (at most 1024 characters)");
         }
         while (value.endsWith("/")) {
             value = value.substring(0, value.length() - 1);
