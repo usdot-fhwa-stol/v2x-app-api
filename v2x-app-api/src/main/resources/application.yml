@@ -165,6 +165,9 @@ provider:
   credentials:
     encryption-key: ${PROVIDER_CREDENTIALS_ENCRYPTION_KEY:}
     key-version: ${PROVIDER_CREDENTIALS_KEY_VERSION:1}
+  # REST proxy to provider APIs (/prd/v3/providers/{key}/rest/{endpoint})
+  rest-proxy:
+    timeout: ${PROVIDER_REST_PROXY_TIMEOUT:30s}
 
 # Spring Boot Actuator Configuration for Request Monitoring
 management:
