@@ -622,20 +622,55 @@ CREATE OR REPLACE TRIGGER update_mqtt_provider_credentials_updated_at
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- 4) J2735 messageId reference --------------------------------------------------
--- Kept separate from message_types, which is the FK domain for deposit msg_type.
+-- Every current J2735 (2024) DSRCmsgID, 18-50, so topic templates can use any
+-- message type (for example TIM 31 or RTCM 28). The deprecated "-D" IDs (0-17)
+-- and test messages (240-255) are left out. asn1_name is the DSRCmsgID name in
+-- jpo-asn-pojos (DSRCmsgID.named). Kept separate from message_types, which is
+-- the FK domain for deposit msg_type.
 CREATE TABLE IF NOT EXISTS j2735_message_ids (
     code VARCHAR(16) PRIMARY KEY,
     message_id INTEGER NOT NULL UNIQUE,
-    description TEXT
+    asn1_name VARCHAR(64) NOT NULL UNIQUE,
+    description TEXT,
+    CONSTRAINT chk_j2735_message_ids_code CHECK (code ~ '^[A-Z][A-Z0-9]*$'),
+    CONSTRAINT chk_j2735_message_ids_message_id CHECK (message_id BETWEEN 0 AND 32767),
+    CONSTRAINT chk_j2735_message_ids_asn1_name CHECK (asn1_name ~ '^[a-z][A-Za-z0-9]*$')
 );
 
-INSERT INTO j2735_message_ids (code, message_id, description) VALUES
-    ('MAP', 18, 'MAP Data'),
-    ('SPAT', 19, 'Signal Phase and Timing'),
-    ('BSM', 20, 'Basic Safety Message'),
-    ('TIM', 31, 'Traveler Information Message'),
-    ('PSM', 32, 'Personal Safety Message'),
-    ('SDSM', 41, 'Sensor Data Sharing Message')
+INSERT INTO j2735_message_ids (code, message_id, asn1_name, description) VALUES
+    ('MAP', 18, 'mapData', 'MAP Data'),
+    ('SPAT', 19, 'signalPhaseAndTimingMessage', 'Signal Phase and Timing'),
+    ('BSM', 20, 'basicSafetyMessage', 'Basic Safety Message'),
+    ('CSR', 21, 'commonSafetyRequest', 'Common Safety Request'),
+    ('EVA', 22, 'emergencyVehicleAlert', 'Emergency Vehicle Alert'),
+    ('ICA', 23, 'intersectionCollision', 'Intersection Collision Alert'),
+    ('NMEA', 24, 'nmeaCorrections', 'NMEA Corrections'),
+    ('PDM', 25, 'probeDataManagement', 'Probe Data Management'),
+    ('PVD', 26, 'probeVehicleData', 'Probe Vehicle Data'),
+    ('RSA', 27, 'roadSideAlert', 'Road Side Alert'),
+    ('RTCM', 28, 'rtcmCorrections', 'RTCM Corrections'),
+    ('SRM', 29, 'signalRequestMessage', 'Signal Request Message'),
+    ('SSM', 30, 'signalStatusMessage', 'Signal Status Message'),
+    ('TIM', 31, 'travelerInformation', 'Traveler Information Message'),
+    ('PSM', 32, 'personalSafetyMessage', 'Personal Safety Message'),
+    ('RSM', 33, 'roadSafetyMessage', 'Road Safety Message'),
+    ('RWM', 34, 'roadWeatherMessage', 'Road Weather Message'),
+    ('PDCM', 35, 'probeDataConfigMessage', 'Probe Data Config Message'),
+    ('PDRM', 36, 'probeDataReportMessage', 'Probe Data Report Message'),
+    ('TAM', 37, 'tollAdvertisementMessage', 'Toll Advertisement Message'),
+    ('TUM', 38, 'tollUsageMessage', 'Toll Usage Message'),
+    ('TUMACK', 39, 'tollUsageAckMessage', 'Toll Usage Acknowledgement Message'),
+    ('CCM', 40, 'cooperativeControlMessage', 'Cooperative Control Message'),
+    ('SDSM', 41, 'sensorDataSharingMessage', 'Sensor Data Sharing Message'),
+    ('MSCM', 42, 'maneuverSharingAndCoordinatingMessage', 'Maneuver Sharing and Coordinating Message'),
+    ('RGA', 43, 'roadGeometryAndAttributes', 'Road Geometry and Attributes'),
+    ('PSM2', 44, 'personalSafetyMessage2', 'Personal Safety Message 2'),
+    ('TSPAT', 45, 'trafficSignalPhaseAndTiming', 'Traffic Signal Phase and Timing'),
+    ('SCPR', 46, 'signalControlAndPrioritizationRequest', 'Signal Control and Prioritization Request'),
+    ('SCPS', 47, 'signalControlAndPrioritizationStatus', 'Signal Control and Prioritization Status'),
+    ('RUCCM', 48, 'roadUserChargingConfigMessage', 'Road User Charging Config Message'),
+    ('RUCRM', 49, 'roadUserChargingReportMessage', 'Road User Charging Report Message'),
+    ('TLSM', 50, 'trafficLightStatusMessage', 'Traffic Light Status Message')
 ON CONFLICT (code) DO NOTHING;
 
 -- 5) Seed providers and their default ACL rules ---------------------------------

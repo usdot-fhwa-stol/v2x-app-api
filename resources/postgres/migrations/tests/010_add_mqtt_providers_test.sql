@@ -98,8 +98,19 @@ BEGIN
     IF (SELECT message_id FROM j2735_message_ids WHERE code = 'SDSM') <> 41 THEN
         RAISE EXCEPTION 'SDSM must map to messageId 41';
     END IF;
-    IF (SELECT COUNT(*) FROM j2735_message_ids) <> 6 THEN
-        RAISE EXCEPTION 'Expected 6 J2735 message ids';
+    IF NOT EXISTS (SELECT 1 FROM j2735_message_ids
+            WHERE code = 'TIM' AND message_id = 31 AND asn1_name = 'travelerInformation') THEN
+        RAISE EXCEPTION 'TIM must map to messageId 31 / travelerInformation';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM j2735_message_ids
+            WHERE code = 'RTCM' AND message_id = 28 AND asn1_name = 'rtcmCorrections') THEN
+        RAISE EXCEPTION 'RTCM must map to messageId 28 / rtcmCorrections';
+    END IF;
+    -- Every current J2735 (2024) DSRCmsgID, 18-50, and nothing else.
+    IF (SELECT COUNT(*) FROM j2735_message_ids) <> 33
+            OR (SELECT MIN(message_id) FROM j2735_message_ids) <> 18
+            OR (SELECT MAX(message_id) FROM j2735_message_ids) <> 50 THEN
+        RAISE EXCEPTION 'Expected J2735 message ids 18-50 (33 rows)';
     END IF;
 END;
 $$;
@@ -339,6 +350,27 @@ BEGIN
         SELECT id, 'bad', -1, 'x' FROM mqtt_providers WHERE provider_key = 'nmi';
         RAISE EXCEPTION 'Negative topic variable position was accepted';
     EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO j2735_message_ids (code, message_id, asn1_name) VALUES ('rtcm2', 60, 'rtcm2');
+        RAISE EXCEPTION 'Lower-case J2735 code was accepted';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO j2735_message_ids (code, message_id, asn1_name) VALUES ('RTCM2', 28, 'rtcm2');
+        RAISE EXCEPTION 'Duplicate J2735 messageId was accepted';
+    EXCEPTION WHEN unique_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO j2735_message_ids (code, message_id, asn1_name) VALUES ('RTCM2', 60, 'rtcmCorrections');
+        RAISE EXCEPTION 'Duplicate J2735 ASN.1 name was accepted';
+    EXCEPTION WHEN unique_violation THEN
         NULL;
     END;
 END;

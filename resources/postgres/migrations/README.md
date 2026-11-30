@@ -238,11 +238,15 @@ the `/prd/v3/providers` endpoints:
   are returned to the app; REST credentials are used only by the server-side
   REST proxy. Secret columns (`*_enc`) hold AES-256-GCM ciphertext written by
   the API. They are never seeded.
-- `j2735_message_ids`: J2735 `DSRCmsgID` values used in NMI topics: MAP 18,
-  SPAT 19, BSM 20, TIM 31, PSM 32 and SDSM 41. This is a separate table from
-  `message_types`, because `message_types` is the foreign-key domain for
-  deposit `msg_type`, and adding rows there would change which deposits are
-  accepted.
+- `j2735_message_ids`: every current J2735 (2024) `DSRCmsgID`, 18–50, so
+  topic templates can use any message type, for example TIM 31 and RTCM 28
+  alongside the IDs the NMI topics use today (MAP 18, SPAT 19, BSM 20, PSM 32
+  and SDSM 41). Each row has a short `code`, the numeric `message_id`, and
+  `asn1_name`, the `DSRCmsgID` name in jpo-asn-pojos (`rtcmCorrections`). The
+  deprecated `-D` IDs (0–17) and the test messages (240–255) are left out.
+  This is a separate table from `message_types`, because `message_types` is
+  the foreign-key domain for deposit `msg_type`, and adding rows there would
+  change which deposits are accepted.
 
 Seeds:
 
@@ -278,6 +282,8 @@ applies the migration twice and checks:
 - the REST endpoint method, role, name and path checks;
 - one credential set per provider and role;
 - that topic-variable values are ordered, unique and literal levels;
+- the J2735 message IDs (18–50, including TIM 31 and RTCM 28) and their code,
+  ID and ASN.1-name checks;
 - the check, unique and cascade constraints.
 
 Migration 010 creates real tables, so run the test against a throwaway
