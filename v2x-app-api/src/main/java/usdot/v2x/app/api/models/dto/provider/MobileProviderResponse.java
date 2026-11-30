@@ -1,0 +1,68 @@
+package usdot.v2x.app.api.models.dto.provider;
+
+import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+import usdot.v2x.app.api.models.provider.ConnectionSource;
+import usdot.v2x.app.api.models.provider.MqttAuthType;
+
+/**
+ * A provider as listed to the mobile app: how to connect, the payload format,
+ * the REST proxy endpoints the caller may use, and where to fetch ACL rules
+ * and MQTT credentials. Contains no secrets and no upstream URLs.
+ */
+@Data
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@Schema(description = "MQTT provider for the mobile app")
+public class MobileProviderResponse {
+
+    @Schema(example = "av")
+    private String key;
+    @Schema(example = "AV")
+    private String type;
+    @Schema(example = "AV")
+    private String displayName;
+    private Boolean enabled;
+    @Schema(description = "Lower values first", example = "20")
+    private Integer priority;
+    private Mqtt mqtt;
+    @Schema(description = "REST proxy endpoints the caller may use; omitted when there are none")
+    private Rest rest;
+    @Schema(example = "UNSIGNED_UPER")
+    private String payloadFormat;
+    @Schema(example = "/prd/v3/providers/av/acl-rules")
+    private String aclRulesPath;
+    @Schema(description = "Present only when MQTT credentials exist for the caller's role", example = "/prd/v3/providers/av/credentials")
+    private String credentialsPath;
+
+    /** MQTT connection settings. Host, protocol, port and TLS are only set for STATIC providers. */
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class Mqtt {
+        private ConnectionSource connectionSource;
+        private String host;
+        private String protocol;
+        private Integer port;
+        private Boolean tls;
+        @Schema(description = "Omitted for anonymous brokers")
+        private MqttAuthType authType;
+    }
+
+    /** REST proxy endpoints, keyed by name. */
+    @Data
+    public static class Rest {
+        private Map<String, Endpoint> endpoints;
+    }
+
+    /** One REST proxy endpoint. */
+    @Data
+    public static class Endpoint {
+        @Schema(example = "/prd/v3/providers/av/rest/tim")
+        private String path;
+        @Schema(example = "[\"GET\"]")
+        private java.util.List<String> methods;
+    }
+}

@@ -278,12 +278,7 @@ public class RegistrationRestController {
             @ApiResponse(responseCode = "500", description = "Internal server error", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     public Mono<Object> getAcls() {
-        Mono<Object> deviceRoles = registrationApi.getDeviceRoles();
-        EtxProperties.SubscribeFilter subscribeFilter = etxProperties.getAclRules().getSubscribeFilter();
-        if (subscribeFilter.isEnabled()) {
-            return deviceRoles.map(aclRules -> AclRulesFilter.filterSubscribeTopics(aclRules, subscribeFilter));
-        }
-        return deviceRoles;
+        return EtxAclRules.fetch(registrationApi, etxProperties);
     }
 
 }
