@@ -5,10 +5,16 @@ expects.
 
 ## When to apply migrations
 
-- **New databases** need no migrations for 001–008 or 010.
-  [`../init-db.sql`](../init-db.sql) already contains everything from 001–008
-  and 010, plus the `error_logs` table, which has no migration. Docker runs `init-db.sql`
-  only when the PostgreSQL volume is first initialized.
+Each script is numbered (`001_…` to `010_…`; see the [summary](#summary)), and
+the numbers below refer to those scripts.
+
+- **New databases** need no migrations. Docker runs
+  [`../init-db.sql`](../init-db.sql) only when the PostgreSQL volume is first
+  initialized, and that file already creates the full current schema:
+  - everything from migrations 001–008 and 010, plus the `error_logs` table,
+    which has no migration;
+  - the composite `user_limits` constraint that 009 adds, so 009 has nothing to
+    change on a new database.
 - **Existing databases** need every migration that was added after the database
   was created. Apply them before restarting the API on the new version.
   Hibernate's `ddl-auto=update` adds missing tables and columns, but it does not
