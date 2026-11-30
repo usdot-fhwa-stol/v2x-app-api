@@ -462,6 +462,8 @@ The new tables are added by migration `010_add_mqtt_providers.sql`, following th
 
 ## 9. Rollout (Leidos VM)
 
+Step-by-step commands are in the [AV enablement runbook](../AV_ENABLEMENT_RUNBOOK.md).
+
 1. Back up the database.
 2. Add the encryption key and the default publish and subscribe agency lists to the environment.
 3. Deploy the image and apply migration 010.

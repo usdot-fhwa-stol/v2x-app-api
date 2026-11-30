@@ -151,6 +151,13 @@ for result meanings and the full recovery procedure.
    - `MAPBOX_ACCESS_TOKEN`: Mapbox access token
    - `NOAA_GEOMAG_API_TOKEN`: NOAA Geomagnetic API token
 
+   **MQTT Provider Configuration** (see [AV enablement runbook](docs/AV_ENABLEMENT_RUNBOOK.md)):
+   - `PROVIDER_CREDENTIALS_ENCRYPTION_KEY`: Base64 AES-256 key that encrypts provider credentials at rest. Generate with `openssl rand -base64 32` and keep it out of version control. Without it the API still starts, but the credential endpoints and the REST proxy return `503`.
+   - `PROVIDER_CREDENTIALS_KEY_VERSION`: Version stored with each encrypted value (default: `1`). Bump it when you change the key, then re-enter the credentials.
+   - `AV_PUBLISH_AGENCIES`: Comma-separated agencies the app publishes AV messages under (default: `DDOT`). Fills `{publishAgency}` in AV topics.
+   - `AV_SUBSCRIBE_AGENCIES`: Comma-separated agencies the app subscribes to (default: `DDOT,Raven`). Fills `{subscribeAgency}`; several values become `DDOT|Raven`. Values set through the admin API take precedence over both agency variables.
+   - `PROVIDER_REST_PROXY_TIMEOUT`: Upstream timeout for the provider REST proxy (default: `30s`); a slower response returns `504`.
+
    **Logging Configuration:**
    - `KC_LOGGING_LEVEL`: Keycloak logging level (default: `"WARN"`). Options: `"ALL"`, `"FATAL"`, `"OFF"`, `"TRACE"`, `"WARN"`
    - `API_LOGGING_LEVEL`: API logging level (default: `INFO`). Options: `"TRACE"`, `"DEBUG"`, `"INFO"`, `"SUCCESS"`, `"WARNING"`, `"ERROR"`, `"CRITICAL"`
@@ -321,6 +328,21 @@ docker compose -f docker-compose.yml -f docker-compose-lets-encrypt.yml logs -f 
 - `GET /prd/v2/admin/secrets` - Get secret configuration
 - `PUT /prd/v2/admin/secrets` - Update secret configuration
 
+### MQTT Providers (v3)
+Open to `ROLE_USER`, `ROLE_DEPOSITOR` and `ROLE_ADMIN`. See the [design](docs/design/mqtt-providers.md).
+- `GET /prd/v3/providers` - Enabled MQTT providers: connection settings, payload format, available REST proxy endpoints, and ACL rule and credential paths
+- `GET /prd/v3/providers/{key}/acl-rules` - ACL rules with topic variables resolved (ETX returns the same result as `GET /prd/v2/acl-rules`)
+- `GET /prd/v3/providers/{key}/credentials` - MQTT credentials for the caller's role (`Cache-Control: no-store`)
+- `/prd/v3/providers/{key}/rest/{endpoint}/...` - REST proxy to the provider's API, using server-held credentials
+
+### Provider Administration (v3, Admin only)
+- `GET|POST /prd/v3/admin/providers`, `GET|DELETE /prd/v3/admin/providers/{key}` - List, upsert, get and delete providers
+- `POST /prd/v3/admin/providers/{key}/enable|disable` - Enable or disable a provider
+- `GET|POST /prd/v3/admin/providers/{key}/acl-rules`, `DELETE .../acl-rules/{name}` - Validated ACL rules
+- `GET /prd/v3/admin/providers/{key}/topic-variables[/{name}]`, `PUT|DELETE .../topic-variables/{name}` - Topic variable values; DELETE reverts to the environment default
+- `GET|POST /prd/v3/admin/providers/{key}/rest-endpoints`, `DELETE .../rest-endpoints/{name}` - REST proxy allowlist
+- `GET /prd/v3/admin/providers/{key}/credentials[/{role}][?reveal=true]`, `PUT|DELETE .../credentials/{role}` - Per-role credentials, masked unless revealed (reveals are audit-logged)
+
 ### Decode (No Authentication Required)
 - `POST /api/v2/decode/hex` - Decode ASN.1 hex message to JSON
 
@@ -412,6 +434,13 @@ The native library (`libasnapplication.so` / `asnapplication.dll`) is required a
 - Icon metadata and versioning
 - Geohash precision configuration (see [Geohash precision documentation](https://en.wikipedia.org/wiki/Geohash#Digits_and_precision_in_km))
 - Expiration grace periods
+
+### MQTT Providers
+- Runtime configuration of the app's MQTT brokers (ETX, NMI, AV) without app releases
+- Topic templates with server-resolved agency variables and app-expanded geohash paths
+- Per-role credentials, encrypted at rest, with an audited admin reveal
+- REST proxy that keeps provider API credentials on the server
+- Rollout steps: [AV enablement runbook](docs/AV_ENABLEMENT_RUNBOOK.md)
 
 ### Path Management
 - GeoJSON-like path storage
