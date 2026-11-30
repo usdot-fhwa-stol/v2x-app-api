@@ -27,6 +27,8 @@ import java.nio.charset.StandardCharsets;
  * The filter only captures request bodies for POST/PUT requests to API
  * endpoints
  * (paths starting with /prd/, /api/, or /auth/) to minimize memory overhead.
+ * Bodies of requests that may carry secrets ({@link SensitiveRequestPaths}) are
+ * never captured.
  * 
  * <p>
  * The cached body can be retrieved using the static
@@ -45,8 +47,10 @@ public class RequestBodyCaptureFilter implements Filter {
         if (request instanceof HttpServletRequest) {
             HttpServletRequest httpRequest = (HttpServletRequest) request;
 
-            // Only capture body for POST/PUT requests to API endpoints
-            if (isApiRequest(httpRequest) && isPostOrPutRequest(httpRequest)) {
+            // Only capture body for POST/PUT requests to API endpoints, and never
+            // for requests that may carry secrets
+            if (isApiRequest(httpRequest) && isPostOrPutRequest(httpRequest)
+                    && !SensitiveRequestPaths.isSensitive(httpRequest.getRequestURI())) {
                 CachedBodyHttpServletRequest cachedRequest = new CachedBodyHttpServletRequest(httpRequest);
                 chain.doFilter(cachedRequest, response);
             } else {
