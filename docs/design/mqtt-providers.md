@@ -395,7 +395,7 @@ The new tables are added by migration `010_add_mqtt_providers.sql`, following th
 | `mqtt_provider_acl_rules` and topic child tables | Limits, geohash settings, role scoping, publish and subscribe templates |
 | `mqtt_provider_topic_variables` | Admin overrides: an ordered list of values per variable (for example `subscribeAgency` → `DDOT`, `Raven`) |
 | `mqtt_provider_credentials` | One row per (provider, role), with encrypted secrets |
-| `j2735_message_ids` | Reference mapping of message types to the IDs used in NMI topics (BSM 20, PSM 32, TIM 31, SPAT 19, MAP 18, SDSM 41) |
+| `j2735_message_ids` | Reference mapping of every current J2735 (2024) message type, IDs 18–50, to its code, `DSRCmsgID` and jpo-asn-pojos ASN.1 name, so topics can use any type (for example TIM 31 and RTCM 28, as well as the NMI IDs MAP 18, SPAT 19, BSM 20, PSM 32 and SDSM 41) |
 
 **Seed data** is written so that re-running the migration never overwrites admin changes:
 
