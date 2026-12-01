@@ -53,6 +53,17 @@ j2735.codec:
 tim:
   config.file.path: ${TIM_CONFIG_FILE_PATH:/tim_config_files/tim-config.json}
   icons.directory: ${TIM_ICONS_DIRECTORY:/tim_config_files/tim-icons}
+# Default values for {name} placeholders in MQTT provider ACL topic templates, keyed by
+# provider then placeholder. Values set through the v3 admin API take precedence.
+mqtt:
+  topic-variables:
+    av:
+      # Agency names (not topics) that fill the agency level of AV topics:
+      # publishAgency = agencies the app publishes under, subscribeAgency = agencies it listens to.
+      # Several comma-separated values are joined as alternatives, e.g.
+      # MAP/unsigned/J2735/{subscribeAgency}/@ -> MAP/unsigned/J2735/DDOT|Raven/@
+      "[publishAgency]": ${AV_PUBLISH_AGENCIES:DDOT}
+      "[subscribeAgency]": ${AV_SUBSCRIBE_AGENCIES:DDOT,Raven}
 geofence:
   geohash:
     precision: ${GEOFENCE_GEOHASH_PRECISION:7}
