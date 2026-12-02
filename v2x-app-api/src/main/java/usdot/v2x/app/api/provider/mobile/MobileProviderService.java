@@ -87,6 +87,22 @@ public class MobileProviderService {
         return Mono.just(storedRules(provider, callerRoles));
     }
 
+    /**
+     * Builds the ACL rules for a provider whose rules are stored in this API
+     * (every provider except ETX). For each active rule the caller's role may
+     * use, the topic templates are checked against the provider's current
+     * topic variables, then returned with every {@code {name}} variable
+     * replaced (e.g. {@code {subscribeAgency}} becomes {@code DDOT|Raven}). The
+     * geohash token {@code @} is left for the app to expand.
+     *
+     * @param provider    an enabled provider that is not ETX
+     * @param callerRoles the caller's roles, used to skip role-scoped rules
+     * @return the rules the caller may use, in name order
+     * @throws ProviderMisconfiguredException if a rule can no longer be
+     *                                        resolved or no longer fits its
+     *                                        subscribe limit, e.g. after an
+     *                                        environment default changed
+     */
     List<MobileAclRuleResponse> storedRules(MqttProvider provider, Set<ProviderRole> callerRoles) {
         Map<String, List<String>> variables = topicVariableService.effectiveVariables(provider);
         List<MobileAclRuleResponse> rules = new ArrayList<>();
@@ -113,6 +129,18 @@ public class MobileProviderService {
         return rules;
     }
 
+    /**
+     * Converts a provider to the entry shown in {@code GET /prd/v3/providers}.
+     * <ul>
+     * <li>Host, protocol, port and TLS are included only for {@code STATIC}
+     * providers; ETX's app connection comes from {@code POST /prd/v2/connection}.</li>
+     * <li>REST proxy endpoints are listed only when the provider has a REST base
+     * URL, and only those the caller's role may use. Upstream URLs are never
+     * included.</li>
+     * <li>{@code credentialsPath} is set only when MQTT credentials exist for
+     * the caller's role, so the app knows whether to fetch them.</li>
+     * </ul>
+     */
     private MobileProviderResponse toResponse(MqttProvider provider, Set<ProviderRole> callerRoles) {
         String key = provider.getProviderKey();
         MobileProviderResponse response = new MobileProviderResponse();
