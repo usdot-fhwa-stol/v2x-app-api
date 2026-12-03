@@ -69,7 +69,7 @@ public class ProviderAdminService {
     // ---------------------------------------------------------------- providers
 
     public List<MqttProvider> listProviders() {
-        return providerRepository.findAllByIsActiveTrueOrderByPriorityAscProviderKeyAsc();
+        return providerRepository.findAllByIsActiveTrueOrderByProviderKeyAsc();
     }
 
     /**
@@ -115,7 +115,6 @@ public class ProviderAdminService {
 
         provider.setDisplayName(displayName);
         provider.setProviderType(type);
-        provider.setPriority(request.getPriority() == null ? 100 : request.getPriority());
         provider.setEnabled(request.getEnabled() == null || request.getEnabled());
         provider.setConnectionSource(
                 request.getConnectionSource() == null ? ConnectionSource.STATIC : request.getConnectionSource());
