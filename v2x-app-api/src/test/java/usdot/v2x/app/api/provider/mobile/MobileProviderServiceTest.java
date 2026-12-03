@@ -95,23 +95,23 @@ class MobileProviderServiceTest {
     }
 
     @Test
-    void listsEnabledProvidersInPriorityOrderLikeTheDesignExample() throws Exception {
+    void listsEnabledProvidersInKeyOrderLikeTheDesignExample() throws Exception {
         JsonNode providers = new ObjectMapper().valueToTree(service.listProviders(USER));
 
         assertEquals(3, providers.size());
         assertEquals(new ObjectMapper().readTree("""
-                {"key":"etx","type":"ETX","displayName":"ETX","enabled":true,"priority":0,
+                {"key":"etx","type":"ETX","displayName":"ETX","enabled":true,
                  "mqtt":{"connectionSource":"ETX_CONNECTION","authType":"ETX_CERT"},
                  "payloadFormat":"GEO_ROUTED_PROTO_UNSIGNED_UPER","aclRulesPath":"/prd/v3/providers/etx/acl-rules",
                  "registrationPath":"/prd/v3/providers/etx/registration","connectionPath":"/prd/v3/providers/etx/connection"}
-                """), providers.get(0));
+                """), providers.get(1));
         assertEquals(new ObjectMapper().readTree("""
                 {"key":"nmi","type":"NMI","displayName":"OmniTrust National Mobility Interchange","enabled":true,
-                 "priority":10,"mqtt":{"connectionSource":"STATIC","host":"mqtt.us.mobilityinterchange.com",
+                 "mqtt":{"connectionSource":"STATIC","host":"mqtt.us.mobilityinterchange.com",
                  "protocol":"tcp","port":1883,"tls":false},
                  "payloadFormat":"IEEE1609_2_SIGNED_UPER","aclRulesPath":"/prd/v3/providers/nmi/acl-rules"}
-                """), providers.get(1));
-        assertEquals("av", providers.get(2).get("key").asText());
+                """), providers.get(2));
+        assertEquals("av", providers.get(0).get("key").asText());
     }
 
     @Test
@@ -239,7 +239,6 @@ class MobileProviderServiceTest {
         etx.setKey("etx");
         etx.setDisplayName("ETX");
         etx.setType("ETX");
-        etx.setPriority(0);
         etx.setConnectionSource(ConnectionSource.ETX_CONNECTION);
         etx.setMqttAuthType(MqttAuthType.ETX_CERT);
         etx.setPayloadFormat("GEO_ROUTED_PROTO_UNSIGNED_UPER");
@@ -249,7 +248,6 @@ class MobileProviderServiceTest {
         nmi.setKey("nmi");
         nmi.setDisplayName("OmniTrust National Mobility Interchange");
         nmi.setType("NMI");
-        nmi.setPriority(10);
         nmi.setMqttHost("mqtt.us.mobilityinterchange.com");
         nmi.setMqttProtocol("tcp");
         nmi.setMqttPort(1883);
@@ -284,7 +282,6 @@ class MobileProviderServiceTest {
         av.setKey("av");
         av.setDisplayName("AV");
         av.setType("AV");
-        av.setPriority(20);
         av.setMqttHost("v2x.aitoms.net");
         av.setMqttProtocol("tcp");
         av.setMqttPort(1883);

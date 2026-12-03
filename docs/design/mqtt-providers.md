@@ -209,7 +209,6 @@ Null fields are left out. `credentialsPath` appears only when MQTT credentials e
         "type": "ETX",
         "displayName": "ETX",
         "enabled": true,
-        "priority": 0,
         "mqtt": { "connectionSource": "ETX_CONNECTION", "authType": "ETX_CERT" },
         "payloadFormat": "GEO_ROUTED_PROTO_UNSIGNED_UPER",
         "aclRulesPath": "/prd/v3/providers/etx/acl-rules",
@@ -221,7 +220,6 @@ Null fields are left out. `credentialsPath` appears only when MQTT credentials e
         "type": "NMI",
         "displayName": "OmniTrust National Mobility Interchange",
         "enabled": true,
-        "priority": 10,
         "mqtt": { "connectionSource": "STATIC", "host": "mqtt.us.mobilityinterchange.com", "protocol": "tcp", "port": 1883, "tls": false },
         "payloadFormat": "IEEE1609_2_SIGNED_UPER",
         "aclRulesPath": "/prd/v3/providers/nmi/acl-rules"
@@ -231,7 +229,6 @@ Null fields are left out. `credentialsPath` appears only when MQTT credentials e
         "type": "AV",
         "displayName": "AV",
         "enabled": true,
-        "priority": 20,
         "mqtt": { "connectionSource": "STATIC", "host": "v2x.aitoms.net", "protocol": "tcp", "port": 1883, "tls": false, "authType": "USERNAME_PASSWORD" },
         "rest": {
             "endpoints": {
@@ -421,7 +418,7 @@ The new tables are added by migration `010_add_mqtt_providers.sql`, following th
 
 | Table | Purpose |
 |---|---|
-| `mqtt_providers` | Key, type, priority, enabled flag, MQTT connection, payload format, REST base URL and auth type |
+| `mqtt_providers` | Key, type, enabled flag, MQTT connection, payload format, REST base URL and auth type |
 | `mqtt_provider_rest_endpoints` | Proxy allowlist: name, upstream path, allowed methods, roles |
 | `mqtt_provider_acl_rules` and topic child tables | Limits, geohash settings, role scoping, publish and subscribe templates |
 | `mqtt_provider_topic_variables` | Admin overrides: an ordered list of values per variable (for example `subscribeAgency` → `DDOT`, `Raven`) |

@@ -19,7 +19,6 @@ public class ProviderResponse {
     private String key;
     private String displayName;
     private String type;
-    private Integer priority;
     private Boolean enabled;
     private ConnectionSource connectionSource;
     private String mqttHost;
@@ -40,7 +39,6 @@ public class ProviderResponse {
         response.setKey(provider.getProviderKey());
         response.setDisplayName(provider.getDisplayName());
         response.setType(provider.getProviderType());
-        response.setPriority(provider.getPriority());
         response.setEnabled(provider.getEnabled());
         response.setConnectionSource(provider.getConnectionSource());
         response.setMqttHost(provider.getMqttHost());

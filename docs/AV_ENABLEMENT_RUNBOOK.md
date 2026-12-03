@@ -73,7 +73,7 @@ send every field. Keep `"enabled": false` until the end.
 
 ```bash
 curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers" -d '{
-  "key": "av", "displayName": "AV", "type": "AV", "priority": 20, "enabled": false,
+  "key": "av", "displayName": "AV", "type": "AV", "enabled": false,
   "connectionSource": "STATIC", "mqttHost": "v2x.aitoms.net", "mqttProtocol": "tcp", "mqttPort": 1883,
   "tlsEnabled": false, "mqttAuthType": "USERNAME_PASSWORD", "payloadFormat": "UNSIGNED_UPER",
   "restBaseUrl": "<AV REST base URL from the spec>", "restAuthType": "BASIC"

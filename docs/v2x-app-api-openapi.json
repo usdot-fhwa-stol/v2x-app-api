@@ -3530,7 +3530,7 @@
           "Providers"
         ],
         "summary": "List providers",
-        "description": "Enabled providers in priority order: connection settings, payload format, the REST proxy endpoints the caller may use, and where to fetch ACL rules and MQTT credentials. Contains no secrets or upstream URLs.",
+        "description": "Enabled providers in key order: connection settings, payload format, the REST proxy endpoints the caller may use, and where to fetch ACL rules and MQTT credentials. Contains no secrets or upstream URLs.",
         "operationId": "listAvailableProviders",
         "responses": {
           "200": {
@@ -5878,13 +5878,6 @@
             "description": "Provider type: upper-case letters, digits and '_'",
             "example": "AV"
           },
-          "priority": {
-            "type": "integer",
-            "format": "int32",
-            "default": 100,
-            "description": "Lower values are listed first",
-            "example": 20
-          },
           "enabled": {
             "type": "boolean",
             "default": true,
@@ -5970,10 +5963,6 @@
           },
           "type": {
             "type": "string"
-          },
-          "priority": {
-            "type": "integer",
-            "format": "int32"
           },
           "enabled": {
             "type": "boolean"
@@ -6841,12 +6830,6 @@
           },
           "enabled": {
             "type": "boolean"
-          },
-          "priority": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Lower values first",
-            "example": 20
           },
           "mqtt": {
             "$ref": "#/components/schemas/Mqtt"

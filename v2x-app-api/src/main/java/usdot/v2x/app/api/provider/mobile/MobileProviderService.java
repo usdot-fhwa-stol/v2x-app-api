@@ -56,12 +56,12 @@ public class MobileProviderService {
     private final EtxProperties etxProperties;
 
     /**
-     * @return enabled providers in priority order, as the caller sees them
+     * @return enabled providers in key order, as the caller sees them
      */
     public List<MobileProviderResponse> listProviders(Set<ProviderRole> callerRoles) {
         List<MobileProviderResponse> providers = new ArrayList<>();
         for (MqttProvider provider : providerRepository
-                .findAllByIsActiveTrueAndEnabledTrueOrderByPriorityAscProviderKeyAsc()) {
+                .findAllByIsActiveTrueAndEnabledTrueOrderByProviderKeyAsc()) {
             providers.add(toResponse(provider, callerRoles));
         }
         return providers;
@@ -166,7 +166,6 @@ public class MobileProviderService {
         response.setType(provider.getProviderType());
         response.setDisplayName(provider.getDisplayName());
         response.setEnabled(provider.getEnabled());
-        response.setPriority(provider.getPriority());
         response.setPayloadFormat(provider.getPayloadFormat());
         response.setAclRulesPath(BASE_PATH + key + "/acl-rules");
 

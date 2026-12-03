@@ -26,8 +26,6 @@ public class MobileProviderResponse {
     @Schema(example = "AV")
     private String displayName;
     private Boolean enabled;
-    @Schema(description = "Lower values first", example = "20")
-    private Integer priority;
     private Mqtt mqtt;
     @Schema(description = "REST proxy endpoints the caller may use; omitted when there are none")
     private Rest rest;
