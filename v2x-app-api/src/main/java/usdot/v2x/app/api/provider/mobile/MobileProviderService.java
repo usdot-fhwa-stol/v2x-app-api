@@ -88,6 +88,20 @@ public class MobileProviderService {
     }
 
     /**
+     * @return the enabled provider with the key, if its devices register and
+     *         connect through ETX ({@code ETX_CONNECTION})
+     * @throws ProviderNotFoundException if the provider is missing, disabled,
+     *                                   or not an ETX-connection provider
+     */
+    public MqttProvider requireEtxProvider(String key) {
+        return providerRepository.findByProviderKeyAndIsActiveTrue(key)
+                .filter(found -> Boolean.TRUE.equals(found.getEnabled())
+                        && found.getConnectionSource() == ConnectionSource.ETX_CONNECTION)
+                .orElseThrow(() -> new ProviderNotFoundException(
+                        "Provider '" + key + "' has no ETX registration or connection"));
+    }
+
+    /**
      * Builds the ACL rules for a provider whose rules are stored in this API
      * (every provider except ETX). For each active rule the caller's role may
      * use, the topic templates are checked against the provider's current
@@ -133,12 +147,16 @@ public class MobileProviderService {
      * Converts a provider to the entry shown in {@code GET /prd/v3/providers}.
      * <ul>
      * <li>Host, protocol, port and TLS are included only for {@code STATIC}
-     * providers; ETX's app connection comes from {@code POST /prd/v2/connection}.</li>
+     * providers; an {@code ETX_CONNECTION} provider's MQTT URL comes from its
+     * connection endpoint.</li>
      * <li>REST proxy endpoints are listed only when the provider has a REST base
      * URL, and only those the caller's role may use. Upstream URLs are never
      * included.</li>
      * <li>{@code credentialsPath} is set only when MQTT credentials exist for
      * the caller's role, so the app knows whether to fetch them.</li>
+     * <li>{@code registrationPath} and {@code connectionPath} are set only for
+     * {@code ETX_CONNECTION} providers, whose devices get a client certificate
+     * by registering and the MQTT URL by connecting.</li>
      * </ul>
      */
     private MobileProviderResponse toResponse(MqttProvider provider, Set<ProviderRole> callerRoles) {
@@ -162,6 +180,10 @@ public class MobileProviderService {
         }
         mqtt.setAuthType(provider.getMqttAuthType());
         response.setMqtt(mqtt);
+        if (provider.getConnectionSource() == ConnectionSource.ETX_CONNECTION) {
+            response.setRegistrationPath(BASE_PATH + key + "/registration");
+            response.setConnectionPath(BASE_PATH + key + "/connection");
+        }
 
         Map<String, MobileProviderResponse.Endpoint> endpoints = new LinkedHashMap<>();
         if (provider.getRestBaseUrl() != null) {

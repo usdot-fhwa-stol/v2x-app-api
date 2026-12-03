@@ -80,16 +80,17 @@ flowchart LR
 | Provider list: connection settings and payload format | `GET /prd/v3/providers` | ETX, NMI, AV |
 | ACL rules: the topics the app may publish and subscribe to | `GET /prd/v3/providers/{key}/acl-rules` | ETX, NMI, AV |
 | MQTT credentials for the caller's role | `GET /prd/v3/providers/{key}/credentials` | AV. NMI is anonymous, and ETX uses its certificate. |
+| Device registration (returns the client certificate) and connection (returns the MQTT URL) | `/prd/v3/providers/{key}/registration`, `/prd/v3/providers/{key}/connection` | ETX |
 | REST proxy to the provider's REST API | `/prd/v3/providers/{key}/rest/{endpoint}` | AV (TIM) |
 
 **Interactions outside this API:**
-- ETX registration and certificate-based connection keep using the existing v2 endpoints (`/prd/v2/registration` and `/prd/v2/connection`).
+- ETX registration and connection are also available as v3 provider endpoints (above). They use the same code and bodies as `/prd/v2/registration` and `/prd/v2/connection`, which stay for current app builds.
 - There are no other provider-specific interactions.
 - MQTT messages never pass through v2x-app-api. The app connects to each provider's broker directly.
 
 **At startup, the app:**
 1. Lists the providers.
-2. Fetches each provider's ACL rules and, where needed, its MQTT credentials.
+2. Fetches each provider's ACL rules and, where needed, its MQTT credentials. For ETX it registers the device (once, to get its certificate) and calls the connection endpoint to get the broker URL.
 3. Connects to each broker.
 
 ## 4. Topic templates
@@ -180,7 +181,7 @@ When a rule is saved, it is rejected with a 400 if any of these fail:
 
 - **`/prd/v2/**` is unchanged.** Current app builds are unaffected.
 - **New endpoints live under `/prd/v3/**`** and are served by the same application.
-- **ETX reuses the v2 code.** The v3 ETX ACL endpoint calls the same logic as `/prd/v2/acl-rules`, and a test checks that both return the same result.
+- **ETX reuses the v2 code.** The v3 ETX ACL, registration and connection endpoints call the same logic as `/prd/v2/acl-rules`, `/prd/v2/registration` and `/prd/v2/connection`, with the same request and response bodies, and tests check that both versions behave the same. The deprecated `/prd/v2/registration-connection` has no v3 equivalent.
 - **Existing security and request logging already cover `/prd/v3/**`.**
 
 ### 5.2 Mobile endpoints
@@ -192,12 +193,14 @@ These are open to `USER`, `DEPOSITOR` and `ADMIN`.
 | GET | `/prd/v3/providers` | Enabled providers: connection info, payload format, and the proxy endpoints available to the caller. No secrets and no upstream URLs. |
 | GET | `/prd/v3/providers/{key}/acl-rules` | ACL rules in the ETX format plus the geohash settings, with variables resolved. |
 | GET | `/prd/v3/providers/{key}/credentials` | MQTT credentials for the caller's role. Sent with `Cache-Control: no-store`. Returns 404 if the provider has none, as with NMI. |
+| POST, GET, PUT | `/prd/v3/providers/{key}/registration` | ETX only: register a device (device ID and client certificate), check it (`?DeviceID=`), or renew it. Sent with `Cache-Control: no-store`. Returns 404 for providers that are not `ETX_CONNECTION`. |
+| POST | `/prd/v3/providers/{key}/connection` | ETX only: report location and network; returns the MQTT URL. |
 | *varies* | `/prd/v3/providers/{key}/rest/{endpoint}/…` | REST proxy ([section 6](#6-rest-proxy)). |
 
 <details>
 <summary>Example: <code>GET /prd/v3/providers</code></summary>
 
-Null fields are left out. `credentialsPath` appears only when MQTT credentials exist for the caller's role. `rest.endpoints` lists only the proxy endpoints the caller may use. The `tim` endpoint is illustrative: the real endpoints will come from AV's OpenAPI spec.
+Null fields are left out. `credentialsPath` appears only when MQTT credentials exist for the caller's role. `registrationPath` and `connectionPath` appear only for `ETX_CONNECTION` providers. `rest.endpoints` lists only the proxy endpoints the caller may use. The `tim` endpoint is illustrative: the real endpoints will come from AV's OpenAPI spec.
 
 ```json
 [
@@ -209,7 +212,9 @@ Null fields are left out. `credentialsPath` appears only when MQTT credentials e
         "priority": 0,
         "mqtt": { "connectionSource": "ETX_CONNECTION", "authType": "ETX_CERT" },
         "payloadFormat": "GEO_ROUTED_PROTO_UNSIGNED_UPER",
-        "aclRulesPath": "/prd/v3/providers/etx/acl-rules"
+        "aclRulesPath": "/prd/v3/providers/etx/acl-rules",
+        "registrationPath": "/prd/v3/providers/etx/registration",
+        "connectionPath": "/prd/v3/providers/etx/connection"
     },
     {
         "key": "nmi",
@@ -302,6 +307,32 @@ Null fields are left out. `credentialsPath` appears only when MQTT credentials e
     "updatedAt": "2026-11-10T12:00:00Z"
 }
 ```
+</details>
+
+<details>
+<summary>Example: ETX registration and connection</summary>
+
+ETX authenticates devices with a client certificate instead of MQTT credentials. `POST /prd/v3/providers/etx/registration` with `{"ClientType": "Vehicle", "ClientSubtype": "PassengerCar"}` returns the device ID and certificate, sent with `no-store` because it includes the private key:
+
+```json
+{
+    "DeviceID": "f7306888-94c9-478b-a076-bba9378563a9",
+    "Certificate": {
+        "ExpirationTime": "…",
+        "cert.pem": "-----BEGIN CERTIFICATE-----…",
+        "key.pem": "-----BEGIN PRIVATE KEY-----…",
+        "ca.pem": "-----BEGIN CERTIFICATE-----…"
+    }
+}
+```
+
+`POST /prd/v3/providers/etx/connection` with `{"DeviceID": "…", "lat": "42.29", "long": "-83.61", "NetworkType": "non-VZ"}` returns the broker to connect to:
+
+```json
+{ "MqttURL": "…" }
+```
+
+The bodies are the same as the v2 endpoints, so the app can reuse its existing ETX models.
 </details>
 
 ### 5.3 Admin endpoints (`ADMIN` only)

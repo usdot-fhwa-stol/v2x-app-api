@@ -875,6 +875,215 @@
         ]
       }
     },
+    "/prd/v3/providers/{key}/registration": {
+      "get": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Check an ETX device registration",
+        "description": "Returns the registration status and certificate for a device. Same as GET /prd/v2/registration. Sent with Cache-Control: no-store.",
+        "operationId": "checkEtxRegistration",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "DeviceID",
+            "in": "query",
+            "description": "Device ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "f7306888-94c9-478b-a076-bba9378563a9"
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider not found, disabled, or not an ETX-connection provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationCheckResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Renew an ETX device registration",
+        "description": "Renews a registration, e.g. for a new certificate. Same body and behavior as PUT /prd/v2/registration. Sent with Cache-Control: no-store.",
+        "operationId": "renewEtxRegistration",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "retry",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "num_retries",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 5
+            }
+          },
+          {
+            "name": "num_sec_to_sleep",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 15
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationPutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "404": {
+            "description": "Provider not found, disabled, or not an ETX-connection provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Register an ETX device",
+        "description": "Registers a device with ETX and returns its device ID and client certificate (cert.pem, key.pem, ca.pem). Same body and behavior as POST /prd/v2/registration. Sent with Cache-Control: no-store.",
+        "operationId": "registerEtxDevice",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "etx"
+          },
+          {
+            "name": "retry",
+            "in": "query",
+            "description": "Poll a pending registration until it completes",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "num_retries",
+            "in": "query",
+            "description": "Number of polls for a pending registration",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 5
+            }
+          },
+          {
+            "name": "num_sec_to_sleep",
+            "in": "query",
+            "description": "Seconds between polls",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 15
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationPostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Device ID and client certificate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found, disabled, or not an ETX-connection provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v3/admin/providers/{key}/topic-variables/{name}": {
       "get": {
         "tags": [
@@ -1845,6 +2054,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/providers/{key}/connection": {
+      "post": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Connect an ETX device",
+        "description": "Reports the device's location and network and returns the MQTT URL to connect to. Same body and behavior as POST /prd/v2/connection.",
+        "operationId": "connectEtxDevice",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionPostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "404": {
+            "description": "Provider not found, disabled, or not an ETX-connection provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
                 }
               }
             }
@@ -3275,7 +3531,7 @@
         ],
         "summary": "List providers",
         "description": "Enabled providers in priority order: connection settings, payload format, the REST proxy endpoints the caller may use, and where to fetch ACL rules and MQTT credentials. Contains no secrets or upstream URLs.",
-        "operationId": "listProviders_1",
+        "operationId": "listAvailableProviders",
         "responses": {
           "200": {
             "description": "OK",
@@ -4978,6 +5234,46 @@
   },
   "components": {
     "schemas": {
+      "RegistrationPutRequest": {
+        "type": "object",
+        "properties": {
+          "DeviceID": {
+            "type": "string",
+            "description": "Unique identifier for the device to update registration"
+          }
+        },
+        "required": [
+          "DeviceID"
+        ]
+      },
+      "Certificate": {
+        "type": "object",
+        "properties": {
+          "ExpirationTime": {
+            "type": "string"
+          },
+          "cert.pem": {
+            "type": "string"
+          },
+          "key.pem": {
+            "type": "string"
+          },
+          "ca.pem": {
+            "type": "string"
+          }
+        }
+      },
+      "RegistrationResponse": {
+        "type": "object",
+        "properties": {
+          "DeviceID": {
+            "type": "string"
+          },
+          "Certificate": {
+            "$ref": "#/components/schemas/Certificate"
+          }
+        }
+      },
       "TopicVariableResponse": {
         "type": "object",
         "description": "Effective values of a {name} topic variable",
@@ -5106,46 +5402,6 @@
           },
           "updatedBy": {
             "type": "string"
-          }
-        }
-      },
-      "RegistrationPutRequest": {
-        "type": "object",
-        "properties": {
-          "DeviceID": {
-            "type": "string",
-            "description": "Unique identifier for the device to update registration"
-          }
-        },
-        "required": [
-          "DeviceID"
-        ]
-      },
-      "Certificate": {
-        "type": "object",
-        "properties": {
-          "ExpirationTime": {
-            "type": "string"
-          },
-          "cert.pem": {
-            "type": "string"
-          },
-          "key.pem": {
-            "type": "string"
-          },
-          "ca.pem": {
-            "type": "string"
-          }
-        }
-      },
-      "RegistrationResponse": {
-        "type": "object",
-        "properties": {
-          "DeviceID": {
-            "type": "string"
-          },
-          "Certificate": {
-            "$ref": "#/components/schemas/Certificate"
           }
         }
       },
@@ -5511,6 +5767,94 @@
             "type": "string"
           },
           "vendorId": {
+            "type": "string"
+          }
+        }
+      },
+      "RegistrationPostRequest": {
+        "type": "object",
+        "description": "Request model for ETX registration",
+        "properties": {
+          "ClientType": {
+            "type": "string",
+            "description": "Type of client for registration",
+            "enum": [
+              "Vehicle",
+              "VulnerableRoadUser",
+              "TrafficLightController",
+              "InfrastructureSensor",
+              "OnboardSensor",
+              "Software"
+            ]
+          },
+          "ClientSubtype": {
+            "type": "string",
+            "description": "Subtype of client for registration",
+            "enum": [
+              "PassengerCar",
+              "Truck",
+              "Bus",
+              "EmergencyVehicle",
+              "SchoolBus",
+              "MaintenanceVehicle",
+              "Pedestrian",
+              "Bicycle",
+              "Scooter",
+              "Motorcycle",
+              "RoadSideUnit",
+              "Camera",
+              "Lidar",
+              "Radar",
+              "InductiveLoop",
+              "MagneticSensor",
+              "Platform",
+              "Application",
+              "NA"
+            ]
+          }
+        },
+        "required": [
+          "ClientSubtype",
+          "ClientType"
+        ]
+      },
+      "ConnectionPostRequest": {
+        "type": "object",
+        "properties": {
+          "DeviceID": {
+            "type": "string",
+            "description": "Unique identifier for the device"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude coordinate of the device location"
+          },
+          "long": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude coordinate of the device location"
+          },
+          "NetworkType": {
+            "type": "string",
+            "description": "Type of network connection",
+            "enum": [
+              "non-VZ",
+              "VZ"
+            ]
+          }
+        },
+        "required": [
+          "DeviceID",
+          "NetworkType",
+          "lat",
+          "long"
+        ]
+      },
+      "ConnectionResponse": {
+        "type": "object",
+        "properties": {
+          "MqttURL": {
             "type": "string"
           }
         }
@@ -5900,53 +6244,6 @@
           }
         }
       },
-      "RegistrationPostRequest": {
-        "type": "object",
-        "description": "Request model for ETX registration",
-        "properties": {
-          "ClientType": {
-            "type": "string",
-            "description": "Type of client for registration",
-            "enum": [
-              "Vehicle",
-              "VulnerableRoadUser",
-              "TrafficLightController",
-              "InfrastructureSensor",
-              "OnboardSensor",
-              "Software"
-            ]
-          },
-          "ClientSubtype": {
-            "type": "string",
-            "description": "Subtype of client for registration",
-            "enum": [
-              "PassengerCar",
-              "Truck",
-              "Bus",
-              "EmergencyVehicle",
-              "SchoolBus",
-              "MaintenanceVehicle",
-              "Pedestrian",
-              "Bicycle",
-              "Scooter",
-              "Motorcycle",
-              "RoadSideUnit",
-              "Camera",
-              "Lidar",
-              "Radar",
-              "InductiveLoop",
-              "MagneticSensor",
-              "Platform",
-              "Application",
-              "NA"
-            ]
-          }
-        },
-        "required": [
-          "ClientSubtype",
-          "ClientType"
-        ]
-      },
       "RegistrationConnectionPostRequest": {
         "type": "object",
         "properties": {
@@ -6022,14 +6319,6 @@
           },
           "connection": {
             "$ref": "#/components/schemas/ConnectionResponse"
-          }
-        }
-      },
-      "ConnectionResponse": {
-        "type": "object",
-        "properties": {
-          "MqttURL": {
-            "type": "string"
           }
         }
       },
@@ -6283,39 +6572,6 @@
             "description": "Number of geohashes selected"
           }
         }
-      },
-      "ConnectionPostRequest": {
-        "type": "object",
-        "properties": {
-          "DeviceID": {
-            "type": "string",
-            "description": "Unique identifier for the device"
-          },
-          "lat": {
-            "type": "number",
-            "format": "double",
-            "description": "Latitude coordinate of the device location"
-          },
-          "long": {
-            "type": "number",
-            "format": "double",
-            "description": "Longitude coordinate of the device location"
-          },
-          "NetworkType": {
-            "type": "string",
-            "description": "Type of network connection",
-            "enum": [
-              "non-VZ",
-              "VZ"
-            ]
-          }
-        },
-        "required": [
-          "DeviceID",
-          "NetworkType",
-          "lat",
-          "long"
-        ]
       },
       "ConfigurationClearGeofence": {
         "type": "object",
@@ -6611,6 +6867,16 @@
             "type": "string",
             "description": "Present only when MQTT credentials exist for the caller's role",
             "example": "/prd/v3/providers/av/credentials"
+          },
+          "registrationPath": {
+            "type": "string",
+            "description": "ETX_CONNECTION providers only: register a device to get its client certificate",
+            "example": "/prd/v3/providers/etx/registration"
+          },
+          "connectionPath": {
+            "type": "string",
+            "description": "ETX_CONNECTION providers only: report location and network to get the MQTT URL",
+            "example": "/prd/v3/providers/etx/connection"
           }
         }
       },
@@ -6655,6 +6921,55 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/Endpoint"
             }
+          }
+        }
+      },
+      "RegistrationCheckResponse": {
+        "type": "object",
+        "properties": {
+          "DeviceID": {
+            "type": "string"
+          },
+          "Certificate": {
+            "$ref": "#/components/schemas/Certificate"
+          },
+          "ClientSubtype": {
+            "type": "string",
+            "enum": [
+              "PassengerCar",
+              "Truck",
+              "Bus",
+              "EmergencyVehicle",
+              "SchoolBus",
+              "MaintenanceVehicle",
+              "Pedestrian",
+              "Bicycle",
+              "Scooter",
+              "Motorcycle",
+              "RoadSideUnit",
+              "Camera",
+              "Lidar",
+              "Radar",
+              "InductiveLoop",
+              "MagneticSensor",
+              "Platform",
+              "Application",
+              "NA"
+            ]
+          },
+          "ClientType": {
+            "type": "string",
+            "enum": [
+              "Vehicle",
+              "VulnerableRoadUser",
+              "TrafficLightController",
+              "InfrastructureSensor",
+              "OnboardSensor",
+              "Software"
+            ]
+          },
+          "VendorID": {
+            "type": "string"
           }
         }
       },
@@ -6780,55 +7095,6 @@
             "type": "string"
           },
           "noaa_geomag_api_token": {
-            "type": "string"
-          }
-        }
-      },
-      "RegistrationCheckResponse": {
-        "type": "object",
-        "properties": {
-          "DeviceID": {
-            "type": "string"
-          },
-          "Certificate": {
-            "$ref": "#/components/schemas/Certificate"
-          },
-          "ClientSubtype": {
-            "type": "string",
-            "enum": [
-              "PassengerCar",
-              "Truck",
-              "Bus",
-              "EmergencyVehicle",
-              "SchoolBus",
-              "MaintenanceVehicle",
-              "Pedestrian",
-              "Bicycle",
-              "Scooter",
-              "Motorcycle",
-              "RoadSideUnit",
-              "Camera",
-              "Lidar",
-              "Radar",
-              "InductiveLoop",
-              "MagneticSensor",
-              "Platform",
-              "Application",
-              "NA"
-            ]
-          },
-          "ClientType": {
-            "type": "string",
-            "enum": [
-              "Vehicle",
-              "VulnerableRoadUser",
-              "TrafficLightController",
-              "InfrastructureSensor",
-              "OnboardSensor",
-              "Software"
-            ]
-          },
-          "VendorID": {
             "type": "string"
           }
         }

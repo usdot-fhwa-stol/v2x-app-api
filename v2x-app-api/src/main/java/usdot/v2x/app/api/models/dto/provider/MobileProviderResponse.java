@@ -37,6 +37,10 @@ public class MobileProviderResponse {
     private String aclRulesPath;
     @Schema(description = "Present only when MQTT credentials exist for the caller's role", example = "/prd/v3/providers/av/credentials")
     private String credentialsPath;
+    @Schema(description = "ETX_CONNECTION providers only: register a device to get its client certificate", example = "/prd/v3/providers/etx/registration")
+    private String registrationPath;
+    @Schema(description = "ETX_CONNECTION providers only: report location and network to get the MQTT URL", example = "/prd/v3/providers/etx/connection")
+    private String connectionPath;
 
     /** MQTT connection settings. Host, protocol, port and TLS are only set for STATIC providers. */
     @Data
