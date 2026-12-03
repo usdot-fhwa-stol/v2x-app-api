@@ -16,7 +16,7 @@ public interface MqttProviderRepository extends JpaRepository<MqttProvider, Long
 
     Optional<MqttProvider> findByProviderKeyAndIsActiveTrue(String providerKey);
 
-    List<MqttProvider> findAllByIsActiveTrueOrderByPriorityAscProviderKeyAsc();
+    List<MqttProvider> findAllByIsActiveTrueOrderByProviderKeyAsc();
 
-    List<MqttProvider> findAllByIsActiveTrueAndEnabledTrueOrderByPriorityAscProviderKeyAsc();
+    List<MqttProvider> findAllByIsActiveTrueAndEnabledTrueOrderByProviderKeyAsc();
 }
