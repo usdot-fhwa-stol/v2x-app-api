@@ -80,7 +80,6 @@ class ProviderAdminServiceTest {
     @Test
     void createsProviderWithDefaults() {
         ProviderRequest request = avRequest();
-        request.setPriority(null);
         request.setEnabled(null);
         request.setConnectionSource(null);
         request.setTlsEnabled(null);
@@ -89,7 +88,6 @@ class ProviderAdminServiceTest {
 
         MqttProvider saved = service.upsertProvider(request, "admin");
 
-        assertEquals(100, saved.getPriority());
         assertTrue(saved.getEnabled());
         assertEquals(ConnectionSource.STATIC, saved.getConnectionSource());
         assertFalse(saved.getTlsEnabled());
@@ -363,7 +361,6 @@ class ProviderAdminServiceTest {
         request.setKey("av");
         request.setDisplayName("AV");
         request.setType("AV");
-        request.setPriority(20);
         request.setEnabled(true);
         request.setConnectionSource(ConnectionSource.STATIC);
         request.setMqttHost("v2x.aitoms.net");

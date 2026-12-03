@@ -23,9 +23,6 @@ public class ProviderRequest {
     @Schema(description = "Provider type: upper-case letters, digits and '_'", example = "AV", requiredMode = Schema.RequiredMode.REQUIRED)
     private String type;
 
-    @Schema(description = "Lower values are listed first", example = "20", defaultValue = "100")
-    private Integer priority;
-
     @Schema(description = "Whether the app should use the provider", defaultValue = "true")
     private Boolean enabled;
 

@@ -24,7 +24,6 @@ CREATE TABLE IF NOT EXISTS mqtt_providers (
     provider_key VARCHAR(64) NOT NULL UNIQUE,
     display_name VARCHAR(255) NOT NULL,
     provider_type VARCHAR(32) NOT NULL,
-    priority INTEGER NOT NULL DEFAULT 100,
     enabled BOOLEAN NOT NULL DEFAULT TRUE,
     -- STATIC: host/port below; ETX_CONNECTION: app uses POST /prd/v2/connection
     connection_source VARCHAR(32) NOT NULL DEFAULT 'STATIC',
@@ -53,7 +52,7 @@ CREATE TABLE IF NOT EXISTS mqtt_providers (
     )
 );
 
-CREATE INDEX IF NOT EXISTS idx_mqtt_providers_active_enabled ON mqtt_providers(is_active, enabled, priority);
+CREATE INDEX IF NOT EXISTS idx_mqtt_providers_active_enabled ON mqtt_providers(is_active, enabled);
 
 CREATE OR REPLACE TRIGGER update_mqtt_providers_updated_at
     BEFORE UPDATE ON mqtt_providers
@@ -260,19 +259,19 @@ DECLARE
     v_provider_id BIGINT;
     v_rule_id BIGINT;
 BEGIN
-    INSERT INTO mqtt_providers (provider_key, display_name, provider_type, priority, enabled,
+    INSERT INTO mqtt_providers (provider_key, display_name, provider_type, enabled,
             connection_source, mqtt_auth_type, payload_format, created_by, updated_by)
-    VALUES ('etx', 'ETX', 'ETX', 0, TRUE,
+    VALUES ('etx', 'ETX', 'ETX', TRUE,
             'ETX_CONNECTION', 'ETX_CERT', 'GEO_ROUTED_PROTO_UNSIGNED_UPER', 'migration-010', 'migration-010')
     ON CONFLICT (provider_key) DO NOTHING;
     -- ETX ACL rules come from ETX itself (GET /prd/v2/acl-rules); nothing to seed.
 
     -- NMI: v1/g32/{geohash}/{messageId}. Subscribe TIM|SPAT|MAP|SDSM over a
     -- 3x3 grid = 4 x 9 = 36 subscriptions.
-    INSERT INTO mqtt_providers (provider_key, display_name, provider_type, priority, enabled,
+    INSERT INTO mqtt_providers (provider_key, display_name, provider_type, enabled,
             connection_source, mqtt_host, mqtt_protocol, mqtt_port, tls_enabled,
             payload_format, created_by, updated_by)
-    VALUES ('nmi', 'OmniTrust National Mobility Interchange', 'NMI', 10, TRUE,
+    VALUES ('nmi', 'OmniTrust National Mobility Interchange', 'NMI', TRUE,
             'STATIC', 'mqtt.us.mobilityinterchange.com', 'tcp', 1883, FALSE,
             'IEEE1609_2_SIGNED_UPER', 'migration-010', 'migration-010')
     ON CONFLICT (provider_key) DO NOTHING
@@ -298,10 +297,10 @@ BEGIN
     -- an admin configures those from AV's API spec, enters credentials, then
     -- enables it.
     v_provider_id := NULL;
-    INSERT INTO mqtt_providers (provider_key, display_name, provider_type, priority, enabled,
+    INSERT INTO mqtt_providers (provider_key, display_name, provider_type, enabled,
             connection_source, mqtt_host, mqtt_protocol, mqtt_port, tls_enabled, mqtt_auth_type,
             payload_format, created_by, updated_by)
-    VALUES ('av', 'AV', 'AV', 20, FALSE,
+    VALUES ('av', 'AV', 'AV', FALSE,
             'STATIC', 'v2x.aitoms.net', 'tcp', 1883, FALSE, 'USERNAME_PASSWORD',
             'UNSIGNED_UPER', 'migration-010', 'migration-010')
     ON CONFLICT (provider_key) DO NOTHING

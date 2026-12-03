@@ -204,7 +204,7 @@ Adds the MQTT provider configuration that the mobile app pulls at runtime from
 the `/prd/v3/providers` endpoints:
 
 - `mqtt_providers`: one row per broker. It holds:
-  - key, display name, type and priority;
+  - key, display name and type;
   - how to connect: `connection_source` (`STATIC` host/protocol/port, or
     `ETX_CONNECTION`, meaning the app keeps using `POST /prd/v2/connection`);
   - TLS, MQTT auth type and payload format;
