@@ -719,7 +719,7 @@ BEGIN
     INSERT INTO mqtt_providers (provider_key, display_name, provider_type, enabled,
             connection_source, mqtt_auth_type, payload_format, created_by, updated_by)
     VALUES ('etx', 'ETX', 'ETX', TRUE,
-            'ETX_CONNECTION', 'ETX_CERT', 'GEO_ROUTED_PROTO_UNSIGNED_UPER', 'migration-010', 'migration-010')
+            'ETX_CONNECTION', 'CLIENT_CERT', 'GEO_ROUTED_PROTO_UNSIGNED_UPER', 'migration-010', 'migration-010')
     ON CONFLICT (provider_key) DO NOTHING;
     -- ETX ACL rules come from ETX itself (GET /prd/v2/acl-rules); nothing to seed.
 
