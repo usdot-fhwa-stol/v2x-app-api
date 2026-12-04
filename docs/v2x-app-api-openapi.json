@@ -5960,8 +5960,10 @@
           },
           "mqttAuthType": {
             "type": "string",
-            "description": "MQTT authentication; omit for anonymous",
+            "default": "NONE",
+            "description": "MQTT authentication: NONE (anonymous), USERNAME_PASSWORD or CLIENT_CERT",
             "enum": [
+              "NONE",
               "USERNAME_PASSWORD",
               "CLIENT_CERT"
             ],
@@ -6035,6 +6037,7 @@
           "mqttAuthType": {
             "type": "string",
             "enum": [
+              "NONE",
               "USERNAME_PASSWORD",
               "CLIENT_CERT"
             ]
@@ -7018,6 +7021,7 @@
             "type": "string",
             "description": "Omitted for anonymous brokers",
             "enum": [
+              "NONE",
               "USERNAME_PASSWORD",
               "CLIENT_CERT"
             ]
