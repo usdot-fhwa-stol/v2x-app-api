@@ -182,8 +182,16 @@ Each message topic has:
 
 - a **direction**, `PUBLISH` or `SUBSCRIBE`, and a J2735 **message type** from `j2735_message_ids` (one topic per provider, direction and type);
 - a **topic template**, in the same syntax as the ACL rules;
-- a **payload format**, defaulting to the provider's (`UNSIGNED_UPER` for AV);
+- a **payload format**, defaulting to the provider's (see below);
 - a **payload encoding**: `BINARY` for the encoded bytes as-is, or `HEX` for the bytes as a hex string. AV writes some topics each way, so this is set per message, and every seeded topic starts as `BINARY`.
+
+The payload format says how the J2735 `MessageFrame` (always UPER-encoded) is packaged. It is an enum, set on every provider and optionally overridden per message topic; any other value is rejected with a 400:
+
+| Value | Packaging | Seeded for |
+|---|---|---|
+| `UNSIGNED_UPER` | The UPER `MessageFrame` on its own, unsigned | AV |
+| `IEEE1609_2_SIGNED_UPER` | The UPER `MessageFrame` inside a signed IEEE 1609.2 message | NMI |
+| `GEO_ROUTED_PROTO_UNSIGNED_UPER` | The unsigned UPER `MessageFrame` inside ETX's geo-routed protobuf message | ETX |
 
 When an admin saves a message topic, it is rejected with a 400 unless:
 
@@ -434,7 +442,7 @@ The new tables are added by migration `010_add_mqtt_providers.sql`, following th
 
 | Table | Purpose |
 |---|---|
-| `mqtt_providers` | Key, type, enabled flag, MQTT connection, payload format, REST base URL and auth type |
+| `mqtt_providers` | Key, type, enabled flag, MQTT connection, payload format (`UNSIGNED_UPER`, `IEEE1609_2_SIGNED_UPER` or `GEO_ROUTED_PROTO_UNSIGNED_UPER`), REST base URL and auth type |
 | `mqtt_provider_rest_endpoints` | Proxy allowlist: name, upstream path, allowed methods, roles |
 | `mqtt_provider_acl_rules` and topic child tables | Limits, geohash settings, role scoping, publish and subscribe templates |
 | `mqtt_provider_topic_variables` | Admin overrides: an ordered list of values per variable (for example `subscribeAgency` → `DDOT`, `Raven`) |
