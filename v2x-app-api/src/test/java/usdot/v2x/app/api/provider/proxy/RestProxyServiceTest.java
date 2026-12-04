@@ -369,9 +369,11 @@ class RestProxyServiceTest {
         return Base64.getEncoder().encodeToString(value.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** A request the stub upstream received (a record, so it has no body). */
     private record Recorded(String method, String uri, com.sun.net.httpserver.Headers headers, String body) {
     }
 
+    /** What the stub upstream sends back, after an optional delay (a record, so it has no body). */
     private record Reply(int status, String body, Map<String, String> headers, long delayMillis) {
     }
 }
