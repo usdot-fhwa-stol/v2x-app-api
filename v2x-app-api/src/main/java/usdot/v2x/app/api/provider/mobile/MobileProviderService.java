@@ -17,24 +17,33 @@ import usdot.v2x.app.api.etx.registration.EtxAclRules;
 import usdot.v2x.app.api.etx.registration.RegistrationApi;
 import usdot.v2x.app.api.models.dto.provider.GeohashTopicSpec;
 import usdot.v2x.app.api.models.dto.provider.MobileAclRuleResponse;
+import usdot.v2x.app.api.models.dto.provider.MobileMessageTopicsResponse;
 import usdot.v2x.app.api.models.dto.provider.MobileProviderResponse;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
+import usdot.v2x.app.api.models.provider.J2735MessageId;
+import usdot.v2x.app.api.models.provider.MessageTopicDirection;
 import usdot.v2x.app.api.models.provider.MqttProvider;
 import usdot.v2x.app.api.models.provider.MqttProviderAclRule;
+import usdot.v2x.app.api.models.provider.MqttProviderMessageTopic;
 import usdot.v2x.app.api.models.provider.MqttProviderRestEndpoint;
 import usdot.v2x.app.api.models.provider.ProviderRole;
+import usdot.v2x.app.api.provider.MessageTopicCoverage;
+import usdot.v2x.app.api.provider.MessageTopicCoverage.ResolvedRule;
 import usdot.v2x.app.api.provider.ProviderMisconfiguredException;
 import usdot.v2x.app.api.provider.ProviderNotFoundException;
 import usdot.v2x.app.api.provider.TopicTemplateResolver;
 import usdot.v2x.app.api.provider.TopicTemplateValidator;
 import usdot.v2x.app.api.provider.TopicVariableService;
 import usdot.v2x.app.api.provider.credentials.ProviderCredentialService;
+import usdot.v2x.app.api.repositories.provider.J2735MessageIdRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderAclRuleRepository;
+import usdot.v2x.app.api.repositories.provider.MqttProviderMessageTopicRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderRestEndpointRepository;
 
 /**
- * Builds the provider list and ACL rules served to the mobile app. Only
+ * Builds the provider list, ACL rules and message topics served to the mobile
+ * app. Only
  * enabled providers are visible. ETX ACL rules come from Thingspace through
  * the same code as {@code GET /prd/v2/acl-rules}; other providers' rules come
  * from the database, filtered by the caller's roles, with topic variables
@@ -50,6 +59,8 @@ public class MobileProviderService {
     private final MqttProviderRepository providerRepository;
     private final MqttProviderAclRuleRepository aclRuleRepository;
     private final MqttProviderRestEndpointRepository restEndpointRepository;
+    private final MqttProviderMessageTopicRepository messageTopicRepository;
+    private final J2735MessageIdRepository j2735MessageIdRepository;
     private final TopicVariableService topicVariableService;
     private final ProviderCredentialService credentialService;
     private final RegistrationApi registrationApi;
@@ -78,13 +89,76 @@ public class MobileProviderService {
      *                                        limit
      */
     public Mono<Object> aclRules(String key, Set<ProviderRole> callerRoles) {
-        MqttProvider provider = providerRepository.findByProviderKeyAndIsActiveTrue(key)
-                .filter(found -> Boolean.TRUE.equals(found.getEnabled()))
-                .orElseThrow(() -> new ProviderNotFoundException("Provider '" + key + "' not found"));
+        MqttProvider provider = requireEnabledProvider(key);
         if (provider.getConnectionSource() == ConnectionSource.ETX_CONNECTION) {
             return EtxAclRules.fetch(registrationApi, etxProperties);
         }
         return Mono.just(storedRules(provider, callerRoles));
+    }
+
+    /**
+     * Builds the topic, payload format and payload encoding for each message
+     * type the caller may publish or subscribe to, with variables resolved.
+     * For providers other than ETX, only topics allowed by the caller's ACL
+     * rules are returned, so the app never gets a topic the broker would
+     * reject. ETX topics are returned as stored, because its rules come from
+     * Thingspace.
+     *
+     * @throws ProviderNotFoundException      if the provider is missing or
+     *                                        disabled
+     * @throws ProviderMisconfiguredException if a rule or message topic can't
+     *                                        be resolved
+     */
+    public MobileMessageTopicsResponse messageTopics(String key, Set<ProviderRole> callerRoles) {
+        MqttProvider provider = requireEnabledProvider(key);
+        boolean etx = provider.getConnectionSource() == ConnectionSource.ETX_CONNECTION;
+        List<ResolvedRule> rules = new ArrayList<>();
+        if (!etx) {
+            for (MobileAclRuleResponse rule : storedRules(provider, callerRoles)) {
+                rules.add(new ResolvedRule(rule.getName(), rule.getPublish(), rule.getSubscribe(),
+                        rule.getGeohash().getSymbol()));
+            }
+        }
+        Map<String, List<String>> variables = topicVariableService.effectiveVariables(provider);
+        Map<String, J2735MessageId> messageIds = new LinkedHashMap<>();
+        j2735MessageIdRepository.findAll().forEach(id -> messageIds.put(id.getCode(), id));
+
+        MobileMessageTopicsResponse response = new MobileMessageTopicsResponse();
+        response.setProvider(key);
+        for (MqttProviderMessageTopic topic : messageTopicRepository
+                .findAllByProviderIdOrderByDirectionAscMessageCodeAsc(provider.getId())) {
+            String resolved;
+            try {
+                resolved = MessageTopicCoverage.resolve(topic, variables);
+            } catch (IllegalArgumentException e) {
+                log.error("Message topic {} {} for provider '{}' can't be served: {}", topic.getDirection(),
+                        topic.getMessageCode(), key, e.getMessage());
+                throw new ProviderMisconfiguredException("Message topics for provider '" + key
+                        + "' are misconfigured; an administrator must fix " + topic.getDirection() + " "
+                        + topic.getMessageCode(), e);
+            }
+            if (!etx && !MessageTopicCoverage.covered(topic.getDirection(), resolved, rules)) {
+                log.debug("Message topic {} {} for provider '{}' is not allowed for roles {}", topic.getDirection(),
+                        topic.getMessageCode(), key, callerRoles);
+                continue;
+            }
+            MobileMessageTopicsResponse.MessageTopic entry = new MobileMessageTopicsResponse.MessageTopic();
+            entry.setMessageType(topic.getMessageCode());
+            J2735MessageId messageId = messageIds.get(topic.getMessageCode());
+            entry.setMessageId(messageId == null ? null : messageId.getMessageId());
+            entry.setTopic(resolved);
+            entry.setPayloadFormat(topic.effectivePayloadFormat(provider));
+            entry.setPayloadEncoding(topic.getPayloadEncoding());
+            (topic.getDirection() == MessageTopicDirection.PUBLISH ? response.getPublish() : response.getSubscribe())
+                    .add(entry);
+        }
+        return response;
+    }
+
+    private MqttProvider requireEnabledProvider(String key) {
+        return providerRepository.findByProviderKeyAndIsActiveTrue(key)
+                .filter(found -> Boolean.TRUE.equals(found.getEnabled()))
+                .orElseThrow(() -> new ProviderNotFoundException("Provider '" + key + "' not found"));
     }
 
     /**
@@ -150,6 +224,7 @@ public class MobileProviderService {
         response.setEnabled(provider.getEnabled());
         response.setPayloadFormat(provider.getPayloadFormat());
         response.setAclRulesPath(BASE_PATH + key + "/acl-rules");
+        response.setMessageTopicsPath(BASE_PATH + key + "/message-topics");
 
         MobileProviderResponse.Mqtt mqtt = new MobileProviderResponse.Mqtt();
         mqtt.setConnectionSource(provider.getConnectionSource());
