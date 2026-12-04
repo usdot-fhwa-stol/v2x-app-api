@@ -99,7 +99,7 @@ flowchart LR
 - They are replaced before anything is sent to a broker: the API substitutes `{name}`, and the app expands `@`.
 - Brokers only ever see the provider's real topic names.
 
-For example, the template `MAP/unsigned/J2735/{subscribeAgency}/@` describes AV's real topics, such as `MAP/unsigned/J2735/DDOT/d/p/3/w/j/z/b`.
+For example, the template `MAP/unsigned/J2735/{subscribeAgency}/+` describes AV's real MAP topics, such as `MAP/unsigned/J2735/DDOT/2062`, where the last level is the sender's ID. AV's TIM topics use the geohash instead: `TIM/unsigned/J2735/@` describes `TIM/unsigned/J2735/d/p/3/w/j/z/b`.
 
 Templates use the existing **ETX ACL syntax**, so the app's current ACL handling still applies. Two tokens are added:
 
@@ -123,8 +123,8 @@ Templates use the existing **ETX ACL syntax**, so the app's current ACL handling
 | Variable | `{publishAgency}` | `{subscribeAgency}` |
 | Environment default | `AV_PUBLISH_AGENCIES=DDOT` | `AV_SUBSCRIBE_AGENCIES=DDOT,Raven` |
 | Admin override (body is a list of agencies, e.g. `["DDOT", "Raven"]`) | `PUT /prd/v3/admin/providers/av/topic-variables/publishAgency` | `PUT /prd/v3/admin/providers/av/topic-variables/subscribeAgency` |
-| Example template | `PSM/unsigned/J2735/{publishAgency}/@` | `MAP/unsigned/J2735/{subscribeAgency}/@` |
-| Returned to the app (defaults) | `PSM/unsigned/J2735/DDOT/@` | `MAP/unsigned/J2735/DDOT\|Raven/@` |
+| Example template | `PSM/unsigned/J2735/{publishAgency}/@` | `MAP/unsigned/J2735/{subscribeAgency}/+` |
+| Returned to the app (defaults) | `PSM/unsigned/J2735/DDOT/@` | `MAP/unsigned/J2735/DDOT\|Raven/+` |
 
 - **Where values come from:**
   - An admin override set through the API takes effect immediately, with no redeploy.
@@ -159,12 +159,12 @@ Example for centre cell `dp3wjzb`: `TIM/unsigned/J2735/@` becomes `TIM/unsigned/
 
 ### 4.3 Subscription limit and validation
 
-`subscribeLimit` counts the subscriptions the app actually opens. For each template, that's (number of `|` alternatives) × 9 cells, summed over all subscribe templates.
+`subscribeLimit` counts the subscriptions the app actually opens. For each template, that's the number of `|` alternatives, times 9 cells if it contains `@`, summed over all subscribe templates.
 
 | Rule | Subscribe topics | Count |
 |---|---|---|
 | NMI | `v1/g32/@/31\|19\|18\|41` | 4 × 9 = 36 |
-| AV, 2 agencies | PSM, BSM, SDSM, SPAT, MAP × `DDOT\|Raven`, plus TIM | 11 × 9 = 99 |
+| AV, 2 agencies | PSM, BSM, SDSM, SPAT, MAP × `DDOT\|Raven` ending in `+`, plus TIM with `@` | 5 × 2 + 9 = 19 (limit 99, AV's broker limit) |
 
 When a rule is saved, it is rejected with a 400 if any of these fail:
 
@@ -204,7 +204,7 @@ A change to an ACL rule or topic variable that would leave a message topic not a
 | Provider | Publish | Subscribe |
 |---|---|---|
 | NMI | BSM `v1/g32/@/20`, PSM `v1/g32/@/32` | MAP `…/18`, SPAT `…/19`, TIM `…/31`, SDSM `…/41` |
-| AV | PSM, BSM: `{MSG}/unsigned/J2735/{publishAgency}/@` | PSM, BSM, SDSM, SPAT, MAP: `{MSG}/unsigned/J2735/{subscribeAgency}/@`; TIM: `TIM/unsigned/J2735/@` |
+| AV | PSM, BSM: `{MSG}/unsigned/J2735/{publishAgency}/@` | PSM, BSM, SDSM, SPAT, MAP: `{MSG}/unsigned/J2735/{subscribeAgency}/+`; TIM: `TIM/unsigned/J2735/@` |
 | ETX | none yet | none yet |
 
 ## 5. API
@@ -311,11 +311,11 @@ Null fields are left out. `mqtt.connectionSource` says where the broker address 
             "BSM/unsigned/J2735/DDOT/@"
         ],
         "subscribe": [
-            "PSM/unsigned/J2735/DDOT|Raven/@",
-            "BSM/unsigned/J2735/DDOT|Raven/@",
-            "SDSM/unsigned/J2735/DDOT|Raven/@",
-            "SPAT/unsigned/J2735/DDOT|Raven/@",
-            "MAP/unsigned/J2735/DDOT|Raven/@",
+            "PSM/unsigned/J2735/DDOT|Raven/+",
+            "BSM/unsigned/J2735/DDOT|Raven/+",
+            "SDSM/unsigned/J2735/DDOT|Raven/+",
+            "SPAT/unsigned/J2735/DDOT|Raven/+",
+            "MAP/unsigned/J2735/DDOT|Raven/+",
             "TIM/unsigned/J2735/@"
         ]
     }
@@ -336,7 +336,7 @@ Only topics allowed by the caller's ACL rules are listed, sorted by message type
         { "messageType": "PSM", "messageId": 32, "topic": "PSM/unsigned/J2735/DDOT/@", "payloadFormat": "UNSIGNED_UPER", "payloadEncoding": "BINARY" }
     ],
     "subscribe": [
-        { "messageType": "MAP", "messageId": 18, "topic": "MAP/unsigned/J2735/DDOT|Raven/@", "payloadFormat": "UNSIGNED_UPER", "payloadEncoding": "HEX" },
+        { "messageType": "MAP", "messageId": 18, "topic": "MAP/unsigned/J2735/DDOT|Raven/+", "payloadFormat": "UNSIGNED_UPER", "payloadEncoding": "HEX" },
         { "messageType": "TIM", "messageId": 31, "topic": "TIM/unsigned/J2735/@", "payloadFormat": "UNSIGNED_UPER", "payloadEncoding": "BINARY" }
     ]
 }
