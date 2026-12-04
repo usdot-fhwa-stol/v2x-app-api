@@ -26,7 +26,7 @@ public class MessageTopicResponse {
     private String messageType;
     @Schema(description = "J2735 DSRCmsgID", example = "18")
     private Integer messageId;
-    @Schema(example = "MAP/unsigned/J2735/{subscribeAgency}/@")
+    @Schema(example = "MAP/unsigned/J2735/{subscribeAgency}/+")
     private String topic;
     @Schema(description = "Stored payload format; null means the provider's")
     private PayloadFormat payloadFormat;
