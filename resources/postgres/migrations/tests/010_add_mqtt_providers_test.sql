@@ -52,9 +52,9 @@ BEGIN
     FROM mqtt_provider_acl_subscribe_topics t
     JOIN mqtt_provider_acl_rules r ON r.id = t.rule_id
     WHERE r.name = 'av.mobile.default';
-    IF actual IS DISTINCT FROM 'PSM/unsigned/J2735/{subscribeAgency}/@,BSM/unsigned/J2735/{subscribeAgency}/@,'
-            || 'SDSM/unsigned/J2735/{subscribeAgency}/@,SPAT/unsigned/J2735/{subscribeAgency}/@,'
-            || 'MAP/unsigned/J2735/{subscribeAgency}/@,TIM/unsigned/J2735/@' THEN
+    IF actual IS DISTINCT FROM 'PSM/unsigned/J2735/{subscribeAgency}/+,BSM/unsigned/J2735/{subscribeAgency}/+,'
+            || 'SDSM/unsigned/J2735/{subscribeAgency}/+,SPAT/unsigned/J2735/{subscribeAgency}/+,'
+            || 'MAP/unsigned/J2735/{subscribeAgency}/+,TIM/unsigned/J2735/@' THEN
         RAISE EXCEPTION 'AV subscribe topics are wrong: %', actual;
     END IF;
 
@@ -121,11 +121,11 @@ BEGIN
     WHERE p.provider_key = 'av';
     IF actual IS DISTINCT FROM 'PUBLISH:BSM=BSM/unsigned/J2735/{publishAgency}/@,'
             || 'PUBLISH:PSM=PSM/unsigned/J2735/{publishAgency}/@,'
-            || 'SUBSCRIBE:BSM=BSM/unsigned/J2735/{subscribeAgency}/@,'
-            || 'SUBSCRIBE:MAP=MAP/unsigned/J2735/{subscribeAgency}/@,'
-            || 'SUBSCRIBE:PSM=PSM/unsigned/J2735/{subscribeAgency}/@,'
-            || 'SUBSCRIBE:SDSM=SDSM/unsigned/J2735/{subscribeAgency}/@,'
-            || 'SUBSCRIBE:SPAT=SPAT/unsigned/J2735/{subscribeAgency}/@,'
+            || 'SUBSCRIBE:BSM=BSM/unsigned/J2735/{subscribeAgency}/+,'
+            || 'SUBSCRIBE:MAP=MAP/unsigned/J2735/{subscribeAgency}/+,'
+            || 'SUBSCRIBE:PSM=PSM/unsigned/J2735/{subscribeAgency}/+,'
+            || 'SUBSCRIBE:SDSM=SDSM/unsigned/J2735/{subscribeAgency}/+,'
+            || 'SUBSCRIBE:SPAT=SPAT/unsigned/J2735/{subscribeAgency}/+,'
             || 'SUBSCRIBE:TIM=TIM/unsigned/J2735/@' THEN
         RAISE EXCEPTION 'AV message topics are wrong: %', actual;
     END IF;
