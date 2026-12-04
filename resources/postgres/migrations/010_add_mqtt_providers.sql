@@ -352,11 +352,14 @@ BEGIN
             (v_provider_id, 'SUBSCRIBE', 'SDSM', 'v1/g32/@/41', 'migration-010', 'migration-010');
     END IF;
 
-    -- AV: {MSG}/unsigned/J2735/{agency}/{geohash}; TIM has no agency level.
-    -- Publish and subscribe agencies are separate variables resolved by the API
-    -- (AV_PUBLISH_AGENCIES default DDOT, AV_SUBSCRIBE_AGENCIES default
-    -- DDOT,Raven). Subscribe: (5 topics x 2 agencies + TIM) over a 3x3 grid = 99
-    -- subscriptions. Seeded disabled with no REST endpoints or REST auth type;
+    -- AV: publish {MSG}/unsigned/J2735/{agency}/{geohash}; subscribe
+    -- {MSG}/unsigned/J2735/{agency}/+, where + is the sender's ID level (AV's
+    -- topics end in one ID level, e.g. MAP/unsigned/J2735/DDOT/2062). TIM has
+    -- no agency level and uses the geohash. Publish and subscribe agencies are
+    -- separate variables resolved by the API (AV_PUBLISH_AGENCIES default DDOT,
+    -- AV_SUBSCRIBE_AGENCIES default DDOT,Raven). Subscribe: 5 topics x 2
+    -- agencies + TIM over a 3x3 grid = 19 subscriptions; the limit is 99, AV's
+    -- broker limit. Seeded disabled with no REST endpoints or REST auth type;
     -- an admin configures those from AV's API spec, enters credentials, then
     -- enables it.
     v_provider_id := NULL;
@@ -379,11 +382,11 @@ BEGIN
             (v_rule_id, 0, 'PSM/unsigned/J2735/{publishAgency}/@'),
             (v_rule_id, 1, 'BSM/unsigned/J2735/{publishAgency}/@');
         INSERT INTO mqtt_provider_acl_subscribe_topics (rule_id, topic_order, topic) VALUES
-            (v_rule_id, 0, 'PSM/unsigned/J2735/{subscribeAgency}/@'),
-            (v_rule_id, 1, 'BSM/unsigned/J2735/{subscribeAgency}/@'),
-            (v_rule_id, 2, 'SDSM/unsigned/J2735/{subscribeAgency}/@'),
-            (v_rule_id, 3, 'SPAT/unsigned/J2735/{subscribeAgency}/@'),
-            (v_rule_id, 4, 'MAP/unsigned/J2735/{subscribeAgency}/@'),
+            (v_rule_id, 0, 'PSM/unsigned/J2735/{subscribeAgency}/+'),
+            (v_rule_id, 1, 'BSM/unsigned/J2735/{subscribeAgency}/+'),
+            (v_rule_id, 2, 'SDSM/unsigned/J2735/{subscribeAgency}/+'),
+            (v_rule_id, 3, 'SPAT/unsigned/J2735/{subscribeAgency}/+'),
+            (v_rule_id, 4, 'MAP/unsigned/J2735/{subscribeAgency}/+'),
             (v_rule_id, 5, 'TIM/unsigned/J2735/@');
 
         -- Every AV payload starts as raw UPER bytes; an admin switches a message
@@ -392,11 +395,11 @@ BEGIN
                 created_by, updated_by) VALUES
             (v_provider_id, 'PUBLISH', 'PSM', 'PSM/unsigned/J2735/{publishAgency}/@', 'migration-010', 'migration-010'),
             (v_provider_id, 'PUBLISH', 'BSM', 'BSM/unsigned/J2735/{publishAgency}/@', 'migration-010', 'migration-010'),
-            (v_provider_id, 'SUBSCRIBE', 'PSM', 'PSM/unsigned/J2735/{subscribeAgency}/@', 'migration-010', 'migration-010'),
-            (v_provider_id, 'SUBSCRIBE', 'BSM', 'BSM/unsigned/J2735/{subscribeAgency}/@', 'migration-010', 'migration-010'),
-            (v_provider_id, 'SUBSCRIBE', 'SDSM', 'SDSM/unsigned/J2735/{subscribeAgency}/@', 'migration-010', 'migration-010'),
-            (v_provider_id, 'SUBSCRIBE', 'SPAT', 'SPAT/unsigned/J2735/{subscribeAgency}/@', 'migration-010', 'migration-010'),
-            (v_provider_id, 'SUBSCRIBE', 'MAP', 'MAP/unsigned/J2735/{subscribeAgency}/@', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'PSM', 'PSM/unsigned/J2735/{subscribeAgency}/+', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'BSM', 'BSM/unsigned/J2735/{subscribeAgency}/+', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'SDSM', 'SDSM/unsigned/J2735/{subscribeAgency}/+', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'SPAT', 'SPAT/unsigned/J2735/{subscribeAgency}/+', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'MAP', 'MAP/unsigned/J2735/{subscribeAgency}/+', 'migration-010', 'migration-010'),
             (v_provider_id, 'SUBSCRIBE', 'TIM', 'TIM/unsigned/J2735/@', 'migration-010', 'migration-010');
     END IF;
 END;
