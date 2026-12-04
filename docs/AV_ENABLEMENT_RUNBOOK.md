@@ -115,7 +115,8 @@ curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/credentials/DEPOSITOR" 
 To avoid shell history, put the JSON in a file readable only by you and use
 `-d @file.json`, then delete the file.
 
-**4.4 Optional: change the agencies** without a redeploy. A change that would push
+**4.4 Optional: change the agencies** without a redeploy. The default two subscribe
+agencies use 19 subscriptions and each extra one adds 5. A change that would push
 the AV rule past its subscribe limit of 99 is rejected with `409`.
 
 ```bash
@@ -129,7 +130,7 @@ curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/topic-variables/subscri
 ```bash
 curl -s "${H[@]}" "$API/prd/v3/admin/providers/av/message-topics" | jq -r '.[] | "\(.direction) \(.messageType) \(.payloadEncoding) \(.topic)"'
 curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/SUBSCRIBE/MAP" \
-  -d '{"topic": "MAP/unsigned/J2735/{subscribeAgency}/@", "payloadEncoding": "HEX"}'
+  -d '{"topic": "MAP/unsigned/J2735/{subscribeAgency}/+", "payloadEncoding": "HEX"}'
 ```
 
 A topic must be allowed by AV's ACL rule. `payloadFormat` is optional and
@@ -158,7 +159,7 @@ Check that:
 - [ ] `GET /prd/v3/providers` lists `etx`, `nmi` and `av`, and AV shows its REST
       endpoints and a `credentialsPath`.
 - [ ] AV ACL rules show the configured agencies, e.g. `PSM/unsigned/J2735/DDOT/@` and
-      `MAP/unsigned/J2735/DDOT|Raven/@`.
+      `MAP/unsigned/J2735/DDOT|Raven/+`.
 - [ ] AV message topics list publish BSM and PSM, and subscribe BSM, MAP, PSM, SDSM,
       SPAT and TIM, each with the expected `payloadEncoding`.
 - [ ] The `user` token gets `"credentialRole": "USER"` and the `depositor` token gets
