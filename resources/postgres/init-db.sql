@@ -672,9 +672,45 @@ INSERT INTO j2735_message_ids (code, message_id, asn1_name, description) VALUES
     ('TLSM', 50, 'trafficLightStatusMessage', 'Traffic Light Status Message')
 ON CONFLICT (code) DO NOTHING;
 
--- 5) Seed providers and their default ACL rules ---------------------------------
+-- Message-to-topic mapping: which topic the app publishes or subscribes to for
+-- each J2735 message type, and how the payload is written. ACL rules say what
+-- the broker allows; these rows say where each message goes. Topics use the
+-- same template syntax as the ACL rules and must be covered by them (checked
+-- by the admin API). payload_format NULL means the provider's payload_format.
+-- payload_encoding: BINARY = raw bytes, HEX = the bytes as a hex string.
+CREATE TABLE IF NOT EXISTS mqtt_provider_message_topics (
+    id BIGSERIAL PRIMARY KEY,
+    provider_id BIGINT NOT NULL,
+    direction VARCHAR(16) NOT NULL,
+    message_code VARCHAR(16) NOT NULL,
+    topic VARCHAR(1024) NOT NULL,
+    payload_format VARCHAR(64),
+    payload_encoding VARCHAR(16) NOT NULL DEFAULT 'BINARY',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by VARCHAR(255),
+    updated_by VARCHAR(255),
+    CONSTRAINT uk_mqtt_provider_message_topics_message UNIQUE (provider_id, direction, message_code),
+    CONSTRAINT fk_mqtt_provider_message_topics_provider_id FOREIGN KEY (provider_id)
+        REFERENCES mqtt_providers(id) ON DELETE CASCADE,
+    CONSTRAINT fk_mqtt_provider_message_topics_message_code FOREIGN KEY (message_code)
+        REFERENCES j2735_message_ids(code),
+    CONSTRAINT chk_mqtt_provider_message_topics_direction CHECK (direction IN ('PUBLISH', 'SUBSCRIBE')),
+    CONSTRAINT chk_mqtt_provider_message_topics_topic CHECK (LENGTH(TRIM(topic)) > 0),
+    CONSTRAINT chk_mqtt_provider_message_topics_payload_format CHECK (
+        payload_format IS NULL OR payload_format ~ '^[A-Za-z0-9_]+$'
+    ),
+    CONSTRAINT chk_mqtt_provider_message_topics_payload_encoding CHECK (payload_encoding IN ('BINARY', 'HEX'))
+);
+
+CREATE OR REPLACE TRIGGER update_mqtt_provider_message_topics_updated_at
+    BEFORE UPDATE ON mqtt_provider_message_topics
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- 5) Seed providers, their default ACL rules and message topics -----------------
 -- Child rows are inserted only when the provider row is created by this run, so
--- re-running never resurrects rules or topics an admin has changed.
+-- re-running never resurrects rules or topics an admin has changed. ETX gets no
+-- message topics yet (its ACL comes from Thingspace).
 DO $$
 DECLARE
     v_provider_id BIGINT;
@@ -708,6 +744,15 @@ BEGIN
             (v_rule_id, 0, 'v1/g32/@/20|32');
         INSERT INTO mqtt_provider_acl_subscribe_topics (rule_id, topic_order, topic) VALUES
             (v_rule_id, 0, 'v1/g32/@/31|19|18|41');
+
+        INSERT INTO mqtt_provider_message_topics (provider_id, direction, message_code, topic,
+                created_by, updated_by) VALUES
+            (v_provider_id, 'PUBLISH', 'BSM', 'v1/g32/@/20', 'migration-010', 'migration-010'),
+            (v_provider_id, 'PUBLISH', 'PSM', 'v1/g32/@/32', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'TIM', 'v1/g32/@/31', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'SPAT', 'v1/g32/@/19', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'MAP', 'v1/g32/@/18', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'SDSM', 'v1/g32/@/41', 'migration-010', 'migration-010');
     END IF;
 
     -- AV: {MSG}/unsigned/J2735/{agency}/{geohash}; TIM has no agency level.
@@ -743,6 +788,19 @@ BEGIN
             (v_rule_id, 3, 'SPAT/unsigned/J2735/{subscribeAgency}/@'),
             (v_rule_id, 4, 'MAP/unsigned/J2735/{subscribeAgency}/@'),
             (v_rule_id, 5, 'TIM/unsigned/J2735/@');
+
+        -- Every AV payload starts as raw UPER bytes; an admin switches a message
+        -- to HEX with PUT /prd/v3/admin/providers/av/message-topics/{direction}/{type}.
+        INSERT INTO mqtt_provider_message_topics (provider_id, direction, message_code, topic,
+                created_by, updated_by) VALUES
+            (v_provider_id, 'PUBLISH', 'PSM', 'PSM/unsigned/J2735/{publishAgency}/@', 'migration-010', 'migration-010'),
+            (v_provider_id, 'PUBLISH', 'BSM', 'BSM/unsigned/J2735/{publishAgency}/@', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'PSM', 'PSM/unsigned/J2735/{subscribeAgency}/@', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'BSM', 'BSM/unsigned/J2735/{subscribeAgency}/@', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'SDSM', 'SDSM/unsigned/J2735/{subscribeAgency}/@', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'SPAT', 'SPAT/unsigned/J2735/{subscribeAgency}/@', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'MAP', 'MAP/unsigned/J2735/{subscribeAgency}/@', 'migration-010', 'migration-010'),
+            (v_provider_id, 'SUBSCRIBE', 'TIM', 'TIM/unsigned/J2735/@', 'migration-010', 'migration-010');
     END IF;
 END;
 $$;

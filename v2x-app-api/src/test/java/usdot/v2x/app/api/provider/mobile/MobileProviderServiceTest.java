@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -31,12 +32,15 @@ import usdot.v2x.app.api.etx.registration.RegistrationApi;
 import usdot.v2x.app.api.models.dto.provider.AclRuleRequest;
 import usdot.v2x.app.api.models.dto.provider.CredentialRequest;
 import usdot.v2x.app.api.models.dto.provider.GeohashTopicSpec;
+import usdot.v2x.app.api.models.dto.provider.MessageTopicRequest;
 import usdot.v2x.app.api.models.dto.provider.MobileAclRuleResponse;
+import usdot.v2x.app.api.models.dto.provider.MobileMessageTopicsResponse;
 import usdot.v2x.app.api.models.dto.provider.MobileProviderResponse;
 import usdot.v2x.app.api.models.dto.provider.ProviderRequest;
 import usdot.v2x.app.api.models.dto.provider.RestEndpointRequest;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.MqttAuthType;
+import usdot.v2x.app.api.models.provider.PayloadEncoding;
 import usdot.v2x.app.api.models.provider.ProviderRole;
 import usdot.v2x.app.api.provider.ProviderMisconfiguredException;
 import usdot.v2x.app.api.provider.ProviderNotFoundException;
@@ -44,8 +48,10 @@ import usdot.v2x.app.api.provider.TopicVariableService;
 import usdot.v2x.app.api.provider.admin.ProviderAdminService;
 import usdot.v2x.app.api.provider.credentials.ProviderCredentialAudit;
 import usdot.v2x.app.api.provider.credentials.ProviderCredentialService;
+import usdot.v2x.app.api.repositories.provider.J2735MessageIdRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderAclRuleRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderCredentialRepository;
+import usdot.v2x.app.api.repositories.provider.MqttProviderMessageTopicRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderRestEndpointRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderTopicVariableRepository;
@@ -67,6 +73,12 @@ class MobileProviderServiceTest {
     private MqttProviderRestEndpointRepository restEndpointRepository;
     @Autowired
     private MqttProviderCredentialRepository credentialRepository;
+    @Autowired
+    private MqttProviderMessageTopicRepository messageTopicRepository;
+    @Autowired
+    private J2735MessageIdRepository j2735MessageIdRepository;
+    @Autowired
+    private TestEntityManager entityManager;
 
     private MqttTopicProperties topicProperties;
     private ProviderAdminService admin;
@@ -83,14 +95,15 @@ class MobileProviderServiceTest {
         topicProperties.getTopicVariables().put("av", av);
         TopicVariableService variables = new TopicVariableService(topicProperties, topicVariableRepository);
         admin = new ProviderAdminService(providerRepository, aclRuleRepository, topicVariableRepository,
-                restEndpointRepository, variables);
+                restEndpointRepository, messageTopicRepository, j2735MessageIdRepository, variables);
         CryptoProperties crypto = new CryptoProperties();
         crypto.setEncryptionKey("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=");
         credentials = new ProviderCredentialService(credentialRepository, providerRepository, admin,
                 new AesGcmEncryptor(crypto), mock(ProviderCredentialAudit.class));
         registrationApi = mock(RegistrationApi.class);
         service = new MobileProviderService(providerRepository, aclRuleRepository, restEndpointRepository,
-                variables, credentials, registrationApi, new EtxProperties());
+                messageTopicRepository, j2735MessageIdRepository, variables, credentials, registrationApi,
+                new EtxProperties());
         seedLikeMigration010();
     }
 
@@ -103,13 +116,15 @@ class MobileProviderServiceTest {
                 {"key":"etx","type":"ETX","displayName":"ETX","enabled":true,
                  "mqtt":{"connectionSource":"ETX_CONNECTION","authType":"ETX_CERT"},
                  "payloadFormat":"GEO_ROUTED_PROTO_UNSIGNED_UPER","aclRulesPath":"/prd/v3/providers/etx/acl-rules",
+                 "messageTopicsPath":"/prd/v3/providers/etx/message-topics",
                  "registrationPath":"/prd/v3/providers/etx/registration","connectionPath":"/prd/v3/providers/etx/connection"}
                 """), providers.get(1));
         assertEquals(new ObjectMapper().readTree("""
                 {"key":"nmi","type":"NMI","displayName":"OmniTrust National Mobility Interchange","enabled":true,
                  "mqtt":{"connectionSource":"STATIC","host":"mqtt.us.mobilityinterchange.com",
                  "protocol":"tcp","port":1883,"tls":false},
-                 "payloadFormat":"IEEE1609_2_SIGNED_UPER","aclRulesPath":"/prd/v3/providers/nmi/acl-rules"}
+                 "payloadFormat":"IEEE1609_2_SIGNED_UPER","aclRulesPath":"/prd/v3/providers/nmi/acl-rules",
+                 "messageTopicsPath":"/prd/v3/providers/nmi/message-topics"}
                 """), providers.get(2));
         assertEquals("av", providers.get(0).get("key").asText());
     }
@@ -232,9 +247,111 @@ class MobileProviderServiceTest {
         assertEquals(etxRules, service.aclRules("etx", USER).block());
     }
 
+    // ----------------------------------------------------------- message topics
+
+    @Test
+    void avMessageTopicsResolveAgenciesAndCarryTheEncodingLikeTheDesignExample() throws Exception {
+        MessageTopicRequest hex = messageTopic("MAP/unsigned/J2735/{subscribeAgency}/@");
+        hex.setPayloadEncoding(PayloadEncoding.HEX);
+        admin.upsertMessageTopic("av", "SUBSCRIBE", "MAP", hex, "admin");
+
+        JsonNode topics = new ObjectMapper().valueToTree(service.messageTopics("av", USER));
+
+        assertEquals(new ObjectMapper().readTree("""
+                {"provider":"av",
+                 "publish":[
+                  {"messageType":"BSM","messageId":20,"topic":"BSM/unsigned/J2735/DDOT/@",
+                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"},
+                  {"messageType":"PSM","messageId":32,"topic":"PSM/unsigned/J2735/DDOT/@",
+                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"}],
+                 "subscribe":[
+                  {"messageType":"BSM","messageId":20,"topic":"BSM/unsigned/J2735/DDOT|Raven/@",
+                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"},
+                  {"messageType":"MAP","messageId":18,"topic":"MAP/unsigned/J2735/DDOT|Raven/@",
+                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"HEX"},
+                  {"messageType":"PSM","messageId":32,"topic":"PSM/unsigned/J2735/DDOT|Raven/@",
+                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"},
+                  {"messageType":"SDSM","messageId":41,"topic":"SDSM/unsigned/J2735/DDOT|Raven/@",
+                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"},
+                  {"messageType":"SPAT","messageId":19,"topic":"SPAT/unsigned/J2735/DDOT|Raven/@",
+                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"},
+                  {"messageType":"TIM","messageId":31,"topic":"TIM/unsigned/J2735/@",
+                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"}]}
+                """), topics);
+        assertEquals("/prd/v3/providers/av/message-topics", av(service.listProviders(USER)).getMessageTopicsPath());
+    }
+
+    @Test
+    void nmiMessageTopicsNameOneMessageIdEach() {
+        MobileMessageTopicsResponse topics = service.messageTopics("nmi", USER);
+        assertEquals(List.of("BSM v1/g32/@/20", "PSM v1/g32/@/32"), topics.getPublish().stream()
+                .map(topic -> topic.getMessageType() + " " + topic.getTopic()).toList());
+        assertEquals(List.of("MAP v1/g32/@/18", "SDSM v1/g32/@/41", "SPAT v1/g32/@/19", "TIM v1/g32/@/31"),
+                topics.getSubscribe().stream().map(topic -> topic.getMessageType() + " " + topic.getTopic()).toList());
+        assertTrue(topics.getSubscribe().stream()
+                .allMatch(topic -> topic.getPayloadFormat().equals("IEEE1609_2_SIGNED_UPER")));
+    }
+
+    @Test
+    void messageTopicsFromRoleScopedRulesOnlyReachThoseRoles() {
+        AclRuleRequest depositorOnly = new AclRuleRequest();
+        depositorOnly.setName("av.depositor");
+        depositorOnly.setRoles(List.of("DEPOSITOR"));
+        depositorOnly.setPublish(List.of("TIM/unsigned/J2735/@"));
+        admin.upsertRule("av", depositorOnly, "admin");
+        admin.upsertMessageTopic("av", "PUBLISH", "TIM", messageTopic("TIM/unsigned/J2735/@"), "admin");
+
+        assertEquals(List.of("BSM", "PSM"), publishedTypes(service.messageTopics("av", USER)));
+        assertEquals(List.of("BSM", "PSM", "TIM"), publishedTypes(service.messageTopics("av", DEPOSITOR)));
+    }
+
+    @Test
+    void publishTopicThatBecomesAmbiguousAfterAnEnvironmentChangeIs503() {
+        topicProperties.getTopicVariables().get("av").put("publishAgency", List.of("DDOT", "Raven"));
+        ProviderMisconfiguredException error = assertThrows(ProviderMisconfiguredException.class,
+                () -> service.messageTopics("av", USER));
+        assertTrue(error.getReason().contains("PUBLISH BSM"), error.getReason());
+    }
+
+    @Test
+    void etxMessageTopicsAreServedAsStoredAndDisabledProvidersAre404() {
+        assertTrue(service.messageTopics("etx", USER).getPublish().isEmpty());
+        admin.upsertMessageTopic("etx", "SUBSCRIBE", "TIM",
+                messageTopic("vzimp/1/GeoRelevance/+/+/Public/j2735/TIM/#"), "admin");
+        MobileMessageTopicsResponse etx = service.messageTopics("etx", USER);
+        assertEquals("GEO_ROUTED_PROTO_UNSIGNED_UPER", etx.getSubscribe().get(0).getPayloadFormat());
+
+        admin.setEnabled("av", false, "admin");
+        assertThrows(ProviderNotFoundException.class, () -> service.messageTopics("av", USER));
+        assertThrows(ProviderNotFoundException.class, () -> service.messageTopics("missing", USER));
+    }
+
     // ------------------------------------------------------------------ helpers
 
+    private static List<String> publishedTypes(MobileMessageTopicsResponse topics) {
+        return topics.getPublish().stream().map(MobileMessageTopicsResponse.MessageTopic::getMessageType).toList();
+    }
+
+    private static MessageTopicRequest messageTopic(String topic) {
+        MessageTopicRequest request = new MessageTopicRequest();
+        request.setTopic(topic);
+        return request;
+    }
+
+    private void seedMessageIds() {
+        Object[][] ids = { { "MAP", 18, "mapData" }, { "SPAT", 19, "signalPhaseAndTimingMessage" },
+                { "BSM", 20, "basicSafetyMessage" }, { "TIM", 31, "travelerInformation" },
+                { "PSM", 32, "personalSafetyMessage" }, { "SDSM", 41, "sensorDataSharingMessage" } };
+        for (Object[] id : ids) {
+            entityManager.getEntityManager()
+                    .createNativeQuery("INSERT INTO j2735_message_ids (code, message_id, asn1_name) VALUES (?, ?, ?)")
+                    .setParameter(1, id[0]).setParameter(2, id[1]).setParameter(3, id[2])
+                    .executeUpdate();
+        }
+    }
+
     private void seedLikeMigration010() {
+        seedMessageIds();
         ProviderRequest etx = new ProviderRequest();
         etx.setKey("etx");
         etx.setDisplayName("ETX");
@@ -260,6 +377,11 @@ class MobileProviderServiceTest {
         nmiRule.setPublish(List.of("v1/g32/@/20|32"));
         nmiRule.setSubscribe(List.of("v1/g32/@/31|19|18|41"));
         admin.upsertRule("nmi", nmiRule, "migration-010");
+        for (String[] topic : new String[][] { { "PUBLISH", "BSM", "20" }, { "PUBLISH", "PSM", "32" },
+                { "SUBSCRIBE", "TIM", "31" }, { "SUBSCRIBE", "SPAT", "19" }, { "SUBSCRIBE", "MAP", "18" },
+                { "SUBSCRIBE", "SDSM", "41" } }) {
+            admin.upsertMessageTopic("nmi", topic[0], topic[1], messageTopic("v1/g32/@/" + topic[2]), "migration-010");
+        }
 
         admin.upsertProvider(avRequest(), "migration-010");
         AclRuleRequest avRule = new AclRuleRequest();
@@ -275,6 +397,15 @@ class MobileProviderServiceTest {
                 "MAP/unsigned/J2735/{subscribeAgency}/@",
                 "TIM/unsigned/J2735/@"));
         admin.upsertRule("av", avRule, "migration-010");
+        for (String type : List.of("PSM", "BSM")) {
+            admin.upsertMessageTopic("av", "PUBLISH", type,
+                    messageTopic(type + "/unsigned/J2735/{publishAgency}/@"), "migration-010");
+        }
+        for (String type : List.of("PSM", "BSM", "SDSM", "SPAT", "MAP")) {
+            admin.upsertMessageTopic("av", "SUBSCRIBE", type,
+                    messageTopic(type + "/unsigned/J2735/{subscribeAgency}/@"), "migration-010");
+        }
+        admin.upsertMessageTopic("av", "SUBSCRIBE", "TIM", messageTopic("TIM/unsigned/J2735/@"), "migration-010");
     }
 
     private static ProviderRequest avRequest() {
