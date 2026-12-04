@@ -35,6 +35,6 @@ public class MobileAclRuleResponse {
     private GeohashTopicSpec geohash;
     @Schema(example = "[\"PSM/unsigned/J2735/DDOT/@\"]")
     private List<String> publish;
-    @Schema(example = "[\"MAP/unsigned/J2735/DDOT|Raven/@\"]")
+    @Schema(example = "[\"MAP/unsigned/J2735/DDOT|Raven/+\"]")
     private List<String> subscribe;
 }
