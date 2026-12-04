@@ -36,7 +36,7 @@ public class MobileMessageTopicsResponse {
         @Schema(description = "J2735 DSRCmsgID", example = "18")
         private Integer messageId;
         @Schema(description = "Topic with variables resolved; the app replaces '@' with the geohash path and, "
-                + "for subscriptions, expands '|' alternatives", example = "MAP/unsigned/J2735/DDOT|Raven/@")
+                + "for subscriptions, expands '|' alternatives", example = "MAP/unsigned/J2735/DDOT|Raven/+")
         private String topic;
         @Schema(example = "UNSIGNED_UPER")
         private String payloadFormat;
