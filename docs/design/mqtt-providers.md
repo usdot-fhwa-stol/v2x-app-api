@@ -226,7 +226,7 @@ These are open to `USER`, `DEPOSITOR` and `ADMIN`.
 <details>
 <summary>Example: <code>GET /prd/v3/providers</code></summary>
 
-Null fields are left out. `credentialsPath` appears only when MQTT credentials exist for the caller's role. `registrationPath` and `connectionPath` appear only for `ETX_CONNECTION` providers. `rest.endpoints` lists only the proxy endpoints the caller may use. The `tim` endpoint is illustrative: the real endpoints will come from AV's OpenAPI spec.
+Null fields are left out. `mqtt.connectionSource` says where the broker address comes from. `STATIC` providers (NMI, AV) have one fixed broker, so its host, protocol, port and TLS setting are included here. For `ETX_CONNECTION` the broker URL is issued per device by Thingspace, so the app gets it from `connectionPath` instead. `mqtt.authType` is `USERNAME_PASSWORD` (credentials from `credentialsPath`), `CLIENT_CERT` (an X.509 client certificate; ETX devices get theirs from `registrationPath`), or absent for anonymous brokers. `credentialsPath` appears only when MQTT credentials exist for the caller's role. `registrationPath` and `connectionPath` appear only for `ETX_CONNECTION` providers. `rest.endpoints` lists only the proxy endpoints the caller may use. The `tim` endpoint is illustrative: the real endpoints will come from AV's OpenAPI spec.
 
 ```json
 [
@@ -235,7 +235,7 @@ Null fields are left out. `credentialsPath` appears only when MQTT credentials e
         "type": "ETX",
         "displayName": "ETX",
         "enabled": true,
-        "mqtt": { "connectionSource": "ETX_CONNECTION", "authType": "ETX_CERT" },
+        "mqtt": { "connectionSource": "ETX_CONNECTION", "authType": "CLIENT_CERT" },
         "payloadFormat": "GEO_ROUTED_PROTO_UNSIGNED_UPER",
         "aclRulesPath": "/prd/v3/providers/etx/acl-rules",
         "messageTopicsPath": "/prd/v3/providers/etx/message-topics",

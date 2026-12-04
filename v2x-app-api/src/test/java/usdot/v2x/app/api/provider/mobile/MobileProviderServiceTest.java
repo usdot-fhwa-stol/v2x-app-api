@@ -114,7 +114,7 @@ class MobileProviderServiceTest {
         assertEquals(3, providers.size());
         assertEquals(new ObjectMapper().readTree("""
                 {"key":"etx","type":"ETX","displayName":"ETX","enabled":true,
-                 "mqtt":{"connectionSource":"ETX_CONNECTION","authType":"ETX_CERT"},
+                 "mqtt":{"connectionSource":"ETX_CONNECTION","authType":"CLIENT_CERT"},
                  "payloadFormat":"GEO_ROUTED_PROTO_UNSIGNED_UPER","aclRulesPath":"/prd/v3/providers/etx/acl-rules",
                  "messageTopicsPath":"/prd/v3/providers/etx/message-topics",
                  "registrationPath":"/prd/v3/providers/etx/registration","connectionPath":"/prd/v3/providers/etx/connection"}
@@ -357,7 +357,7 @@ class MobileProviderServiceTest {
         etx.setDisplayName("ETX");
         etx.setType("ETX");
         etx.setConnectionSource(ConnectionSource.ETX_CONNECTION);
-        etx.setMqttAuthType(MqttAuthType.ETX_CERT);
+        etx.setMqttAuthType(MqttAuthType.CLIENT_CERT);
         etx.setPayloadFormat("GEO_ROUTED_PROTO_UNSIGNED_UPER");
         admin.upsertProvider(etx, "migration-010");
 

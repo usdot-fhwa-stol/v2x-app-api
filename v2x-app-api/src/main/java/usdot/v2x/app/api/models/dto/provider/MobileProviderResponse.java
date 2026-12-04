@@ -13,6 +13,12 @@ import usdot.v2x.app.api.models.provider.MqttAuthType;
  * A provider as listed to the mobile app: how to connect, the payload format,
  * the REST proxy endpoints the caller may use, and where to fetch ACL rules,
  * message topics and MQTT credentials. Contains no secrets and no upstream URLs.
+ * <p>
+ * The admin counterpart is {@link ProviderResponse}, which also has the REST
+ * base URL and auth type, the connection fields for every provider, and audit
+ * fields. This view nests connection settings under {@code mqtt}, leaves them
+ * out for {@code ETX_CONNECTION} providers, and adds links the admin view
+ * doesn't need.
  */
 @Data
 @JsonInclude(JsonInclude.Include.NON_NULL)
