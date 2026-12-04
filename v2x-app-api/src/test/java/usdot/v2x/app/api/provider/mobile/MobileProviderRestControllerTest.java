@@ -15,5 +15,7 @@ class MobileProviderRestControllerTest {
                 .getAnnotation(PreAuthorize.class).value());
         assertEquals(APP_ROLES, MobileProviderRestController.class.getMethod("getAclRules", String.class)
                 .getAnnotation(PreAuthorize.class).value());
+        assertEquals(APP_ROLES, MobileProviderRestController.class.getMethod("getMessageTopics", String.class)
+                .getAnnotation(PreAuthorize.class).value());
     }
 }

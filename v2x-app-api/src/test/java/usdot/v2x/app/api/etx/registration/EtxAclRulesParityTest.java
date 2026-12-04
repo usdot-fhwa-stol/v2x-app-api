@@ -55,7 +55,10 @@ class EtxAclRulesParityTest {
         MqttProviderRepository providers = mock(MqttProviderRepository.class);
         when(providers.findByProviderKeyAndIsActiveTrue("etx")).thenReturn(Optional.of(etx));
         MobileProviderService v3 = new MobileProviderService(providers, mock(MqttProviderAclRuleRepository.class),
-                mock(MqttProviderRestEndpointRepository.class), mock(TopicVariableService.class),
+                mock(MqttProviderRestEndpointRepository.class),
+                mock(usdot.v2x.app.api.repositories.provider.MqttProviderMessageTopicRepository.class),
+                mock(usdot.v2x.app.api.repositories.provider.J2735MessageIdRepository.class),
+                mock(TopicVariableService.class),
                 mock(ProviderCredentialService.class), registrationApi, etxProperties);
 
         Object v2Result = v2.getAcls().block();
