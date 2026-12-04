@@ -112,6 +112,51 @@ BEGIN
             OR (SELECT MAX(message_id) FROM j2735_message_ids) <> 50 THEN
         RAISE EXCEPTION 'Expected J2735 message ids 18-50 (33 rows)';
     END IF;
+
+    -- Message topics: one per message type and direction, all BINARY with the
+    -- provider's payload format.
+    SELECT string_agg(m.direction || ':' || m.message_code || '=' || m.topic, ','
+            ORDER BY m.direction, m.message_code) INTO actual
+    FROM mqtt_provider_message_topics m JOIN mqtt_providers p ON p.id = m.provider_id
+    WHERE p.provider_key = 'av';
+    IF actual IS DISTINCT FROM 'PUBLISH:BSM=BSM/unsigned/J2735/{publishAgency}/@,'
+            || 'PUBLISH:PSM=PSM/unsigned/J2735/{publishAgency}/@,'
+            || 'SUBSCRIBE:BSM=BSM/unsigned/J2735/{subscribeAgency}/@,'
+            || 'SUBSCRIBE:MAP=MAP/unsigned/J2735/{subscribeAgency}/@,'
+            || 'SUBSCRIBE:PSM=PSM/unsigned/J2735/{subscribeAgency}/@,'
+            || 'SUBSCRIBE:SDSM=SDSM/unsigned/J2735/{subscribeAgency}/@,'
+            || 'SUBSCRIBE:SPAT=SPAT/unsigned/J2735/{subscribeAgency}/@,'
+            || 'SUBSCRIBE:TIM=TIM/unsigned/J2735/@' THEN
+        RAISE EXCEPTION 'AV message topics are wrong: %', actual;
+    END IF;
+
+    SELECT string_agg(m.direction || ':' || m.message_code || '=' || m.topic, ','
+            ORDER BY m.direction, m.message_code) INTO actual
+    FROM mqtt_provider_message_topics m JOIN mqtt_providers p ON p.id = m.provider_id
+    WHERE p.provider_key = 'nmi';
+    IF actual IS DISTINCT FROM 'PUBLISH:BSM=v1/g32/@/20,PUBLISH:PSM=v1/g32/@/32,'
+            || 'SUBSCRIBE:MAP=v1/g32/@/18,SUBSCRIBE:SDSM=v1/g32/@/41,'
+            || 'SUBSCRIBE:SPAT=v1/g32/@/19,SUBSCRIBE:TIM=v1/g32/@/31' THEN
+        RAISE EXCEPTION 'NMI message topics are wrong: %', actual;
+    END IF;
+
+    -- NMI topics end in the J2735 messageId of their message type.
+    IF EXISTS (SELECT 1 FROM mqtt_provider_message_topics m
+            JOIN mqtt_providers p ON p.id = m.provider_id
+            JOIN j2735_message_ids j ON j.code = m.message_code
+            WHERE p.provider_key = 'nmi' AND m.topic <> 'v1/g32/@/' || j.message_id) THEN
+        RAISE EXCEPTION 'An NMI message topic does not match its messageId';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM mqtt_provider_message_topics
+            WHERE payload_encoding <> 'BINARY' OR payload_format IS NOT NULL) THEN
+        RAISE EXCEPTION 'Message topics must be seeded BINARY with the provider payload format';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM mqtt_provider_message_topics m
+            JOIN mqtt_providers p ON p.id = m.provider_id WHERE p.provider_key = 'etx') THEN
+        RAISE EXCEPTION 'ETX message topics must not be seeded';
+    END IF;
 END;
 $$;
 
@@ -123,6 +168,12 @@ WHERE r.id = t.rule_id AND r.name = 'av.mobile.default' AND t.topic_order = 5;
 INSERT INTO mqtt_provider_rest_endpoints (provider_id, name, path)
 SELECT id, 'tim', '/tims' FROM mqtt_providers WHERE provider_key = 'av';
 UPDATE j2735_message_ids SET description = 'edited' WHERE code = 'BSM';
+UPDATE mqtt_provider_message_topics m SET payload_encoding = 'HEX'
+FROM mqtt_providers p
+WHERE p.id = m.provider_id AND p.provider_key = 'av' AND m.direction = 'SUBSCRIBE' AND m.message_code = 'MAP';
+DELETE FROM mqtt_provider_message_topics m
+USING mqtt_providers p
+WHERE p.id = m.provider_id AND p.provider_key = 'av' AND m.direction = 'SUBSCRIBE' AND m.message_code = 'TIM';
 
 \ir ../010_add_mqtt_providers.sql
 
@@ -142,6 +193,15 @@ BEGIN
     END IF;
     IF (SELECT description FROM j2735_message_ids WHERE code = 'BSM') <> 'edited' THEN
         RAISE EXCEPTION 'Re-run overwrote a message id row';
+    END IF;
+    IF (SELECT m.payload_encoding FROM mqtt_provider_message_topics m
+            JOIN mqtt_providers p ON p.id = m.provider_id
+            WHERE p.provider_key = 'av' AND m.direction = 'SUBSCRIBE' AND m.message_code = 'MAP') <> 'HEX' THEN
+        RAISE EXCEPTION 'Re-run overwrote an admin-changed payload encoding';
+    END IF;
+    IF (SELECT COUNT(*) FROM mqtt_provider_message_topics m
+            JOIN mqtt_providers p ON p.id = m.provider_id WHERE p.provider_key = 'av') <> 7 THEN
+        RAISE EXCEPTION 'Re-run resurrected a deleted AV message topic';
     END IF;
 END;
 $$;
@@ -376,6 +436,64 @@ BEGIN
 END;
 $$;
 
+-- Message topics: one per provider, direction and message type; known message
+-- types, directions and encodings only.
+DO $$
+DECLARE
+    bad TEXT;
+BEGIN
+    BEGIN
+        INSERT INTO mqtt_provider_message_topics (provider_id, direction, message_code, topic)
+        SELECT id, 'PUBLISH', 'BSM', 'v1/g32/@/20' FROM mqtt_providers WHERE provider_key = 'nmi';
+        RAISE EXCEPTION 'Second message topic for the same provider, direction and type was accepted';
+    EXCEPTION WHEN unique_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO mqtt_provider_message_topics (provider_id, direction, message_code, topic)
+        SELECT id, 'PUBLISH', 'XYZ', 'x' FROM mqtt_providers WHERE provider_key = 'nmi';
+        RAISE EXCEPTION 'Unknown message type was accepted';
+    EXCEPTION WHEN foreign_key_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO mqtt_provider_message_topics (provider_id, direction, message_code, topic)
+        SELECT id, 'BOTH', 'RTCM', 'x' FROM mqtt_providers WHERE provider_key = 'nmi';
+        RAISE EXCEPTION 'Unknown direction was accepted';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    FOREACH bad IN ARRAY ARRAY['BASE64', 'hex', ''] LOOP
+        BEGIN
+            INSERT INTO mqtt_provider_message_topics (provider_id, direction, message_code, topic, payload_encoding)
+            SELECT id, 'SUBSCRIBE', 'RTCM', 'x', bad FROM mqtt_providers WHERE provider_key = 'nmi';
+            RAISE EXCEPTION 'Invalid payload_encoding % was accepted', quote_literal(bad);
+        EXCEPTION WHEN check_violation THEN
+            NULL;
+        END;
+    END LOOP;
+
+    BEGIN
+        INSERT INTO mqtt_provider_message_topics (provider_id, direction, message_code, topic, payload_format)
+        SELECT id, 'SUBSCRIBE', 'RTCM', 'x', 'BAD FORMAT' FROM mqtt_providers WHERE provider_key = 'nmi';
+        RAISE EXCEPTION 'Invalid payload_format was accepted';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO mqtt_provider_message_topics (provider_id, direction, message_code, topic)
+        SELECT id, 'SUBSCRIBE', 'RTCM', '  ' FROM mqtt_providers WHERE provider_key = 'nmi';
+        RAISE EXCEPTION 'Blank message topic was accepted';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+END;
+$$;
+
 -- Deleting a provider cascades to its children.
 DELETE FROM mqtt_providers WHERE provider_key = 'av';
 DO $$
@@ -394,6 +512,9 @@ BEGIN
     END IF;
     IF EXISTS (SELECT 1 FROM mqtt_provider_rest_endpoints) THEN
         RAISE EXCEPTION 'AV REST endpoints survived provider delete';
+    END IF;
+    IF (SELECT COUNT(*) FROM mqtt_provider_message_topics) <> 6 THEN
+        RAISE EXCEPTION 'AV message topics survived provider delete';
     END IF;
 END;
 $$;
