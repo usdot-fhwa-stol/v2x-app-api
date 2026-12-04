@@ -47,6 +47,13 @@ public class AesGcmEncryptor {
     }
 
     /**
+     * @return the key version written in front of new ciphertexts
+     */
+    public int getKeyVersion() {
+        return keyVersion;
+    }
+
+    /**
      * @return true when a valid encryption key is configured
      */
     public boolean isConfigured() {
