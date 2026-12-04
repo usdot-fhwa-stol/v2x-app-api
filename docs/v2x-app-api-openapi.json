@@ -34,6 +34,10 @@
       "description": "Secret configuration endpoints"
     },
     {
+      "name": "Provider Administration",
+      "description": "Manage MQTT providers, ACL rules, topic variables, message topics and REST proxy endpoints (Admin only)"
+    },
+    {
       "name": "Providers",
       "description": "MQTT providers for the mobile app"
     },
@@ -1035,6 +1039,206 @@
           },
           "409": {
             "description": "An ACL rule uses the variable and would become invalid without the override"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/message-topics/{direction}/{messageType}": {
+      "get": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Get the topic for one message type and direction",
+        "operationId": "getMessageTopic",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          },
+          {
+            "name": "direction",
+            "in": "path",
+            "description": "PUBLISH or SUBSCRIBE",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "SUBSCRIBE"
+          },
+          {
+            "name": "messageType",
+            "in": "path",
+            "description": "J2735 message type code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "MAP"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid direction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTopicResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider or message topic not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTopicResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Create or replace the topic for one message type and direction",
+        "description": "Sets the topic template, payload format (omit for the provider's) and payload encoding (BINARY or HEX, default BINARY). The topic must resolve with the provider's topic variables, a publish topic must be a single topic, and the topic must be allowed by an active ACL rule (not checked for ETX).",
+        "operationId": "upsertMessageTopic",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          },
+          {
+            "name": "direction",
+            "in": "path",
+            "description": "PUBLISH or SUBSCRIBE",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "SUBSCRIBE"
+          },
+          {
+            "name": "messageType",
+            "in": "path",
+            "description": "J2735 message type code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "MAP"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageTopicRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Message topic saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTopicResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid direction, message type, topic, payload format or encoding, or the topic isn't allowed by any ACL rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTopicResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTopicResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Delete the topic for one message type and direction",
+        "description": "The app stops using the message type in that direction for this provider.",
+        "operationId": "deleteMessageTopic",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "messageType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid direction"
+          },
+          "404": {
+            "description": "Provider or message topic not found"
           }
         },
         "security": [
@@ -3274,7 +3478,7 @@
           "Providers"
         ],
         "summary": "List providers",
-        "description": "Enabled providers in key order: connection settings, payload format, the REST proxy endpoints the caller may use, and where to fetch ACL rules and MQTT credentials. Contains no secrets or upstream URLs.",
+        "description": "Enabled providers in key order: connection settings, payload format, the REST proxy endpoints the caller may use, and where to fetch ACL rules, message topics and MQTT credentials. Contains no secrets or upstream URLs.",
         "operationId": "listProviders_1",
         "responses": {
           "200": {
@@ -3286,6 +3490,64 @@
                   "items": {
                     "$ref": "#/components/schemas/MobileProviderResponse"
                   }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/providers/{key}/message-topics": {
+      "get": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Get a provider's message topics",
+        "description": "For each J2735 message type the caller may publish or subscribe to: the topic with {name} variables resolved, the payload format, and the payload encoding (BINARY bytes or a HEX string). The app replaces '@' with the geohash path and, for subscriptions, expands '|' alternatives. For providers other than ETX, only topics allowed by the caller's ACL rules are listed.",
+        "operationId": "getMessageTopics",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Message topics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileMessageTopicsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found or disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileMessageTopicsResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A stored rule or message topic can't be resolved; an administrator must fix it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileMessageTopicsResponse"
                 }
               }
             }
@@ -3506,6 +3768,47 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/TopicVariableResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/message-topics": {
+      "get": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "List message topics",
+        "description": "The topic the app uses for each message type and direction, with its payload format and encoding. Topics are shown as stored, with variables unresolved.",
+        "operationId": "listMessageTopics",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MessageTopicResponse"
                   }
                 }
               }
@@ -5011,6 +5314,92 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "MessageTopicRequest": {
+        "type": "object",
+        "description": "Create or replace the topic for one message type and direction",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "Topic template, same syntax as ACL topics: '@' for the geohash, {name} for a topic variable. Publish topics must resolve to a single topic (no '|' or wildcards). Must be allowed by an ACL rule of the provider (not checked for ETX)",
+            "example": "MAP/unsigned/J2735/{subscribeAgency}/@"
+          },
+          "payloadFormat": {
+            "type": "string",
+            "description": "Payload format for this message; omit to use the provider's",
+            "example": "UNSIGNED_UPER"
+          },
+          "payloadEncoding": {
+            "type": "string",
+            "default": "BINARY",
+            "description": "BINARY: the encoded bytes as-is; HEX: the bytes as a hex string",
+            "enum": [
+              "BINARY",
+              "HEX"
+            ],
+            "example": "HEX"
+          }
+        },
+        "required": [
+          "topic"
+        ]
+      },
+      "MessageTopicResponse": {
+        "type": "object",
+        "description": "Topic for one message type and direction (admin view, template unresolved)",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "PUBLISH",
+              "SUBSCRIBE"
+            ]
+          },
+          "messageType": {
+            "type": "string",
+            "example": "MAP"
+          },
+          "messageId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "J2735 DSRCmsgID",
+            "example": 18
+          },
+          "topic": {
+            "type": "string",
+            "example": "MAP/unsigned/J2735/{subscribeAgency}/@"
+          },
+          "payloadFormat": {
+            "type": "string",
+            "description": "Stored payload format; null means the provider's"
+          },
+          "effectivePayloadFormat": {
+            "type": "string",
+            "description": "Payload format the app uses",
+            "example": "UNSIGNED_UPER"
+          },
+          "payloadEncoding": {
+            "type": "string",
+            "enum": [
+              "BINARY",
+              "HEX"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string"
           }
         }
       },
@@ -6590,6 +6979,11 @@
             "type": "string",
             "example": "/prd/v3/providers/av/acl-rules"
           },
+          "messageTopicsPath": {
+            "type": "string",
+            "description": "Topic, payload format and payload encoding per message type",
+            "example": "/prd/v3/providers/av/message-topics"
+          },
           "credentialsPath": {
             "type": "string",
             "description": "Present only when MQTT credentials exist for the caller's role",
@@ -6637,6 +7031,65 @@
             "type": "object",
             "additionalProperties": {
               "$ref": "#/components/schemas/Endpoint"
+            }
+          }
+        }
+      },
+      "MessageTopic": {
+        "type": "object",
+        "description": "Topic for one message type",
+        "properties": {
+          "messageType": {
+            "type": "string",
+            "description": "J2735 message type code",
+            "example": "MAP"
+          },
+          "messageId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "J2735 DSRCmsgID",
+            "example": 18
+          },
+          "topic": {
+            "type": "string",
+            "description": "Topic with variables resolved; the app replaces '@' with the geohash path and, for subscriptions, expands '|' alternatives",
+            "example": "MAP/unsigned/J2735/DDOT|Raven/@"
+          },
+          "payloadFormat": {
+            "type": "string",
+            "example": "UNSIGNED_UPER"
+          },
+          "payloadEncoding": {
+            "type": "string",
+            "description": "BINARY: the encoded bytes as-is; HEX: the bytes as a hex string",
+            "enum": [
+              "BINARY",
+              "HEX"
+            ],
+            "example": "HEX"
+          }
+        }
+      },
+      "MobileMessageTopicsResponse": {
+        "type": "object",
+        "description": "Topic and payload settings per message type, variables resolved",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "example": "av"
+          },
+          "publish": {
+            "type": "array",
+            "description": "Where to publish each message type, sorted by message type",
+            "items": {
+              "$ref": "#/components/schemas/MessageTopic"
+            }
+          },
+          "subscribe": {
+            "type": "array",
+            "description": "What to subscribe to for each message type, sorted by message type",
+            "items": {
+              "$ref": "#/components/schemas/MessageTopic"
             }
           }
         }
