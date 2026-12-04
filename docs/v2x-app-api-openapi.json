@@ -5963,7 +5963,7 @@
             "description": "MQTT authentication; omit for anonymous",
             "enum": [
               "USERNAME_PASSWORD",
-              "ETX_CERT"
+              "CLIENT_CERT"
             ],
             "example": "USERNAME_PASSWORD"
           },
@@ -6036,7 +6036,7 @@
             "type": "string",
             "enum": [
               "USERNAME_PASSWORD",
-              "ETX_CERT"
+              "CLIENT_CERT"
             ]
           },
           "payloadFormat": {
@@ -7019,7 +7019,7 @@
             "description": "Omitted for anonymous brokers",
             "enum": [
               "USERNAME_PASSWORD",
-              "ETX_CERT"
+              "CLIENT_CERT"
             ]
           }
         }
