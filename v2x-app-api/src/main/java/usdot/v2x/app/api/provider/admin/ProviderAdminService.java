@@ -19,31 +19,42 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import usdot.v2x.app.api.models.dto.provider.AclRuleRequest;
 import usdot.v2x.app.api.models.dto.provider.GeohashTopicSpec;
+import usdot.v2x.app.api.models.dto.provider.MessageTopicRequest;
+import usdot.v2x.app.api.models.dto.provider.MessageTopicResponse;
 import usdot.v2x.app.api.models.dto.provider.ProviderRequest;
 import usdot.v2x.app.api.models.dto.provider.RestEndpointRequest;
 import usdot.v2x.app.api.models.dto.provider.TopicVariableResponse;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
+import usdot.v2x.app.api.models.provider.J2735MessageId;
+import usdot.v2x.app.api.models.provider.MessageTopicDirection;
 import usdot.v2x.app.api.models.provider.MqttProvider;
 import usdot.v2x.app.api.models.provider.MqttProviderAclRule;
+import usdot.v2x.app.api.models.provider.MqttProviderMessageTopic;
 import usdot.v2x.app.api.models.provider.MqttProviderRestEndpoint;
 import usdot.v2x.app.api.models.provider.MqttProviderTopicVariable;
+import usdot.v2x.app.api.models.provider.PayloadEncoding;
 import usdot.v2x.app.api.models.provider.ProviderRole;
+import usdot.v2x.app.api.provider.MessageTopicCoverage;
+import usdot.v2x.app.api.provider.MessageTopicCoverage.ResolvedRule;
 import usdot.v2x.app.api.provider.ProviderConfigurationConflictException;
 import usdot.v2x.app.api.provider.ProviderNotFoundException;
 import usdot.v2x.app.api.provider.TopicTemplateResolver;
 import usdot.v2x.app.api.provider.TopicTemplateValidator;
 import usdot.v2x.app.api.provider.TopicVariableService;
+import usdot.v2x.app.api.repositories.provider.J2735MessageIdRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderAclRuleRepository;
+import usdot.v2x.app.api.repositories.provider.MqttProviderMessageTopicRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderRestEndpointRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderTopicVariableRepository;
 
 /**
- * Admin operations on MQTT providers and their ACL rules, topic variables and
- * REST proxy endpoints. Validation failures throw
+ * Admin operations on MQTT providers and their ACL rules, topic variables,
+ * message topics and REST proxy endpoints. Validation failures throw
  * {@link IllegalArgumentException} (HTTP 400); missing records throw
  * {@link ProviderNotFoundException} (404); changes that would break an
- * existing ACL rule throw {@link ProviderConfigurationConflictException} (409).
+ * existing ACL rule or message topic throw
+ * {@link ProviderConfigurationConflictException} (409).
  */
 @Slf4j
 @Service
@@ -64,6 +75,8 @@ public class ProviderAdminService {
     private final MqttProviderAclRuleRepository aclRuleRepository;
     private final MqttProviderTopicVariableRepository topicVariableRepository;
     private final MqttProviderRestEndpointRepository restEndpointRepository;
+    private final MqttProviderMessageTopicRepository messageTopicRepository;
+    private final J2735MessageIdRepository j2735MessageIdRepository;
     private final TopicVariableService topicVariableService;
 
     // ---------------------------------------------------------------- providers
@@ -171,7 +184,8 @@ public class ProviderAdminService {
     /**
      * Creates or replaces an ACL rule after validating its templates, geohash
      * settings and subscribe limit against the provider's effective topic
-     * variables.
+     * variables. Rejected if a message topic would no longer be allowed by any
+     * rule.
      */
     @Transactional
     public MqttProviderAclRule upsertRule(String key, AclRuleRequest request, String username) {
@@ -193,8 +207,11 @@ public class ProviderAdminService {
         List<String> subscribe = topics("subscribe", request.getSubscribe());
         Set<ProviderRole> roles = roles(request.getRoles());
 
-        TopicTemplateValidator.validateRule(publish, subscribe, spec, request.getSubscribeLimit(),
-                topicVariableService.effectiveVariables(provider));
+        Map<String, List<String>> variables = topicVariableService.effectiveVariables(provider);
+        TopicTemplateValidator.validateRule(publish, subscribe, spec, request.getSubscribeLimit(), variables);
+        List<ResolvedRule> candidate = resolvedRules(provider, variables, name);
+        candidate.add(ResolvedRule.of(name, publish, subscribe, spec, variables));
+        requireMessageTopicsCovered(provider, variables, candidate, "Saving ACL rule '" + name + "'");
 
         MqttProviderAclRule rule = aclRuleRepository.findByProviderIdAndName(provider.getId(), name)
                 .orElseGet(() -> {
@@ -220,7 +237,8 @@ public class ProviderAdminService {
     }
 
     /**
-     * Soft-deletes an ACL rule.
+     * Soft-deletes an ACL rule. Rejected if a message topic would no longer be
+     * allowed by any rule.
      */
     @Transactional
     public void deleteRule(String key, String name, String username) {
@@ -229,6 +247,9 @@ public class ProviderAdminService {
                 .filter(MqttProviderAclRule::getIsActive)
                 .orElseThrow(() -> new ProviderNotFoundException(
                         "ACL rule '" + name + "' not found for provider '" + key + "'"));
+        Map<String, List<String>> variables = topicVariableService.effectiveVariables(provider);
+        requireMessageTopicsCovered(provider, variables, resolvedRules(provider, variables, name),
+                "Deleting ACL rule '" + name + "'");
         rule.setIsActive(false);
         rule.setUpdatedBy(username);
         aclRuleRepository.save(rule);
@@ -255,7 +276,8 @@ public class ProviderAdminService {
 
     /**
      * Sets an admin override for a variable, replacing its environment default.
-     * Rejected if any active rule would become invalid with the new values.
+     * Rejected if any active rule or message topic would become invalid with
+     * the new values (for example a publish topic resolving to alternatives).
      */
     @Transactional
     public TopicVariableResponse setVariable(String key, String name, List<String> values, String username) {
@@ -288,7 +310,8 @@ public class ProviderAdminService {
 
     /**
      * Deletes an admin override so the environment default applies again.
-     * Rejected if any active rule would become invalid without it.
+     * Rejected if any active rule or message topic would become invalid
+     * without it.
      */
     @Transactional
     public void deleteVariable(String key, String name, String username) {
@@ -308,6 +331,123 @@ public class ProviderAdminService {
 
         topicVariableRepository.deleteVariable(provider.getId(), name);
         log.info("Topic variable '{}' override for provider '{}' deleted by {}", name, key, username);
+    }
+
+    // ----------------------------------------------------------- message topics
+
+    /**
+     * @return the provider's message topics, publish first, then by message
+     *         type
+     */
+    public List<MessageTopicResponse> listMessageTopics(String key) {
+        MqttProvider provider = getProvider(key);
+        Map<String, J2735MessageId> messageIds = new LinkedHashMap<>();
+        j2735MessageIdRepository.findAll().forEach(id -> messageIds.put(id.getCode(), id));
+        return messageTopicRepository.findAllByProviderIdOrderByDirectionAscMessageCodeAsc(provider.getId()).stream()
+                .map(topic -> MessageTopicResponse.from(topic, provider, messageIds.get(topic.getMessageCode())))
+                .toList();
+    }
+
+    /**
+     * @throws IllegalArgumentException  if the direction is invalid
+     * @throws ProviderNotFoundException if the provider has no topic for the
+     *                                   message type and direction
+     */
+    public MessageTopicResponse getMessageTopic(String key, String direction, String messageType) {
+        MqttProvider provider = getProvider(key);
+        MqttProviderMessageTopic topic = findMessageTopic(provider, MessageTopicDirection.parse(direction),
+                messageType);
+        return MessageTopicResponse.from(topic, provider,
+                j2735MessageIdRepository.findById(topic.getMessageCode()).orElse(null));
+    }
+
+    /**
+     * Creates or replaces the topic for one message type and direction. The
+     * template must resolve with the provider's topic variables, a publish
+     * topic must resolve to a single topic, and, except for ETX (whose ACL
+     * rules come from Thingspace), the topic must be allowed by at least one
+     * active ACL rule.
+     */
+    @Transactional
+    public MessageTopicResponse upsertMessageTopic(String key, String direction, String messageType,
+            MessageTopicRequest request, String username) {
+        MqttProvider provider = getProvider(key);
+        MessageTopicDirection parsedDirection = MessageTopicDirection.parse(direction);
+        String code = normalizeMessageType(messageType);
+        J2735MessageId messageId = j2735MessageIdRepository.findById(code)
+                .orElseThrow(() -> new IllegalArgumentException("unknown J2735 message type '" + messageType
+                        + "'; use a code from j2735_message_ids such as MAP, SPAT, BSM, TIM or PSM"));
+        if (request == null) {
+            throw new IllegalArgumentException("request body is required");
+        }
+        String template = strip(request.getTopic());
+        if (template == null || template.length() > MAX_TOPIC_LENGTH) {
+            throw new IllegalArgumentException("topic is required (at most " + MAX_TOPIC_LENGTH + " characters)");
+        }
+        if (parsedDirection == MessageTopicDirection.PUBLISH) {
+            TopicTemplateValidator.validatePublishTopic(template, new GeohashTopicSpec());
+        } else {
+            TopicTemplateValidator.validateSubscribeTopic(template, new GeohashTopicSpec());
+        }
+        String payloadFormat = strip(request.getPayloadFormat());
+        if (payloadFormat != null && !PAYLOAD_FORMAT.matcher(payloadFormat).matches()) {
+            throw new IllegalArgumentException("payloadFormat must be 1-64 letters, digits or '_', or omitted");
+        }
+        PayloadEncoding encoding = request.getPayloadEncoding() == null ? PayloadEncoding.BINARY
+                : request.getPayloadEncoding();
+
+        MqttProviderMessageTopic candidate = new MqttProviderMessageTopic();
+        candidate.setDirection(parsedDirection);
+        candidate.setMessageCode(code);
+        candidate.setTopic(template);
+        Map<String, List<String>> variables = topicVariableService.effectiveVariables(provider);
+        List<String> problems = MessageTopicCoverage.problems(List.of(candidate), variables,
+                resolvedRules(provider, variables, null), checksCoverage(provider));
+        if (!problems.isEmpty()) {
+            throw new IllegalArgumentException(String.join("; ", problems));
+        }
+
+        MqttProviderMessageTopic topic = messageTopicRepository
+                .findByProviderIdAndDirectionAndMessageCode(provider.getId(), parsedDirection, code)
+                .orElseGet(() -> {
+                    MqttProviderMessageTopic created = new MqttProviderMessageTopic();
+                    created.setProviderId(provider.getId());
+                    created.setDirection(parsedDirection);
+                    created.setMessageCode(code);
+                    created.setCreatedBy(username);
+                    return created;
+                });
+        topic.setTopic(template);
+        topic.setPayloadFormat(payloadFormat);
+        topic.setPayloadEncoding(encoding);
+        topic.setUpdatedBy(username);
+        MqttProviderMessageTopic saved = messageTopicRepository.saveAndFlush(topic);
+        log.info("Message topic {} {} for provider '{}' saved by {} ({})", parsedDirection, code, key, username,
+                encoding);
+        return MessageTopicResponse.from(saved, provider, messageId);
+    }
+
+    @Transactional
+    public void deleteMessageTopic(String key, String direction, String messageType, String username) {
+        MqttProvider provider = getProvider(key);
+        MessageTopicDirection parsedDirection = MessageTopicDirection.parse(direction);
+        MqttProviderMessageTopic topic = findMessageTopic(provider, parsedDirection, messageType);
+        messageTopicRepository.delete(topic);
+        log.info("Message topic {} {} for provider '{}' deleted by {}", parsedDirection, topic.getMessageCode(), key,
+                username);
+    }
+
+    private MqttProviderMessageTopic findMessageTopic(MqttProvider provider, MessageTopicDirection direction,
+            String messageType) {
+        String code = normalizeMessageType(messageType);
+        return messageTopicRepository.findByProviderIdAndDirectionAndMessageCode(provider.getId(), direction, code)
+                .orElseThrow(() -> new ProviderNotFoundException("No " + direction + " topic for message type '"
+                        + code + "' on provider '" + provider.getProviderKey() + "'"));
+    }
+
+    private static String normalizeMessageType(String messageType) {
+        String code = strip(messageType);
+        return code == null ? "" : code.toUpperCase(Locale.ROOT);
     }
 
     // ----------------------------------------------------------- REST endpoints
@@ -360,6 +500,12 @@ public class ProviderAdminService {
 
     // ------------------------------------------------------------------ helpers
 
+    /**
+     * Checks the active rules and message topics against candidate variable
+     * values.
+     *
+     * @throws ProviderConfigurationConflictException if any would break
+     */
     private void requireRulesValid(MqttProvider provider, Map<String, List<String>> variables, String change) {
         List<String> problems = new ArrayList<>();
         for (MqttProviderAclRule rule : aclRuleRepository
@@ -371,9 +517,59 @@ public class ProviderAdminService {
                 problems.add("rule '" + rule.getName() + "': " + e.getMessage());
             }
         }
+        problems.addAll(MessageTopicCoverage.problems(
+                messageTopicRepository.findAllByProviderIdOrderByDirectionAscMessageCodeAsc(provider.getId()),
+                variables, resolvedRules(provider, variables, null), checksCoverage(provider)));
         if (!problems.isEmpty()) {
             throw new ProviderConfigurationConflictException(change + " would break " + String.join("; ", problems));
         }
+    }
+
+    /**
+     * Checks the provider's message topics against a candidate set of rules.
+     *
+     * @throws ProviderConfigurationConflictException if a topic would no
+     *                                                longer be allowed
+     */
+    private void requireMessageTopicsCovered(MqttProvider provider, Map<String, List<String>> variables,
+            List<ResolvedRule> rules, String change) {
+        List<String> problems = MessageTopicCoverage.problems(
+                messageTopicRepository.findAllByProviderIdOrderByDirectionAscMessageCodeAsc(provider.getId()),
+                variables, rules, checksCoverage(provider));
+        if (!problems.isEmpty()) {
+            throw new ProviderConfigurationConflictException(change + " would break " + String.join("; ", problems));
+        }
+    }
+
+    /**
+     * @param excludedName a rule to leave out, or {@code null}
+     * @return the provider's active rules resolved with {@code variables};
+     *         rules that can't be resolved are left out (they are reported
+     *         separately)
+     */
+    private List<ResolvedRule> resolvedRules(MqttProvider provider, Map<String, List<String>> variables,
+            String excludedName) {
+        List<ResolvedRule> rules = new ArrayList<>();
+        for (MqttProviderAclRule rule : aclRuleRepository
+                .findAllByProviderIdAndIsActiveTrueOrderByNameAsc(provider.getId())) {
+            if (rule.getName().equals(excludedName)) {
+                continue;
+            }
+            try {
+                rules.add(ResolvedRule.of(rule, variables));
+            } catch (IllegalArgumentException e) {
+                log.debug("Rule '{}' skipped for message topic checks: {}", rule.getName(), e.getMessage());
+            }
+        }
+        return rules;
+    }
+
+    /**
+     * @return false for ETX, whose ACL rules come from Thingspace and aren't
+     *         stored here
+     */
+    private static boolean checksCoverage(MqttProvider provider) {
+        return provider.getConnectionSource() != ConnectionSource.ETX_CONNECTION;
     }
 
     private static void requireConnection(MqttProvider provider) {
