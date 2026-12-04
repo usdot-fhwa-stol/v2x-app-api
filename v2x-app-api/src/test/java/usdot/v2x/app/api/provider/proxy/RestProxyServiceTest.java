@@ -48,8 +48,10 @@ import usdot.v2x.app.api.provider.TopicVariableService;
 import usdot.v2x.app.api.provider.admin.ProviderAdminService;
 import usdot.v2x.app.api.provider.credentials.ProviderCredentialAudit;
 import usdot.v2x.app.api.provider.credentials.ProviderCredentialService;
+import usdot.v2x.app.api.repositories.provider.J2735MessageIdRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderAclRuleRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderCredentialRepository;
+import usdot.v2x.app.api.repositories.provider.MqttProviderMessageTopicRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderRestEndpointRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderTopicVariableRepository;
@@ -72,6 +74,10 @@ class RestProxyServiceTest {
     private MqttProviderRestEndpointRepository restEndpointRepository;
     @Autowired
     private MqttProviderCredentialRepository credentialRepository;
+    @Autowired
+    private MqttProviderMessageTopicRepository messageTopicRepository;
+    @Autowired
+    private J2735MessageIdRepository j2735MessageIdRepository;
 
     private HttpServer upstream;
     private final List<Recorded> requests = new CopyOnWriteArrayList<>();
@@ -115,7 +121,8 @@ class RestProxyServiceTest {
                 Map.of("Content-Type", "application/json", "Set-Cookie", "session=upstream", "ETag", "\"v1\""), 0);
 
         admin = new ProviderAdminService(providerRepository, aclRuleRepository, topicVariableRepository,
-                restEndpointRepository, new TopicVariableService(new MqttTopicProperties(), topicVariableRepository));
+                restEndpointRepository, messageTopicRepository, j2735MessageIdRepository,
+                new TopicVariableService(new MqttTopicProperties(), topicVariableRepository));
         CryptoProperties crypto = new CryptoProperties();
         crypto.setEncryptionKey(KEY);
         credentials = new ProviderCredentialService(credentialRepository, providerRepository, admin,
