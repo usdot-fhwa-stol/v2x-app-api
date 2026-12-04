@@ -231,7 +231,7 @@ These are open to `USER`, `DEPOSITOR` and `ADMIN`.
 <details>
 <summary>Example: <code>GET /prd/v3/providers</code></summary>
 
-Null fields are left out. `mqtt.connectionSource` says where the broker address comes from. `STATIC` providers (NMI, AV) have one fixed broker, so its host, protocol, port and TLS setting are included here. For `ETX_CONNECTION` the broker URL is issued per device by Thingspace, so the app gets it from the ETX connection endpoint instead. `mqtt.authType` is `USERNAME_PASSWORD` (credentials from `credentialsPath`), `CLIENT_CERT` (an X.509 client certificate; ETX devices get theirs by registering), or absent for anonymous brokers. `credentialsPath` appears only when MQTT credentials exist for the caller's role. `rest.endpoints` lists only the proxy endpoints the caller may use. The `tim` endpoint is illustrative: the real endpoints will come from AV's OpenAPI spec.
+Null fields are left out. `mqtt.connectionSource` says where the broker address comes from. `STATIC` providers (NMI, AV) have one fixed broker, so its host, protocol, port and TLS setting are included here. For `ETX_CONNECTION` the broker URL is issued per device by Thingspace, so the app gets it from the ETX connection endpoint instead. `mqtt.authType` is `USERNAME_PASSWORD` (credentials from `credentialsPath`), `CLIENT_CERT` (an X.509 client certificate; ETX devices get theirs by registering), or `NONE` for anonymous brokers such as NMI. `credentialsPath` appears only when MQTT credentials exist for the caller's role. `rest.endpoints` lists only the proxy endpoints the caller may use. The `tim` endpoint is illustrative: the real endpoints will come from AV's OpenAPI spec.
 
 ```json
 [
@@ -250,7 +250,7 @@ Null fields are left out. `mqtt.connectionSource` says where the broker address 
         "type": "NMI",
         "displayName": "OmniTrust National Mobility Interchange",
         "enabled": true,
-        "mqtt": { "connectionSource": "STATIC", "host": "mqtt.us.mobilityinterchange.com", "protocol": "tcp", "port": 1883, "tls": false },
+        "mqtt": { "connectionSource": "STATIC", "host": "mqtt.us.mobilityinterchange.com", "protocol": "tcp", "port": 1883, "tls": false, "authType": "NONE" },
         "payloadFormat": "IEEE1609_2_SIGNED_UPER",
         "aclRulesPath": "/prd/v3/providers/nmi/acl-rules",
         "messageTopicsPath": "/prd/v3/providers/nmi/message-topics"
@@ -445,7 +445,7 @@ The new tables are added by migration `010_add_mqtt_providers.sql`, following th
 
 | Table | Purpose |
 |---|---|
-| `mqtt_providers` | Key, type, enabled flag, MQTT connection, payload format (`UNSIGNED_UPER`, `IEEE1609_2_SIGNED_UPER` or `GEO_ROUTED_PROTO_UNSIGNED_UPER`), REST base URL and auth type |
+| `mqtt_providers` | Key, type, enabled flag, MQTT connection, MQTT auth type (`NONE`, `USERNAME_PASSWORD` or `CLIENT_CERT`), payload format (`UNSIGNED_UPER`, `IEEE1609_2_SIGNED_UPER` or `GEO_ROUTED_PROTO_UNSIGNED_UPER`), REST base URL and auth type |
 | `mqtt_provider_rest_endpoints` | Proxy allowlist: name, upstream path, allowed methods, roles |
 | `mqtt_provider_acl_rules` and topic child tables | Limits, geohash settings, role scoping, publish and subscribe templates |
 | `mqtt_provider_topic_variables` | Admin overrides: an ordered list of values per variable (for example `subscribeAgency` → `DDOT`, `Raven`) |
