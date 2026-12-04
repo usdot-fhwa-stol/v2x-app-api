@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS mqtt_providers (
     CONSTRAINT chk_mqtt_providers_display_name CHECK (LENGTH(TRIM(display_name)) > 0),
     CONSTRAINT chk_mqtt_providers_mqtt_protocol CHECK (mqtt_protocol IS NULL OR mqtt_protocol IN ('tcp', 'ssl', 'ws', 'wss')),
     CONSTRAINT chk_mqtt_providers_mqtt_port CHECK (mqtt_port IS NULL OR mqtt_port BETWEEN 1 AND 65535),
+    -- UNSIGNED_UPER (AV), IEEE1609_2_SIGNED_UPER (NMI), GEO_ROUTED_PROTO_UNSIGNED_UPER (ETX)
+    CONSTRAINT chk_mqtt_providers_payload_format CHECK (payload_format IN ('UNSIGNED_UPER', 'IEEE1609_2_SIGNED_UPER', 'GEO_ROUTED_PROTO_UNSIGNED_UPER')),
     -- An enabled STATIC provider must say where to connect.
     CONSTRAINT chk_mqtt_providers_static_connection CHECK (
         connection_source <> 'STATIC' OR enabled = FALSE
@@ -277,7 +279,7 @@ CREATE TABLE IF NOT EXISTS mqtt_provider_message_topics (
     CONSTRAINT chk_mqtt_provider_message_topics_direction CHECK (direction IN ('PUBLISH', 'SUBSCRIBE')),
     CONSTRAINT chk_mqtt_provider_message_topics_topic CHECK (LENGTH(TRIM(topic)) > 0),
     CONSTRAINT chk_mqtt_provider_message_topics_payload_format CHECK (
-        payload_format IS NULL OR payload_format ~ '^[A-Za-z0-9_]+$'
+        payload_format IS NULL OR payload_format IN ('UNSIGNED_UPER', 'IEEE1609_2_SIGNED_UPER', 'GEO_ROUTED_PROTO_UNSIGNED_UPER')
     ),
     CONSTRAINT chk_mqtt_provider_message_topics_payload_encoding CHECK (payload_encoding IN ('BINARY', 'HEX'))
 );
