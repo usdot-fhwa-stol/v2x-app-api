@@ -41,6 +41,7 @@ import usdot.v2x.app.api.crypto.CredentialEncryptionUnavailableException;
 import usdot.v2x.app.api.models.dto.provider.CredentialRequest;
 import usdot.v2x.app.api.models.dto.provider.ProviderRequest;
 import usdot.v2x.app.api.models.dto.provider.RestEndpointRequest;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.models.provider.ProviderRole;
 import usdot.v2x.app.api.models.provider.RestAuthType;
 import usdot.v2x.app.api.provider.ProviderNotFoundException;
@@ -345,7 +346,7 @@ class RestProxyServiceTest {
         request.setMqttHost("v2x.aitoms.net");
         request.setMqttProtocol("tcp");
         request.setMqttPort(1883);
-        request.setPayloadFormat("UNSIGNED_UPER");
+        request.setPayloadFormat(PayloadFormat.UNSIGNED_UPER);
         request.setRestBaseUrl("http://127.0.0.1:" + upstream.getAddress().getPort() + "/api");
         request.setRestAuthType(authType);
         return request;

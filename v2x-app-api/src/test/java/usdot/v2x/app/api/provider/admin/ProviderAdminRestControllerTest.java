@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -30,6 +31,7 @@ import usdot.v2x.app.api.models.dto.provider.MessageTopicResponse;
 import usdot.v2x.app.api.models.dto.provider.TopicVariableResponse;
 import usdot.v2x.app.api.models.provider.MessageTopicDirection;
 import usdot.v2x.app.api.models.provider.PayloadEncoding;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.provider.ProviderConfigurationConflictException;
 import usdot.v2x.app.api.provider.ProviderNotFoundException;
 import usdot.v2x.app.api.services.ErrorLoggingService;
@@ -100,7 +102,7 @@ class ProviderAdminRestControllerTest {
         response.setMessageType("MAP");
         response.setMessageId(18);
         response.setTopic("MAP/unsigned/J2735/{subscribeAgency}/@");
-        response.setEffectivePayloadFormat("UNSIGNED_UPER");
+        response.setEffectivePayloadFormat(PayloadFormat.UNSIGNED_UPER);
         response.setPayloadEncoding(PayloadEncoding.HEX);
         when(service.upsertMessageTopic(eq("av"), eq("SUBSCRIBE"), eq("MAP"),
                 argThat(request -> request.getPayloadEncoding() == PayloadEncoding.HEX
@@ -115,6 +117,18 @@ class ProviderAdminRestControllerTest {
                 .andExpect(jsonPath("$.payloadEncoding").value("HEX"))
                 .andExpect(jsonPath("$.payloadFormat").isEmpty())
                 .andExpect(jsonPath("$.effectivePayloadFormat").value("UNSIGNED_UPER"));
+    }
+
+    @Test
+    void unknownPayloadFormatIsABadRequest() throws Exception {
+        mvc.perform(put("/prd/v3/admin/providers/av/message-topics/SUBSCRIBE/MAP")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"topic\":\"MAP/x/@\",\"payloadFormat\":\"UPER_HEX\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/prd/v3/admin/providers")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"key\":\"av\",\"displayName\":\"AV\",\"type\":\"AV\",\"payloadFormat\":\"UPER_HEX\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

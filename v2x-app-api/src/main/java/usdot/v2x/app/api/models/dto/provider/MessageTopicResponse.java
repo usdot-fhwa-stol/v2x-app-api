@@ -11,6 +11,7 @@ import usdot.v2x.app.api.models.provider.MessageTopicDirection;
 import usdot.v2x.app.api.models.provider.MqttProvider;
 import usdot.v2x.app.api.models.provider.MqttProviderMessageTopic;
 import usdot.v2x.app.api.models.provider.PayloadEncoding;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
 
 /**
  * Admin view of a message topic: the stored template, unresolved.
@@ -28,9 +29,9 @@ public class MessageTopicResponse {
     @Schema(example = "MAP/unsigned/J2735/{subscribeAgency}/@")
     private String topic;
     @Schema(description = "Stored payload format; null means the provider's")
-    private String payloadFormat;
+    private PayloadFormat payloadFormat;
     @Schema(description = "Payload format the app uses", example = "UNSIGNED_UPER")
-    private String effectivePayloadFormat;
+    private PayloadFormat effectivePayloadFormat;
     private PayloadEncoding payloadEncoding;
     private Instant createdAt;
     private String createdBy;

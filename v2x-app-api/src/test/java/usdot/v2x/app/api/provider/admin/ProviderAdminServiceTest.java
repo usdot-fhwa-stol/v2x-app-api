@@ -31,6 +31,7 @@ import usdot.v2x.app.api.models.provider.MqttProviderAclRule;
 import usdot.v2x.app.api.models.provider.MessageTopicDirection;
 import usdot.v2x.app.api.models.provider.MqttProviderRestEndpoint;
 import usdot.v2x.app.api.models.provider.PayloadEncoding;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.provider.ProviderConfigurationConflictException;
 import usdot.v2x.app.api.provider.ProviderNotFoundException;
 import usdot.v2x.app.api.provider.TopicVariableService;
@@ -389,7 +390,7 @@ class ProviderAdminServiceTest {
         assertEquals(18, saved.getMessageId());
         assertEquals(PayloadEncoding.HEX, saved.getPayloadEncoding());
         assertNull(saved.getPayloadFormat());
-        assertEquals("UNSIGNED_UPER", saved.getEffectivePayloadFormat());
+        assertEquals(PayloadFormat.UNSIGNED_UPER, saved.getEffectivePayloadFormat());
         assertEquals("admin", saved.getCreatedBy());
 
         List<MessageTopicResponse> listed = service.listMessageTopics("av");
@@ -398,14 +399,14 @@ class ProviderAdminServiceTest {
         assertEquals("PSM/unsigned/J2735/{publishAgency}/@", listed.get(0).getTopic());
 
         MessageTopicRequest replace = messageTopic("MAP/unsigned/J2735/{subscribeAgency}/@", null);
-        replace.setPayloadFormat("UNSIGNED_UPER_HEX");
+        replace.setPayloadFormat(PayloadFormat.IEEE1609_2_SIGNED_UPER);
         MessageTopicResponse replaced = service.upsertMessageTopic("av", "SUBSCRIBE", "MAP", replace, "admin2");
         assertEquals(PayloadEncoding.BINARY, replaced.getPayloadEncoding());
-        assertEquals("UNSIGNED_UPER_HEX", replaced.getEffectivePayloadFormat());
+        assertEquals(PayloadFormat.IEEE1609_2_SIGNED_UPER, replaced.getEffectivePayloadFormat());
         assertEquals("admin", replaced.getCreatedBy());
         assertEquals("admin2", replaced.getUpdatedBy());
         assertEquals(2, messageTopicRepository.count());
-        assertEquals("UNSIGNED_UPER_HEX", service.getMessageTopic("av", "SUBSCRIBE", "map").getPayloadFormat());
+        assertEquals(PayloadFormat.IEEE1609_2_SIGNED_UPER, service.getMessageTopic("av", "SUBSCRIBE", "map").getPayloadFormat());
     }
 
     @Test
@@ -423,11 +424,6 @@ class ProviderAdminServiceTest {
                 messageTopic("PSM/unsigned/J2735/+/@", null), "admin"));
         assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "SUBSCRIBE", "MAP",
                 messageTopic("MAP/unsigned/J2735/{region}/@", null), "admin"));
-
-        MessageTopicRequest badFormat = messageTopic("MAP/unsigned/J2735/{subscribeAgency}/@", null);
-        badFormat.setPayloadFormat("UPER HEX");
-        assertThrows(IllegalArgumentException.class,
-                () -> service.upsertMessageTopic("av", "SUBSCRIBE", "MAP", badFormat, "admin"));
 
         IllegalArgumentException ambiguous = assertThrows(IllegalArgumentException.class,
                 () -> service.upsertMessageTopic("av", "PUBLISH", "PSM",
@@ -518,12 +514,12 @@ class ProviderAdminServiceTest {
         etx.setKey("etx");
         etx.setConnectionSource(ConnectionSource.ETX_CONNECTION);
         etx.setMqttHost(null);
-        etx.setPayloadFormat("GEO_ROUTED_PROTO_UNSIGNED_UPER");
+        etx.setPayloadFormat(PayloadFormat.GEO_ROUTED_PROTO_UNSIGNED_UPER);
         service.upsertProvider(etx, "admin");
 
         MessageTopicResponse saved = service.upsertMessageTopic("etx", "SUBSCRIBE", "TIM",
                 messageTopic("vzimp/1/GeoRelevance/+/+/Public/j2735/TIM/#", null), "admin");
-        assertEquals("GEO_ROUTED_PROTO_UNSIGNED_UPER", saved.getEffectivePayloadFormat());
+        assertEquals(PayloadFormat.GEO_ROUTED_PROTO_UNSIGNED_UPER, saved.getEffectivePayloadFormat());
         assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("etx", "PUBLISH", "BSM",
                 messageTopic("vzimp/1/BSM|PSM/@", null), "admin"));
     }
@@ -554,7 +550,7 @@ class ProviderAdminServiceTest {
         request.setMqttHost("v2x.aitoms.net");
         request.setMqttProtocol("tcp");
         request.setMqttPort(1883);
-        request.setPayloadFormat("UNSIGNED_UPER");
+        request.setPayloadFormat(PayloadFormat.UNSIGNED_UPER);
         return request;
     }
 

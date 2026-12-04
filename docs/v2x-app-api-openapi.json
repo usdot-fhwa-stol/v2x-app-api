@@ -5328,7 +5328,12 @@
           },
           "payloadFormat": {
             "type": "string",
-            "description": "Payload format for this message; omit to use the provider's",
+            "description": "Payload format for this message (UNSIGNED_UPER, IEEE1609_2_SIGNED_UPER or GEO_ROUTED_PROTO_UNSIGNED_UPER); omit to use the provider's",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ],
             "example": "UNSIGNED_UPER"
           },
           "payloadEncoding": {
@@ -5373,11 +5378,21 @@
           },
           "payloadFormat": {
             "type": "string",
-            "description": "Stored payload format; null means the provider's"
+            "description": "Stored payload format; null means the provider's",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ]
           },
           "effectivePayloadFormat": {
             "type": "string",
             "description": "Payload format the app uses",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ],
             "example": "UNSIGNED_UPER"
           },
           "payloadEncoding": {
@@ -5969,7 +5984,12 @@
           },
           "payloadFormat": {
             "type": "string",
-            "description": "Payload format the app should use",
+            "description": "How messages are packaged: UNSIGNED_UPER (AV), IEEE1609_2_SIGNED_UPER (NMI) or GEO_ROUTED_PROTO_UNSIGNED_UPER (ETX)",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ],
             "example": "UNSIGNED_UPER"
           },
           "restBaseUrl": {
@@ -6040,7 +6060,12 @@
             ]
           },
           "payloadFormat": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ]
           },
           "restBaseUrl": {
             "type": "string"
@@ -6973,6 +6998,11 @@
           },
           "payloadFormat": {
             "type": "string",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ],
             "example": "UNSIGNED_UPER"
           },
           "aclRulesPath": {
@@ -7057,6 +7087,11 @@
           },
           "payloadFormat": {
             "type": "string",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ],
             "example": "UNSIGNED_UPER"
           },
           "payloadEncoding": {
