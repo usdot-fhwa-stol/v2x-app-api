@@ -330,8 +330,9 @@ docker compose -f docker-compose.yml -f docker-compose-lets-encrypt.yml logs -f 
 
 ### MQTT Providers (v3)
 Open to `ROLE_USER`, `ROLE_DEPOSITOR` and `ROLE_ADMIN`. See the [design](docs/design/mqtt-providers.md).
-- `GET /prd/v3/providers` - Enabled MQTT providers: connection settings, payload format, available REST proxy endpoints, and ACL rule and credential paths
+- `GET /prd/v3/providers` - Enabled MQTT providers: connection settings, payload format, available REST proxy endpoints, and ACL rule, message topic and credential paths
 - `GET /prd/v3/providers/{key}/acl-rules` - ACL rules with topic variables resolved (ETX returns the same result as `GET /prd/v2/acl-rules`)
+- `GET /prd/v3/providers/{key}/message-topics` - The topic, payload format and payload encoding (`BINARY` or `HEX`) for each message type the caller may publish or subscribe to
 - `GET /prd/v3/providers/{key}/credentials` - MQTT credentials for the caller's role (`Cache-Control: no-store`)
 - `/prd/v3/providers/{key}/rest/{endpoint}/...` - REST proxy to the provider's API, using server-held credentials
 
@@ -340,6 +341,7 @@ Open to `ROLE_USER`, `ROLE_DEPOSITOR` and `ROLE_ADMIN`. See the [design](docs/de
 - `POST /prd/v3/admin/providers/{key}/enable|disable` - Enable or disable a provider
 - `GET|POST /prd/v3/admin/providers/{key}/acl-rules`, `DELETE .../acl-rules/{name}` - Validated ACL rules
 - `GET /prd/v3/admin/providers/{key}/topic-variables[/{name}]`, `PUT|DELETE .../topic-variables/{name}` - Topic variable values; DELETE reverts to the environment default
+- `GET /prd/v3/admin/providers/{key}/message-topics[/{direction}/{messageType}]`, `PUT|DELETE .../message-topics/{direction}/{messageType}` - Topic, payload format and payload encoding per message type and direction, checked against the ACL rules
 - `GET|POST /prd/v3/admin/providers/{key}/rest-endpoints`, `DELETE .../rest-endpoints/{name}` - REST proxy allowlist
 - `GET /prd/v3/admin/providers/{key}/credentials[/{role}][?reveal=true]`, `PUT|DELETE .../credentials/{role}` - Per-role credentials, masked unless revealed (reveals are audit-logged)
 

@@ -4,8 +4,8 @@ How to turn on the AV MQTT provider in a deployment, verify it, roll it back, an
 rotate the credential encryption key. Background is in the
 [MQTT provider design](design/mqtt-providers.md).
 
-Migration 010 seeds AV **disabled**, with its default ACL rule but no REST
-endpoints, REST auth type or credentials. The app does not see AV until an admin
+Migration 010 seeds AV **disabled**, with its default ACL rule and message
+topics (all `BINARY`) but no REST endpoints, REST auth type or credentials. The app does not see AV until an admin
 completes the steps below.
 
 ## Before you start
@@ -14,6 +14,7 @@ You need:
 
 - AV's OpenAPI spec: base URL, the endpoints the app needs, their HTTP methods, and
   the REST auth scheme (Basic, API key, bearer token, or OAuth2 client credentials).
+- Which AV topics carry raw ASN.1 (UPER) bytes and which carry a hex string.
 - AV MQTT credentials for each role that should have its own login (`USER`,
   `DEPOSITOR`, `ADMIN`). A caller falls back down `ADMIN -> DEPOSITOR -> USER`, so a
   `USER` set alone covers everyone.
@@ -121,7 +122,20 @@ the AV rule past its subscribe limit of 99 is rejected with `409`.
 curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/topic-variables/subscribeAgency" -d '["DDOT","Raven"]'
 ```
 
-**4.5 Enable AV.**
+**4.5 Set the payload encoding of each message topic.** Every seeded AV topic is
+`BINARY` (raw UPER bytes). For each topic AV publishes as a hex string, set
+`payloadEncoding` to `HEX`. `PUT` replaces the entry, so send the topic too.
+
+```bash
+curl -s "${H[@]}" "$API/prd/v3/admin/providers/av/message-topics" | jq -r '.[] | "\(.direction) \(.messageType) \(.payloadEncoding) \(.topic)"'
+curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/SUBSCRIBE/MAP" \
+  -d '{"topic": "MAP/unsigned/J2735/{subscribeAgency}/@", "payloadEncoding": "HEX"}'
+```
+
+A topic must be allowed by AV's ACL rule. `payloadFormat` is optional and
+defaults to the provider's (`UNSIGNED_UPER`).
+
+**4.6 Enable AV.**
 
 ```bash
 curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/enable"
@@ -134,6 +148,7 @@ With a `user` token, then a `depositor` token:
 ```bash
 curl -s -H "Authorization: Bearer $USER_TOKEN" "$API/prd/v3/providers" | jq
 curl -s -H "Authorization: Bearer $USER_TOKEN" "$API/prd/v3/providers/av/acl-rules" | jq
+curl -s -H "Authorization: Bearer $USER_TOKEN" "$API/prd/v3/providers/av/message-topics" | jq
 curl -s -H "Authorization: Bearer $USER_TOKEN" "$API/prd/v3/providers/av/credentials" | jq .credentialRole
 curl -s -H "Authorization: Bearer $USER_TOKEN" "$API/prd/v3/providers/av/rest/tim" | head -c 300
 ```
@@ -144,6 +159,8 @@ Check that:
       endpoints and a `credentialsPath`.
 - [ ] AV ACL rules show the configured agencies, e.g. `PSM/unsigned/J2735/DDOT/@` and
       `MAP/unsigned/J2735/DDOT|Raven/@`.
+- [ ] AV message topics list publish BSM and PSM, and subscribe BSM, MAP, PSM, SDSM,
+      SPAT and TIM, each with the expected `payloadEncoding`.
 - [ ] The `user` token gets `"credentialRole": "USER"` and the `depositor` token gets
       `DEPOSITOR` (if a depositor set exists).
 - [ ] The proxy returns AV data.
@@ -192,7 +209,11 @@ Until step 3 is done, the app gets `503` for those credentials.
 | `502` from the proxy | AV rejected our credentials, AV is unreachable, or no REST credentials apply to the caller's role | Check the REST credentials and base URL; see the API log |
 | `504` from the proxy | AV did not respond within `PROVIDER_REST_PROXY_TIMEOUT` | Check AV; raise the timeout if needed |
 | `404` from `/credentials` | No MQTT credentials for the caller's role or any role below it | Add a set for that role or for `USER` |
-| `409` on a topic variable change | The change would break an ACL rule | Raise the rule's `subscribeLimit` first, or use fewer values |
+| `409` on a topic variable change | The change would break an ACL rule, or make a publish message topic resolve to several topics | Raise the rule's `subscribeLimit` first, or use fewer values; `publishAgency` must have one value |
+| `409` on an ACL rule change or delete | A message topic would no longer be allowed by any rule | Change or delete that message topic first |
+| `400` on a message topic change | Unknown message type, the topic isn't allowed by an ACL rule, or a publish topic has wildcards or alternatives | Use a code such as `MAP`, and a topic the rule allows |
+| `503` from `/message-topics` | A message topic no longer resolves (e.g. `AV_PUBLISH_AGENCIES` now lists two agencies) | Fix the variable, or the topic with `PUT .../message-topics/{direction}/{type}` |
+| App decodes garbage from a topic | The topic's `payloadEncoding` doesn't match what AV sends | Set it to `HEX` or `BINARY` (step 4.5) |
 | AV missing from `/prd/v3/providers` | AV is disabled or deleted | `POST .../av/enable`, or recreate it with `POST /prd/v3/admin/providers` |
 
 Admin access to credentials is logged to the
