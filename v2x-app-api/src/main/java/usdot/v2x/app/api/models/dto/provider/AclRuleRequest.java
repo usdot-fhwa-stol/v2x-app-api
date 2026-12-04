@@ -30,6 +30,6 @@ public class AclRuleRequest {
     @Schema(description = "Publish topic templates, in order", example = "[\"PSM/unsigned/J2735/{publishAgency}/@\"]")
     private List<String> publish;
 
-    @Schema(description = "Subscribe topic templates, in order", example = "[\"MAP/unsigned/J2735/{subscribeAgency}/@\"]")
+    @Schema(description = "Subscribe topic templates, in order", example = "[\"MAP/unsigned/J2735/{subscribeAgency}/+\"]")
     private List<String> subscribe;
 }
