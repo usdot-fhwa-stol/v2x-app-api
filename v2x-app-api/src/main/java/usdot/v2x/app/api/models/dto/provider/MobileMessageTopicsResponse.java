@@ -6,6 +6,7 @@ import java.util.List;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import usdot.v2x.app.api.models.provider.PayloadEncoding;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
 
 /**
  * The topic, payload format and payload encoding for each message type the
@@ -39,7 +40,7 @@ public class MobileMessageTopicsResponse {
                 + "for subscriptions, expands '|' alternatives", example = "MAP/unsigned/J2735/DDOT|Raven/+")
         private String topic;
         @Schema(example = "UNSIGNED_UPER")
-        private String payloadFormat;
+        private PayloadFormat payloadFormat;
         @Schema(description = "BINARY: the encoded bytes as-is; HEX: the bytes as a hex string", example = "HEX")
         private PayloadEncoding payloadEncoding;
     }
