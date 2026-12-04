@@ -35,7 +35,7 @@ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM mqtt_providers
         WHERE provider_key = 'nmi' AND enabled AND mqtt_host = 'mqtt.us.mobilityinterchange.com'
-            AND mqtt_auth_type IS NULL AND payload_format = 'IEEE1609_2_SIGNED_UPER'
+            AND mqtt_auth_type = 'NONE' AND payload_format = 'IEEE1609_2_SIGNED_UPER'
     ) THEN
         RAISE EXCEPTION 'NMI provider seed is wrong';
     END IF;
@@ -168,8 +168,12 @@ WHERE r.id = t.rule_id AND r.name = 'av.mobile.default' AND t.topic_order = 5;
 INSERT INTO mqtt_provider_rest_endpoints (provider_id, name, path)
 SELECT id, 'tim', '/tims' FROM mqtt_providers WHERE provider_key = 'av';
 UPDATE j2735_message_ids SET description = 'edited' WHERE code = 'BSM';
--- A database that ran an earlier draft of 010 has the old auth type name.
+-- Simulate a database that ran an earlier draft of 010: it had no auth type
+-- check, named CLIENT_CERT ETX_CERT, and used NULL for anonymous.
+ALTER TABLE mqtt_providers DROP CONSTRAINT chk_mqtt_providers_mqtt_auth_type;
+ALTER TABLE mqtt_providers ALTER COLUMN mqtt_auth_type DROP NOT NULL;
 UPDATE mqtt_providers SET mqtt_auth_type = 'ETX_CERT' WHERE provider_key = 'etx';
+UPDATE mqtt_providers SET mqtt_auth_type = NULL WHERE provider_key = 'nmi';
 UPDATE mqtt_provider_message_topics m SET payload_encoding = 'HEX'
 FROM mqtt_providers p
 WHERE p.id = m.provider_id AND p.provider_key = 'av' AND m.direction = 'SUBSCRIBE' AND m.message_code = 'MAP';
@@ -198,6 +202,12 @@ BEGIN
     END IF;
     IF (SELECT mqtt_auth_type FROM mqtt_providers WHERE provider_key = 'etx') <> 'CLIENT_CERT' THEN
         RAISE EXCEPTION 'Re-run did not rename ETX_CERT to CLIENT_CERT';
+    END IF;
+    IF (SELECT mqtt_auth_type FROM mqtt_providers WHERE provider_key = 'nmi') IS DISTINCT FROM 'NONE' THEN
+        RAISE EXCEPTION 'Re-run did not turn a NULL auth type into NONE';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_mqtt_providers_mqtt_auth_type') THEN
+        RAISE EXCEPTION 'Re-run did not restore the auth type check';
     END IF;
     IF (SELECT m.payload_encoding FROM mqtt_provider_message_topics m
             JOIN mqtt_providers p ON p.id = m.provider_id
@@ -238,6 +248,22 @@ BEGIN
         VALUES ('Bad Key', 'X', 'GENERIC', 'UNSIGNED_UPER', FALSE);
         RAISE EXCEPTION 'Invalid provider_key was accepted';
     EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO mqtt_providers (provider_key, display_name, provider_type, payload_format, enabled, mqtt_auth_type)
+        VALUES ('bad-auth', 'X', 'GENERIC', 'UNSIGNED_UPER', FALSE, 'TOKEN');
+        RAISE EXCEPTION 'Unknown mqtt_auth_type was accepted';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO mqtt_providers (provider_key, display_name, provider_type, payload_format, enabled, mqtt_auth_type)
+        VALUES ('null-auth', 'X', 'GENERIC', 'UNSIGNED_UPER', FALSE, NULL);
+        RAISE EXCEPTION 'NULL mqtt_auth_type was accepted';
+    EXCEPTION WHEN not_null_violation THEN
         NULL;
     END;
 

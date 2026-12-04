@@ -27,6 +27,7 @@ import usdot.v2x.app.api.models.dto.provider.TopicVariableResponse;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.J2735MessageId;
 import usdot.v2x.app.api.models.provider.MessageTopicDirection;
+import usdot.v2x.app.api.models.provider.MqttAuthType;
 import usdot.v2x.app.api.models.provider.MqttProvider;
 import usdot.v2x.app.api.models.provider.MqttProviderAclRule;
 import usdot.v2x.app.api.models.provider.MqttProviderMessageTopic;
@@ -135,7 +136,8 @@ public class ProviderAdminService {
         provider.setMqttProtocol(normalizeProtocol(request.getMqttProtocol()));
         provider.setMqttPort(requirePort(request.getMqttPort()));
         provider.setTlsEnabled(request.getTlsEnabled() != null && request.getTlsEnabled());
-        provider.setMqttAuthType(request.getMqttAuthType());
+        provider.setMqttAuthType(
+                request.getMqttAuthType() == null ? MqttAuthType.NONE : request.getMqttAuthType());
         provider.setPayloadFormat(payloadFormat);
         provider.setRestBaseUrl(normalizeRestBaseUrl(request.getRestBaseUrl()));
         provider.setRestAuthType(request.getRestAuthType());

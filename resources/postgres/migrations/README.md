@@ -208,7 +208,9 @@ the `/prd/v3/providers` endpoints:
   - how to connect: `connection_source` (`STATIC` host/protocol/port, or
     `ETX_CONNECTION`, meaning the broker URL is issued per device by ETX and the
     app gets it from the ETX connection endpoint);
-  - TLS and MQTT auth type;
+  - TLS;
+  - `mqtt_auth_type`: `NONE` (anonymous, NMI), `USERNAME_PASSWORD` (AV) or
+    `CLIENT_CERT` (ETX), enforced by a CHECK constraint;
   - `payload_format`: `UNSIGNED_UPER` (AV), `IEEE1609_2_SIGNED_UPER` (NMI) or
     `GEO_ROUTED_PROTO_UNSIGNED_UPER` (ETX), enforced by a CHECK constraint;
   - optional REST base URL and auth type.

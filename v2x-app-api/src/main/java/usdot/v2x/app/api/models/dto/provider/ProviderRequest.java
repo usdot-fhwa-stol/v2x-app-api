@@ -42,7 +42,7 @@ public class ProviderRequest {
     @Schema(description = "Whether the MQTT connection uses TLS", defaultValue = "false")
     private Boolean tlsEnabled;
 
-    @Schema(description = "MQTT authentication; omit for anonymous", example = "USERNAME_PASSWORD")
+    @Schema(description = "MQTT authentication: NONE (anonymous), USERNAME_PASSWORD or CLIENT_CERT", defaultValue = "NONE", example = "USERNAME_PASSWORD")
     private MqttAuthType mqttAuthType;
 
     @Schema(description = "How messages are packaged: UNSIGNED_UPER (AV), IEEE1609_2_SIGNED_UPER (NMI) or GEO_ROUTED_PROTO_UNSIGNED_UPER (ETX)", example = "UNSIGNED_UPER", requiredMode = Schema.RequiredMode.REQUIRED)
