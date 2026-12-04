@@ -43,7 +43,7 @@ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM mqtt_providers
         WHERE provider_key = 'etx' AND connection_source = 'ETX_CONNECTION'
-            AND payload_format = 'GEO_ROUTED_PROTO_UNSIGNED_UPER'
+            AND mqtt_auth_type = 'CLIENT_CERT' AND payload_format = 'GEO_ROUTED_PROTO_UNSIGNED_UPER'
     ) THEN
         RAISE EXCEPTION 'ETX provider seed is wrong';
     END IF;
@@ -168,6 +168,8 @@ WHERE r.id = t.rule_id AND r.name = 'av.mobile.default' AND t.topic_order = 5;
 INSERT INTO mqtt_provider_rest_endpoints (provider_id, name, path)
 SELECT id, 'tim', '/tims' FROM mqtt_providers WHERE provider_key = 'av';
 UPDATE j2735_message_ids SET description = 'edited' WHERE code = 'BSM';
+-- A database that ran an earlier draft of 010 has the old auth type name.
+UPDATE mqtt_providers SET mqtt_auth_type = 'ETX_CERT' WHERE provider_key = 'etx';
 UPDATE mqtt_provider_message_topics m SET payload_encoding = 'HEX'
 FROM mqtt_providers p
 WHERE p.id = m.provider_id AND p.provider_key = 'av' AND m.direction = 'SUBSCRIBE' AND m.message_code = 'MAP';
@@ -193,6 +195,9 @@ BEGIN
     END IF;
     IF (SELECT description FROM j2735_message_ids WHERE code = 'BSM') <> 'edited' THEN
         RAISE EXCEPTION 'Re-run overwrote a message id row';
+    END IF;
+    IF (SELECT mqtt_auth_type FROM mqtt_providers WHERE provider_key = 'etx') <> 'CLIENT_CERT' THEN
+        RAISE EXCEPTION 'Re-run did not rename ETX_CERT to CLIENT_CERT';
     END IF;
     IF (SELECT m.payload_encoding FROM mqtt_provider_message_topics m
             JOIN mqtt_providers p ON p.id = m.provider_id
