@@ -42,6 +42,7 @@ import usdot.v2x.app.api.models.dto.provider.RestEndpointRequest;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.MqttAuthType;
 import usdot.v2x.app.api.models.provider.PayloadEncoding;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.models.provider.ProviderRole;
 import usdot.v2x.app.api.provider.ProviderMisconfiguredException;
 import usdot.v2x.app.api.provider.ProviderNotFoundException;
@@ -281,7 +282,7 @@ class MobileProviderServiceTest {
         assertEquals(List.of("MAP v1/g32/@/18", "SDSM v1/g32/@/41", "SPAT v1/g32/@/19", "TIM v1/g32/@/31"),
                 topics.getSubscribe().stream().map(topic -> topic.getMessageType() + " " + topic.getTopic()).toList());
         assertTrue(topics.getSubscribe().stream()
-                .allMatch(topic -> topic.getPayloadFormat().equals("IEEE1609_2_SIGNED_UPER")));
+                .allMatch(topic -> topic.getPayloadFormat() == PayloadFormat.IEEE1609_2_SIGNED_UPER));
     }
 
     @Test
@@ -311,7 +312,7 @@ class MobileProviderServiceTest {
         admin.upsertMessageTopic("etx", "SUBSCRIBE", "TIM",
                 messageTopic("vzimp/1/GeoRelevance/+/+/Public/j2735/TIM/#"), "admin");
         MobileMessageTopicsResponse etx = service.messageTopics("etx", USER);
-        assertEquals("GEO_ROUTED_PROTO_UNSIGNED_UPER", etx.getSubscribe().get(0).getPayloadFormat());
+        assertEquals(PayloadFormat.GEO_ROUTED_PROTO_UNSIGNED_UPER, etx.getSubscribe().get(0).getPayloadFormat());
 
         admin.setEnabled("av", false, "admin");
         assertThrows(ProviderNotFoundException.class, () -> service.messageTopics("av", USER));
@@ -350,7 +351,7 @@ class MobileProviderServiceTest {
         etx.setType("ETX");
         etx.setConnectionSource(ConnectionSource.ETX_CONNECTION);
         etx.setMqttAuthType(MqttAuthType.CLIENT_CERT);
-        etx.setPayloadFormat("GEO_ROUTED_PROTO_UNSIGNED_UPER");
+        etx.setPayloadFormat(PayloadFormat.GEO_ROUTED_PROTO_UNSIGNED_UPER);
         admin.upsertProvider(etx, "migration-010");
 
         ProviderRequest nmi = new ProviderRequest();
@@ -360,7 +361,7 @@ class MobileProviderServiceTest {
         nmi.setMqttHost("mqtt.us.mobilityinterchange.com");
         nmi.setMqttProtocol("tcp");
         nmi.setMqttPort(1883);
-        nmi.setPayloadFormat("IEEE1609_2_SIGNED_UPER");
+        nmi.setPayloadFormat(PayloadFormat.IEEE1609_2_SIGNED_UPER);
         admin.upsertProvider(nmi, "migration-010");
         AclRuleRequest nmiRule = new AclRuleRequest();
         nmiRule.setName("nmi.mobile.default");
@@ -409,7 +410,7 @@ class MobileProviderServiceTest {
         av.setMqttProtocol("tcp");
         av.setMqttPort(1883);
         av.setMqttAuthType(MqttAuthType.USERNAME_PASSWORD);
-        av.setPayloadFormat("UNSIGNED_UPER");
+        av.setPayloadFormat(PayloadFormat.UNSIGNED_UPER);
         av.setRestBaseUrl("https://av.example.com/api");
         return av;
     }
