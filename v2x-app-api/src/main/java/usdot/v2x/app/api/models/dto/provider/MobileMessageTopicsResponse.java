@@ -10,6 +10,11 @@ import usdot.v2x.app.api.models.provider.PayloadEncoding;
 /**
  * The topic, payload format and payload encoding for each message type the
  * caller may publish or subscribe to on a provider, with variables resolved.
+ * <p>
+ * The admin counterpart is {@link MessageTopicResponse}: one stored entry,
+ * with its template unresolved, the stored payload format (null when
+ * inherited) and audit fields. This view lists only the topics the caller's
+ * ACL rules allow, grouped by direction.
  */
 @Data
 @Schema(description = "Topic and payload settings per message type, variables resolved")

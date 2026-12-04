@@ -12,6 +12,12 @@ import lombok.NoArgsConstructor;
 /**
  * An ACL rule as served to the app, in the ETX format plus geohash settings,
  * with every {@code {name}} variable already resolved.
+ * <p>
+ * The admin counterpart is {@link AclRuleResponse}, which shows the stored
+ * templates (unresolved), the role scoping and audit fields. They are separate
+ * classes rather than a subclass because the shared fields hold different
+ * values: here the topics are resolved for the caller, there they are the
+ * templates an admin edits.
  */
 @Data
 @NoArgsConstructor
