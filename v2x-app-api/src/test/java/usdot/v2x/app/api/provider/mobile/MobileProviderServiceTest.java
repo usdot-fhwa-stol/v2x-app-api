@@ -123,7 +123,7 @@ class MobileProviderServiceTest {
         assertEquals(new ObjectMapper().readTree("""
                 {"key":"nmi","type":"NMI","displayName":"OmniTrust National Mobility Interchange","enabled":true,
                  "mqtt":{"connectionSource":"STATIC","host":"mqtt.us.mobilityinterchange.com",
-                 "protocol":"tcp","port":1883,"tls":false},
+                 "protocol":"tcp","port":1883,"tls":false,"authType":"NONE"},
                  "payloadFormat":"IEEE1609_2_SIGNED_UPER","aclRulesPath":"/prd/v3/providers/nmi/acl-rules",
                  "messageTopicsPath":"/prd/v3/providers/nmi/message-topics"}
                 """), providers.get(2));

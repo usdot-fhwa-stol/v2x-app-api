@@ -31,8 +31,8 @@ CREATE TABLE IF NOT EXISTS mqtt_providers (
     mqtt_protocol VARCHAR(8),
     mqtt_port INTEGER,
     tls_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-    -- NULL means anonymous
-    mqtt_auth_type VARCHAR(32),
+    -- NONE means anonymous
+    mqtt_auth_type VARCHAR(32) NOT NULL DEFAULT 'NONE',
     payload_format VARCHAR(64) NOT NULL,
     rest_base_url VARCHAR(1024),
     rest_auth_type VARCHAR(32),
@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS mqtt_providers (
     CONSTRAINT chk_mqtt_providers_mqtt_protocol CHECK (mqtt_protocol IS NULL OR mqtt_protocol IN ('tcp', 'ssl', 'ws', 'wss')),
     CONSTRAINT chk_mqtt_providers_mqtt_port CHECK (mqtt_port IS NULL OR mqtt_port BETWEEN 1 AND 65535),
     -- UNSIGNED_UPER (AV), IEEE1609_2_SIGNED_UPER (NMI), GEO_ROUTED_PROTO_UNSIGNED_UPER (ETX)
+    CONSTRAINT chk_mqtt_providers_mqtt_auth_type CHECK (mqtt_auth_type IN ('NONE', 'USERNAME_PASSWORD', 'CLIENT_CERT')),
     CONSTRAINT chk_mqtt_providers_payload_format CHECK (payload_format IN ('UNSIGNED_UPER', 'IEEE1609_2_SIGNED_UPER', 'GEO_ROUTED_PROTO_UNSIGNED_UPER')),
     -- An enabled STATIC provider must say where to connect.
     CONSTRAINT chk_mqtt_providers_static_connection CHECK (
@@ -55,6 +56,21 @@ CREATE TABLE IF NOT EXISTS mqtt_providers (
 );
 
 CREATE INDEX IF NOT EXISTS idx_mqtt_providers_active_enabled ON mqtt_providers(is_active, enabled);
+
+-- Earlier drafts of this migration named CLIENT_CERT ETX_CERT, and used NULL
+-- instead of NONE for anonymous.
+UPDATE mqtt_providers SET mqtt_auth_type = 'CLIENT_CERT' WHERE mqtt_auth_type = 'ETX_CERT';
+UPDATE mqtt_providers SET mqtt_auth_type = 'NONE' WHERE mqtt_auth_type IS NULL;
+ALTER TABLE mqtt_providers
+    ALTER COLUMN mqtt_auth_type SET DEFAULT 'NONE',
+    ALTER COLUMN mqtt_auth_type SET NOT NULL;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_mqtt_providers_mqtt_auth_type') THEN
+        ALTER TABLE mqtt_providers ADD CONSTRAINT chk_mqtt_providers_mqtt_auth_type
+            CHECK (mqtt_auth_type IN ('NONE', 'USERNAME_PASSWORD', 'CLIENT_CERT'));
+    END IF;
+END $$;
 
 CREATE OR REPLACE TRIGGER update_mqtt_providers_updated_at
     BEFORE UPDATE ON mqtt_providers
@@ -302,18 +318,16 @@ BEGIN
     VALUES ('etx', 'ETX', 'ETX', TRUE,
             'ETX_CONNECTION', 'CLIENT_CERT', 'GEO_ROUTED_PROTO_UNSIGNED_UPER', 'migration-010', 'migration-010')
     ON CONFLICT (provider_key) DO NOTHING;
-    -- Earlier drafts of this migration named the auth type ETX_CERT.
-    UPDATE mqtt_providers SET mqtt_auth_type = 'CLIENT_CERT' WHERE mqtt_auth_type = 'ETX_CERT';
     -- ETX ACL rules come from ETX itself (GET /prd/v2/acl-rules); nothing to seed.
 
     -- NMI: v1/g32/{geohash}/{messageId}. Subscribe TIM|SPAT|MAP|SDSM over a
     -- 3x3 grid = 4 x 9 = 36 subscriptions.
     INSERT INTO mqtt_providers (provider_key, display_name, provider_type, enabled,
             connection_source, mqtt_host, mqtt_protocol, mqtt_port, tls_enabled,
-            payload_format, created_by, updated_by)
+            mqtt_auth_type, payload_format, created_by, updated_by)
     VALUES ('nmi', 'OmniTrust National Mobility Interchange', 'NMI', TRUE,
             'STATIC', 'mqtt.us.mobilityinterchange.com', 'tcp', 1883, FALSE,
-            'IEEE1609_2_SIGNED_UPER', 'migration-010', 'migration-010')
+            'NONE', 'IEEE1609_2_SIGNED_UPER', 'migration-010', 'migration-010')
     ON CONFLICT (provider_key) DO NOTHING
     RETURNING id INTO v_provider_id;
 

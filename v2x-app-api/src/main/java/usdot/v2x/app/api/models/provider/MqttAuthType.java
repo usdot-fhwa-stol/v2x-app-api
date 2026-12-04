@@ -1,10 +1,11 @@
 package usdot.v2x.app.api.models.provider;
 
 /**
- * How the mobile app authenticates to a provider's MQTT broker. A provider
- * with no auth type connects anonymously.
+ * How the mobile app authenticates to a provider's MQTT broker.
  */
 public enum MqttAuthType {
+    /** No authentication: the broker accepts anonymous clients (NMI). */
+    NONE,
     /** Username and password from {@code /prd/v3/providers/{key}/credentials}. */
     USERNAME_PASSWORD,
     /**

@@ -29,6 +29,7 @@ import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.MqttProvider;
 import usdot.v2x.app.api.models.provider.MqttProviderAclRule;
 import usdot.v2x.app.api.models.provider.MessageTopicDirection;
+import usdot.v2x.app.api.models.provider.MqttAuthType;
 import usdot.v2x.app.api.models.provider.MqttProviderRestEndpoint;
 import usdot.v2x.app.api.models.provider.PayloadEncoding;
 import usdot.v2x.app.api.models.provider.PayloadFormat;
@@ -119,6 +120,7 @@ class ProviderAdminServiceTest {
         assertFalse(saved.getTlsEnabled());
         assertEquals("tcp", saved.getMqttProtocol());
         assertEquals("https://api.example.com/v1", saved.getRestBaseUrl());
+        assertEquals(MqttAuthType.NONE, saved.getMqttAuthType());
         assertEquals("admin", saved.getCreatedBy());
     }
 
