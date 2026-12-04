@@ -99,7 +99,7 @@ flowchart LR
 - They are replaced before anything is sent to a broker: the API substitutes `{name}`, and the app expands `@`.
 - Brokers only ever see the provider's real topic names.
 
-For example, the template `MAP/unsigned/J2735/{subscribeAgency}/@` describes AV's real topics, such as `MAP/unsigned/J2735/DDOT/d/p/3/w/j/z/b`.
+For example, the template `MAP/unsigned/J2735/{subscribeAgency}/+` describes AV's real MAP topics, such as `MAP/unsigned/J2735/DDOT/2062`, where the last level is the sender's ID. AV's TIM topics use the geohash instead: `TIM/unsigned/J2735/@` describes `TIM/unsigned/J2735/d/p/3/w/j/z/b`.
 
 Templates use the existing **ETX ACL syntax**, so the app's current ACL handling still applies. Two tokens are added:
 
@@ -123,8 +123,8 @@ Templates use the existing **ETX ACL syntax**, so the app's current ACL handling
 | Variable | `{publishAgency}` | `{subscribeAgency}` |
 | Environment default | `AV_PUBLISH_AGENCIES=DDOT` | `AV_SUBSCRIBE_AGENCIES=DDOT,Raven` |
 | Admin override (body is a list of agencies, e.g. `["DDOT", "Raven"]`) | `PUT /prd/v3/admin/providers/av/topic-variables/publishAgency` | `PUT /prd/v3/admin/providers/av/topic-variables/subscribeAgency` |
-| Example template | `PSM/unsigned/J2735/{publishAgency}/@` | `MAP/unsigned/J2735/{subscribeAgency}/@` |
-| Returned to the app (defaults) | `PSM/unsigned/J2735/DDOT/@` | `MAP/unsigned/J2735/DDOT\|Raven/@` |
+| Example template | `PSM/unsigned/J2735/{publishAgency}/@` | `MAP/unsigned/J2735/{subscribeAgency}/+` |
+| Returned to the app (defaults) | `PSM/unsigned/J2735/DDOT/@` | `MAP/unsigned/J2735/DDOT\|Raven/+` |
 
 - **Where values come from:**
   - An admin override set through the API takes effect immediately, with no redeploy.
@@ -159,12 +159,12 @@ Example for centre cell `dp3wjzb`: `TIM/unsigned/J2735/@` becomes `TIM/unsigned/
 
 ### 4.3 Subscription limit and validation
 
-`subscribeLimit` counts the subscriptions the app actually opens. For each template, that's (number of `|` alternatives) × 9 cells, summed over all subscribe templates.
+`subscribeLimit` counts the subscriptions the app actually opens. For each template, that's the number of `|` alternatives, times 9 cells if it contains `@`, summed over all subscribe templates.
 
 | Rule | Subscribe topics | Count |
 |---|---|---|
 | NMI | `v1/g32/@/31\|19\|18\|41` | 4 × 9 = 36 |
-| AV, 2 agencies | PSM, BSM, SDSM, SPAT, MAP × `DDOT\|Raven`, plus TIM | 11 × 9 = 99 |
+| AV, 2 agencies | PSM, BSM, SDSM, SPAT, MAP × `DDOT\|Raven` ending in `+`, plus TIM with `@` | 5 × 2 + 9 = 19 (limit 99, AV's broker limit) |
 
 When a rule is saved, it is rejected with a 400 if any of these fail:
 
@@ -173,6 +173,39 @@ When a rule is saved, it is rejected with a 400 if any of these fail:
 - Publish topics contain no wildcards.
 - Precision and grid radius are within their bounds.
 - The expanded count fits within `subscribeLimit`.
+
+### 4.4 Message topics and payload encoding
+
+ACL rules say what the broker *allows*. They don't say which message goes on which topic: NMI's single publish rule `v1/g32/@/20|32` covers both BSM (20) and PSM (32). Each provider therefore also has a **message topic** for every message type the app publishes or subscribes to. The app looks a message type up instead of parsing topic names.
+
+Each message topic has:
+
+- a **direction**, `PUBLISH` or `SUBSCRIBE`, and a J2735 **message type** from `j2735_message_ids` (one topic per provider, direction and type);
+- a **topic template**, in the same syntax as the ACL rules;
+- a **payload format**, defaulting to the provider's (see below);
+- a **payload encoding**: `BINARY` for the encoded bytes as-is, or `HEX` for the bytes as a hex string. AV writes some topics each way, so this is set per message, and every seeded topic starts as `BINARY`.
+
+The payload format says how the J2735 `MessageFrame` (always UPER-encoded) is packaged. It is an enum, set on every provider and optionally overridden per message topic; any other value is rejected with a 400:
+
+| Value | Packaging | Seeded for |
+|---|---|---|
+| `UNSIGNED_UPER` | The UPER `MessageFrame` on its own, unsigned | AV |
+| `IEEE1609_2_SIGNED_UPER` | The UPER `MessageFrame` inside a signed IEEE 1609.2 message | NMI |
+| `GEO_ROUTED_PROTO_UNSIGNED_UPER` | The unsigned UPER `MessageFrame` inside ETX's geo-routed protobuf message | ETX |
+
+When an admin saves a message topic, it is rejected with a 400 unless:
+
+- it is a valid template that resolves with the provider's topic variables;
+- for `PUBLISH`, it resolves to a single topic (apart from `@`): no wildcards and no `|`;
+- it is allowed by at least one active ACL rule of the provider in the same direction. This check is skipped for ETX, whose rules come from Thingspace.
+
+A change to an ACL rule or topic variable that would leave a message topic not allowed, or turn a publish topic into alternatives (for example `publishAgency` → `DDOT`, `Raven`), is rejected with a 409, the same as for the rules themselves.
+
+| Provider | Publish | Subscribe |
+|---|---|---|
+| NMI | BSM `v1/g32/@/20`, PSM `v1/g32/@/32` | MAP `…/18`, SPAT `…/19`, TIM `…/31`, SDSM `…/41` |
+| AV | PSM, BSM: `{MSG}/unsigned/J2735/{publishAgency}/@` | PSM, BSM, SDSM, SPAT, MAP: `{MSG}/unsigned/J2735/{subscribeAgency}/+`; TIM: `TIM/unsigned/J2735/@` |
+| ETX | none yet | none yet |
 
 ## 5. API
 
@@ -191,13 +224,14 @@ These are open to `USER`, `DEPOSITOR` and `ADMIN`.
 |---|---|---|
 | GET | `/prd/v3/providers` | Enabled providers: connection info, payload format, and the proxy endpoints available to the caller. No secrets and no upstream URLs. |
 | GET | `/prd/v3/providers/{key}/acl-rules` | ACL rules in the ETX format plus the geohash settings, with variables resolved. |
+| GET | `/prd/v3/providers/{key}/message-topics` | The topic, payload format and payload encoding for each message type the caller may publish or subscribe to, with variables resolved ([section 4.4](#44-message-topics-and-payload-encoding)). |
 | GET | `/prd/v3/providers/{key}/credentials` | MQTT credentials for the caller's role. Sent with `Cache-Control: no-store`. Returns 404 if the provider has none, as with NMI. |
 | *varies* | `/prd/v3/providers/{key}/rest/{endpoint}/…` | REST proxy ([section 6](#6-rest-proxy)). |
 
 <details>
 <summary>Example: <code>GET /prd/v3/providers</code></summary>
 
-Null fields are left out. `credentialsPath` appears only when MQTT credentials exist for the caller's role. `rest.endpoints` lists only the proxy endpoints the caller may use. The `tim` endpoint is illustrative: the real endpoints will come from AV's OpenAPI spec.
+Null fields are left out. `mqtt.connectionSource` says where the broker address comes from. `STATIC` providers (NMI, AV) have one fixed broker, so its host, protocol, port and TLS setting are included here. For `ETX_CONNECTION` the broker URL is issued per device by Thingspace, so the app gets it from the ETX connection endpoint instead. `mqtt.authType` is `USERNAME_PASSWORD` (credentials from `credentialsPath`), `CLIENT_CERT` (an X.509 client certificate; ETX devices get theirs by registering), or `NONE` for anonymous brokers such as NMI. `credentialsPath` appears only when MQTT credentials exist for the caller's role. `rest.endpoints` lists only the proxy endpoints the caller may use. The `tim` endpoint is illustrative: the real endpoints will come from AV's OpenAPI spec.
 
 ```json
 [
@@ -206,8 +240,7 @@ Null fields are left out. `credentialsPath` appears only when MQTT credentials e
         "type": "ETX",
         "displayName": "ETX",
         "enabled": true,
-        "priority": 0,
-        "mqtt": { "connectionSource": "ETX_CONNECTION", "authType": "ETX_CERT" },
+        "mqtt": { "connectionSource": "ETX_CONNECTION", "authType": "CLIENT_CERT" },
         "payloadFormat": "GEO_ROUTED_PROTO_UNSIGNED_UPER",
         "aclRulesPath": "/prd/v3/providers/etx/acl-rules"
     },
@@ -216,8 +249,7 @@ Null fields are left out. `credentialsPath` appears only when MQTT credentials e
         "type": "NMI",
         "displayName": "OmniTrust National Mobility Interchange",
         "enabled": true,
-        "priority": 10,
-        "mqtt": { "connectionSource": "STATIC", "host": "mqtt.us.mobilityinterchange.com", "protocol": "tcp", "port": 1883, "tls": false },
+        "mqtt": { "connectionSource": "STATIC", "host": "mqtt.us.mobilityinterchange.com", "protocol": "tcp", "port": 1883, "tls": false, "authType": "NONE" },
         "payloadFormat": "IEEE1609_2_SIGNED_UPER",
         "aclRulesPath": "/prd/v3/providers/nmi/acl-rules"
     },
@@ -226,7 +258,6 @@ Null fields are left out. `credentialsPath` appears only when MQTT credentials e
         "type": "AV",
         "displayName": "AV",
         "enabled": true,
-        "priority": 20,
         "mqtt": { "connectionSource": "STATIC", "host": "v2x.aitoms.net", "protocol": "tcp", "port": 1883, "tls": false, "authType": "USERNAME_PASSWORD" },
         "rest": {
             "endpoints": {
@@ -277,15 +308,35 @@ Null fields are left out. `credentialsPath` appears only when MQTT credentials e
             "BSM/unsigned/J2735/DDOT/@"
         ],
         "subscribe": [
-            "PSM/unsigned/J2735/DDOT|Raven/@",
-            "BSM/unsigned/J2735/DDOT|Raven/@",
-            "SDSM/unsigned/J2735/DDOT|Raven/@",
-            "SPAT/unsigned/J2735/DDOT|Raven/@",
-            "MAP/unsigned/J2735/DDOT|Raven/@",
+            "PSM/unsigned/J2735/DDOT|Raven/+",
+            "BSM/unsigned/J2735/DDOT|Raven/+",
+            "SDSM/unsigned/J2735/DDOT|Raven/+",
+            "SPAT/unsigned/J2735/DDOT|Raven/+",
+            "MAP/unsigned/J2735/DDOT|Raven/+",
             "TIM/unsigned/J2735/@"
         ]
     }
 ]
+```
+</details>
+
+<details>
+<summary>Example: <code>GET /prd/v3/providers/av/message-topics</code></summary>
+
+Only topics allowed by the caller's ACL rules are listed, sorted by message type. Here an admin has switched AV's `SUBSCRIBE`/`MAP` topic to `HEX`; the subscribe list is shortened.
+
+```json
+{
+    "provider": "av",
+    "publish": [
+        { "messageType": "BSM", "messageId": 20, "topic": "BSM/unsigned/J2735/DDOT/@", "payloadFormat": "UNSIGNED_UPER", "payloadEncoding": "BINARY" },
+        { "messageType": "PSM", "messageId": 32, "topic": "PSM/unsigned/J2735/DDOT/@", "payloadFormat": "UNSIGNED_UPER", "payloadEncoding": "BINARY" }
+    ],
+    "subscribe": [
+        { "messageType": "MAP", "messageId": 18, "topic": "MAP/unsigned/J2735/DDOT|Raven/+", "payloadFormat": "UNSIGNED_UPER", "payloadEncoding": "HEX" },
+        { "messageType": "TIM", "messageId": 31, "topic": "TIM/unsigned/J2735/@", "payloadFormat": "UNSIGNED_UPER", "payloadEncoding": "BINARY" }
+    ]
+}
 ```
 </details>
 
@@ -313,6 +364,7 @@ These follow the conventions of the existing admin endpoints: POST upserts a rec
 | Providers | `/`, `/{key}` | List, get, upsert, delete, enable/disable |
 | ACL rules | `/{key}/acl-rules[/{name}]` | List, upsert (validated), delete |
 | Topic variables | `/{key}/topic-variables[/{name}]` | List effective values, set a value list, revert to the default |
+| Message topics | `/{key}/message-topics[/{direction}/{messageType}]` | List, get, set with `PUT` (topic, payload format, payload encoding), delete |
 | REST endpoints | `/{key}/rest-endpoints[/{name}]` | List, upsert, delete the proxy allowlist |
 | Credentials | `/{key}/credentials[/{role}]` | Masked list; read plaintext for one role (`/{key}/credentials/{role}?reveal=true`); set/rotate and delete, per role |
 
@@ -390,18 +442,19 @@ The new tables are added by migration `010_add_mqtt_providers.sql`, following th
 
 | Table | Purpose |
 |---|---|
-| `mqtt_providers` | Key, type, priority, enabled flag, MQTT connection, payload format, REST base URL and auth type |
+| `mqtt_providers` | Key, type, enabled flag, MQTT connection, MQTT auth type (`NONE`, `USERNAME_PASSWORD` or `CLIENT_CERT`), payload format (`UNSIGNED_UPER`, `IEEE1609_2_SIGNED_UPER` or `GEO_ROUTED_PROTO_UNSIGNED_UPER`), REST base URL and auth type |
 | `mqtt_provider_rest_endpoints` | Proxy allowlist: name, upstream path, allowed methods, roles |
 | `mqtt_provider_acl_rules` and topic child tables | Limits, geohash settings, role scoping, publish and subscribe templates |
 | `mqtt_provider_topic_variables` | Admin overrides: an ordered list of values per variable (for example `subscribeAgency` → `DDOT`, `Raven`) |
+| `mqtt_provider_message_topics` | One row per (provider, direction, J2735 message type): topic template, optional payload format, payload encoding (`BINARY` or `HEX`) |
 | `mqtt_provider_credentials` | One row per (provider, role), with encrypted secrets |
 | `j2735_message_ids` | Reference mapping of every current J2735 (2024) message type, IDs 18–50, to its code, `DSRCmsgID` and jpo-asn-pojos ASN.1 name, so topics can use any type (for example TIM 31 and RTCM 28, as well as the NMI IDs MAP 18, SPAT 19, BSM 20, PSM 32 and SDSM 41) |
 
 **Seed data** is written so that re-running the migration never overwrites admin changes:
 
 - **etx:** uses the existing connection endpoint. Its ACLs still come from ETX.
-- **nmi:** the production host, plus its default rule.
-- **av:** its default rule, seeded **disabled**. An admin enables it after configuring REST endpoints from AV's spec and entering credentials.
+- **nmi:** the production host, plus its default rule and message topics.
+- **av:** its default rule and message topics (all `BINARY`), seeded **disabled**. An admin enables it after configuring REST endpoints from AV's spec and entering credentials.
 - No secrets are seeded.
 
 ## 9. Rollout (Leidos VM)

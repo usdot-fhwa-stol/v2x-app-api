@@ -1,0 +1,26 @@
+package usdot.v2x.app.api.models.dto.provider;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+import usdot.v2x.app.api.models.provider.PayloadEncoding;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
+
+/**
+ * Admin request to create or replace the topic for one message type and
+ * direction.
+ */
+@Data
+@Schema(description = "Create or replace the topic for one message type and direction")
+public class MessageTopicRequest {
+
+    @Schema(description = "Topic template, same syntax as ACL topics: '@' for the geohash, {name} for a topic variable. "
+            + "Publish topics must resolve to a single topic (no '|' or wildcards). Must be allowed by an ACL rule "
+            + "of the provider (not checked for ETX)", example = "MAP/unsigned/J2735/{subscribeAgency}/+", requiredMode = Schema.RequiredMode.REQUIRED)
+    private String topic;
+
+    @Schema(description = "Payload format for this message (UNSIGNED_UPER, IEEE1609_2_SIGNED_UPER or GEO_ROUTED_PROTO_UNSIGNED_UPER); omit to use the provider's", example = "UNSIGNED_UPER")
+    private PayloadFormat payloadFormat;
+
+    @Schema(description = "BINARY: the encoded bytes as-is; HEX: the bytes as a hex string", example = "HEX", defaultValue = "BINARY")
+    private PayloadEncoding payloadEncoding;
+}

@@ -48,7 +48,7 @@ docker compose exec -T postgres sh -c \
 | 007 | `007_set_existing_msg_type.sql` | `message_types` table, `geofence_deployments.msg_type` | Yes |
 | 008 | `008_setup_listen_notify.sql` | `table_updates` notification triggers | Yes |
 | 009 | `009_user_limits_username_vendor_uniqueness.sql` | `(username, vendor_id)` uniqueness on `user_limits` | Yes (transactional) |
-| 010 | `010_add_mqtt_providers.sql` | `mqtt_providers` and child tables, per-role `mqtt_provider_credentials`, `j2735_message_ids`, ETX/NMI/AV seeds | Yes (transactional) |
+| 010 | `010_add_mqtt_providers.sql` | `mqtt_providers` and child tables, per-role `mqtt_provider_credentials`, `j2735_message_ids`, `mqtt_provider_message_topics`, ETX/NMI/AV seeds | Yes (transactional) |
 
 "No" means that a second run fails on a plain `CREATE TRIGGER`. The tables and
 indexes use `IF NOT EXISTS`, so before you re-run one of these scripts, check
@@ -204,10 +204,15 @@ Adds the MQTT provider configuration that the mobile app pulls at runtime from
 the `/prd/v3/providers` endpoints:
 
 - `mqtt_providers`: one row per broker. It holds:
-  - key, display name, type and priority;
+  - key, display name and type;
   - how to connect: `connection_source` (`STATIC` host/protocol/port, or
-    `ETX_CONNECTION`, meaning the app keeps using `POST /prd/v2/connection`);
-  - TLS, MQTT auth type and payload format;
+    `ETX_CONNECTION`, meaning the broker URL is issued per device by ETX and the
+    app gets it from the ETX connection endpoint);
+  - TLS;
+  - `mqtt_auth_type`: `NONE` (anonymous, NMI), `USERNAME_PASSWORD` (AV) or
+    `CLIENT_CERT` (ETX), enforced by a CHECK constraint;
+  - `payload_format`: `UNSIGNED_UPER` (AV), `IEEE1609_2_SIGNED_UPER` (NMI) or
+    `GEO_ROUTED_PROTO_UNSIGNED_UPER` (ETX), enforced by a CHECK constraint;
   - optional REST base URL and auth type.
 
   An enabled `STATIC` provider must have a host, protocol and port.
@@ -247,6 +252,14 @@ the `/prd/v3/providers` endpoints:
   This is a separate table from `message_types`, because `message_types` is
   the foreign-key domain for deposit `msg_type`, and adding rows there would
   change which deposits are accepted.
+- `mqtt_provider_message_topics`: which topic the app uses for each J2735
+  message type, per provider and direction (`PUBLISH` or `SUBSCRIBE`), and how
+  the payload is written: `payload_format` (`NULL` = the provider's, otherwise
+  one of the provider values) and
+  `payload_encoding` (`BINARY` raw bytes, or `HEX` string). `message_code`
+  references `j2735_message_ids`. ACL rules say what the broker allows; these
+  rows say where each message goes. The admin API checks that every topic is
+  allowed by an ACL rule.
 
 Seeds:
 
@@ -254,14 +267,24 @@ Seeds:
 | --- | --- | --- | --- |
 | `etx` | yes | `ETX_CONNECTION` | none (rules come from ETX) |
 | `nmi` | yes | `tcp://mqtt.us.mobilityinterchange.com:1883`, anonymous | `nmi.mobile.default`: publish `v1/g32/@/20\|32`, subscribe `v1/g32/@/31\|19\|18\|41`, limit 36 |
-| `av` | **no** | `tcp://v2x.aitoms.net:1883`, username/password | `av.mobile.default`: publish PSM and BSM (`{MSG}/unsigned/J2735/{publishAgency}/@`), subscribe PSM, BSM, SDSM, SPAT and MAP (`{MSG}/unsigned/J2735/{subscribeAgency}/@`) and `TIM/unsigned/J2735/@`, limit 99 |
+| `av` | **no** | `tcp://v2x.aitoms.net:1883`, username/password | `av.mobile.default`: publish PSM and BSM (`{MSG}/unsigned/J2735/{publishAgency}/@`), subscribe PSM, BSM, SDSM, SPAT and MAP (`{MSG}/unsigned/J2735/{subscribeAgency}/+`) and `TIM/unsigned/J2735/@`, limit 99 |
 
-AV's limit of 99 is (5 topics × 2 default subscribe agencies + TIM) × 9 grid
-cells. AV stays disabled, with no REST endpoints or REST auth type, until an
+Message topics are seeded for NMI and AV, one per message type in their rules,
+all `BINARY` with the provider's payload format: NMI publish BSM `v1/g32/@/20`
+and PSM `v1/g32/@/32`, subscribe MAP 18, SPAT 19, TIM 31 and SDSM 41 on
+`v1/g32/@/<id>`; AV publish PSM and BSM, subscribe PSM, BSM, SDSM, SPAT, MAP
+and TIM, on the same topics as its rule. ETX has none yet.
+
+AV's subscribe topics end in `+`, its sender-ID level (for example
+`MAP/unsigned/J2735/DDOT/2062`); only TIM uses the geohash. That's 5 topics × 2
+default subscribe agencies + TIM × 9 grid cells = 19 subscriptions, within the
+limit of 99, AV's broker limit. A database that ran an earlier draft of this
+migration keeps `@` on those topics until an admin re-posts the rule and message
+topics. AV stays disabled, with no REST endpoints or REST auth type, until an
 admin configures them from AV's API spec, enters credentials and then enables
 it.
 
-Child rows (rules and topics) are inserted only when their
+Child rows (rules, topics and message topics) are inserted only when their
 provider row is created. Re-running the script therefore never overwrites or
 restores anything an admin has changed. The script manages its own
 transaction:
@@ -284,6 +307,8 @@ applies the migration twice and checks:
 - that topic-variable values are ordered, unique and literal levels;
 - the J2735 message IDs (18–50, including TIM 31 and RTCM 28) and their code,
   ID and ASN.1-name checks;
+- the seeded message topics (NMI topics end in their message ID; all `BINARY`),
+  and the direction, message type, encoding and format checks;
 - the check, unique and cascade constraints.
 
 Migration 010 creates real tables, so run the test against a throwaway

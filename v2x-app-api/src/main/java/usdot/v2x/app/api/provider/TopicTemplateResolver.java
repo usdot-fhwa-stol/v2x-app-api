@@ -18,9 +18,9 @@ import usdot.v2x.app.api.models.dto.provider.GeohashTopicSpec;
  * <p>
  * A variable holds one or more values. Several values are joined with
  * {@code |}, so the app expands them as ordinary ETX alternatives:
- * {@code MAP/unsigned/J2735/{subscribeAgency}/@} with
+ * {@code MAP/unsigned/J2735/{subscribeAgency}/+} with
  * {@code subscribeAgency=[DDOT, Raven]} resolves to
- * {@code MAP/unsigned/J2735/DDOT|Raven/@}.
+ * {@code MAP/unsigned/J2735/DDOT|Raven/+}.
  */
 public final class TopicTemplateResolver {
 
