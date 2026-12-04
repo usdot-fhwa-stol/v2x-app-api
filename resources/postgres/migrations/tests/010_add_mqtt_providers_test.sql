@@ -242,6 +242,14 @@ BEGIN
     END;
 
     BEGIN
+        INSERT INTO mqtt_providers (provider_key, display_name, provider_type, payload_format, enabled)
+        VALUES ('bad-format', 'X', 'GENERIC', 'UPER_HEX', FALSE);
+        RAISE EXCEPTION 'Unknown payload_format was accepted';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    BEGIN
         INSERT INTO mqtt_providers (provider_key, display_name, provider_type, payload_format,
                 mqtt_host, mqtt_protocol, mqtt_port)
         VALUES ('bad-port', 'X', 'GENERIC', 'UNSIGNED_UPER', 'h', 'tcp', 70000);
@@ -483,7 +491,7 @@ BEGIN
 
     BEGIN
         INSERT INTO mqtt_provider_message_topics (provider_id, direction, message_code, topic, payload_format)
-        SELECT id, 'SUBSCRIBE', 'RTCM', 'x', 'BAD FORMAT' FROM mqtt_providers WHERE provider_key = 'nmi';
+        SELECT id, 'SUBSCRIBE', 'RTCM', 'x', 'UNSIGNED_UPER_HEX' FROM mqtt_providers WHERE provider_key = 'nmi';
         RAISE EXCEPTION 'Invalid payload_format was accepted';
     EXCEPTION WHEN check_violation THEN
         NULL;

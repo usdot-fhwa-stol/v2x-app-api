@@ -7,6 +7,7 @@ import lombok.Data;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.MqttAuthType;
 import usdot.v2x.app.api.models.provider.MqttProvider;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.models.provider.RestAuthType;
 
 /**
@@ -26,7 +27,7 @@ public class ProviderResponse {
     private Integer mqttPort;
     private Boolean tlsEnabled;
     private MqttAuthType mqttAuthType;
-    private String payloadFormat;
+    private PayloadFormat payloadFormat;
     private String restBaseUrl;
     private RestAuthType restAuthType;
     private Instant createdAt;

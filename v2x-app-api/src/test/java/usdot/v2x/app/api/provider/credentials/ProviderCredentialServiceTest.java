@@ -29,6 +29,7 @@ import usdot.v2x.app.api.models.dto.provider.MobileCredentialsResponse;
 import usdot.v2x.app.api.models.dto.provider.ProviderRequest;
 import usdot.v2x.app.api.models.provider.MqttProvider;
 import usdot.v2x.app.api.models.provider.MqttProviderCredential;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.models.provider.ProviderRole;
 import usdot.v2x.app.api.provider.ProviderNotFoundException;
 import usdot.v2x.app.api.provider.TopicVariableService;
@@ -276,7 +277,7 @@ class ProviderCredentialServiceTest {
         request.setMqttHost("broker.example.com");
         request.setMqttProtocol("tcp");
         request.setMqttPort(1883);
-        request.setPayloadFormat("UNSIGNED_UPER");
+        request.setPayloadFormat(PayloadFormat.UNSIGNED_UPER);
         return request;
     }
 }
