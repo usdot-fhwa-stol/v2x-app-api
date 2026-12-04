@@ -20,17 +20,23 @@ import org.springframework.test.context.ActiveProfiles;
 import usdot.v2x.app.api.config.provider.MqttTopicProperties;
 import usdot.v2x.app.api.models.dto.provider.AclRuleRequest;
 import usdot.v2x.app.api.models.dto.provider.GeohashTopicSpec;
+import usdot.v2x.app.api.models.dto.provider.MessageTopicRequest;
+import usdot.v2x.app.api.models.dto.provider.MessageTopicResponse;
 import usdot.v2x.app.api.models.dto.provider.ProviderRequest;
 import usdot.v2x.app.api.models.dto.provider.RestEndpointRequest;
 import usdot.v2x.app.api.models.dto.provider.TopicVariableResponse;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.MqttProvider;
 import usdot.v2x.app.api.models.provider.MqttProviderAclRule;
+import usdot.v2x.app.api.models.provider.MessageTopicDirection;
 import usdot.v2x.app.api.models.provider.MqttProviderRestEndpoint;
+import usdot.v2x.app.api.models.provider.PayloadEncoding;
 import usdot.v2x.app.api.provider.ProviderConfigurationConflictException;
 import usdot.v2x.app.api.provider.ProviderNotFoundException;
 import usdot.v2x.app.api.provider.TopicVariableService;
+import usdot.v2x.app.api.repositories.provider.J2735MessageIdRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderAclRuleRepository;
+import usdot.v2x.app.api.repositories.provider.MqttProviderMessageTopicRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderRestEndpointRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderTopicVariableRepository;
@@ -60,6 +66,10 @@ class ProviderAdminServiceTest {
     private MqttProviderTopicVariableRepository topicVariableRepository;
     @Autowired
     private MqttProviderRestEndpointRepository restEndpointRepository;
+    @Autowired
+    private MqttProviderMessageTopicRepository messageTopicRepository;
+    @Autowired
+    private J2735MessageIdRepository j2735MessageIdRepository;
 
     private ProviderAdminService service;
 
@@ -72,7 +82,22 @@ class ProviderAdminServiceTest {
         properties.getTopicVariables().put("av", av);
         TopicVariableService variables = new TopicVariableService(properties, topicVariableRepository);
         service = new ProviderAdminService(providerRepository, aclRuleRepository, topicVariableRepository,
-                restEndpointRepository, variables);
+                restEndpointRepository, messageTopicRepository, j2735MessageIdRepository, variables);
+        seedMessageIds(entityManager);
+    }
+
+    /** Inserts the J2735 ids the tests use; migration 010 seeds all of them. */
+    static void seedMessageIds(TestEntityManager entityManager) {
+        Object[][] ids = { { "MAP", 18, "mapData" }, { "SPAT", 19, "signalPhaseAndTimingMessage" },
+                { "BSM", 20, "basicSafetyMessage" }, { "RTCM", 28, "rtcmCorrections" },
+                { "TIM", 31, "travelerInformation" }, { "PSM", 32, "personalSafetyMessage" },
+                { "SDSM", 41, "sensorDataSharingMessage" } };
+        for (Object[] id : ids) {
+            entityManager.getEntityManager()
+                    .createNativeQuery("INSERT INTO j2735_message_ids (code, message_id, asn1_name) VALUES (?, ?, ?)")
+                    .setParameter(1, id[0]).setParameter(2, id[1]).setParameter(3, id[2])
+                    .executeUpdate();
+        }
     }
 
     // ---------------------------------------------------------------- providers
@@ -347,7 +372,170 @@ class ProviderAdminServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.upsertRestEndpoint("av", badName, "admin"));
     }
 
+    // ----------------------------------------------------------- message topics
+
+    @Test
+    void messageTopicRoundTripsWithEncodingAndInheritedFormat() {
+        service.upsertProvider(avRequest(), "admin");
+        service.upsertRule("av", avRule(99), "admin");
+
+        MessageTopicResponse saved = service.upsertMessageTopic("av", "subscribe", "map",
+                messageTopic("MAP/unsigned/J2735/{subscribeAgency}/@", PayloadEncoding.HEX), "admin");
+        service.upsertMessageTopic("av", "PUBLISH", "PSM",
+                messageTopic("PSM/unsigned/J2735/{publishAgency}/@", null), "admin");
+
+        assertEquals(MessageTopicDirection.SUBSCRIBE, saved.getDirection());
+        assertEquals("MAP", saved.getMessageType());
+        assertEquals(18, saved.getMessageId());
+        assertEquals(PayloadEncoding.HEX, saved.getPayloadEncoding());
+        assertNull(saved.getPayloadFormat());
+        assertEquals("UNSIGNED_UPER", saved.getEffectivePayloadFormat());
+        assertEquals("admin", saved.getCreatedBy());
+
+        List<MessageTopicResponse> listed = service.listMessageTopics("av");
+        assertEquals(List.of("PUBLISH PSM BINARY", "SUBSCRIBE MAP HEX"), listed.stream()
+                .map(t -> t.getDirection() + " " + t.getMessageType() + " " + t.getPayloadEncoding()).toList());
+        assertEquals("PSM/unsigned/J2735/{publishAgency}/@", listed.get(0).getTopic());
+
+        MessageTopicRequest replace = messageTopic("MAP/unsigned/J2735/{subscribeAgency}/@", null);
+        replace.setPayloadFormat("UNSIGNED_UPER_HEX");
+        MessageTopicResponse replaced = service.upsertMessageTopic("av", "SUBSCRIBE", "MAP", replace, "admin2");
+        assertEquals(PayloadEncoding.BINARY, replaced.getPayloadEncoding());
+        assertEquals("UNSIGNED_UPER_HEX", replaced.getEffectivePayloadFormat());
+        assertEquals("admin", replaced.getCreatedBy());
+        assertEquals("admin2", replaced.getUpdatedBy());
+        assertEquals(2, messageTopicRepository.count());
+        assertEquals("UNSIGNED_UPER_HEX", service.getMessageTopic("av", "SUBSCRIBE", "map").getPayloadFormat());
+    }
+
+    @Test
+    void invalidMessageTopicsAreRejected() {
+        service.upsertProvider(avRequest(), "admin");
+        service.upsertRule("av", avRule(99), "admin");
+
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "SUBSCRIBE", "XYZ",
+                messageTopic("XYZ/unsigned/J2735/DDOT/@", null), "admin"));
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "BOTH", "MAP",
+                messageTopic("MAP/unsigned/J2735/DDOT/@", null), "admin"));
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "SUBSCRIBE", "MAP",
+                messageTopic(" ", null), "admin"));
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "PUBLISH", "PSM",
+                messageTopic("PSM/unsigned/J2735/+/@", null), "admin"));
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "SUBSCRIBE", "MAP",
+                messageTopic("MAP/unsigned/J2735/{region}/@", null), "admin"));
+
+        MessageTopicRequest badFormat = messageTopic("MAP/unsigned/J2735/{subscribeAgency}/@", null);
+        badFormat.setPayloadFormat("UPER HEX");
+        assertThrows(IllegalArgumentException.class,
+                () -> service.upsertMessageTopic("av", "SUBSCRIBE", "MAP", badFormat, "admin"));
+
+        IllegalArgumentException ambiguous = assertThrows(IllegalArgumentException.class,
+                () -> service.upsertMessageTopic("av", "PUBLISH", "PSM",
+                        messageTopic("PSM/unsigned/J2735/{subscribeAgency}/@", null), "admin"));
+        assertTrue(ambiguous.getMessage().contains("single topic"), ambiguous.getMessage());
+
+        IllegalArgumentException notAllowed = assertThrows(IllegalArgumentException.class,
+                () -> service.upsertMessageTopic("av", "SUBSCRIBE", "RTCM",
+                        messageTopic("RTCM/unsigned/J2735/{subscribeAgency}/@", null), "admin"));
+        assertTrue(notAllowed.getMessage().contains("not allowed by any active ACL rule"), notAllowed.getMessage());
+
+        // Subscribe topics may not ask for more than the rule allows (Raven is
+        // not a publish agency).
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "PUBLISH", "PSM",
+                messageTopic("PSM/unsigned/J2735/Raven/@", null), "admin"));
+        assertEquals(0, messageTopicRepository.count());
+    }
+
+    @Test
+    void messageTopicMustNameOneMessageOfAnAlternativeLevel() {
+        ProviderRequest nmi = avRequest();
+        nmi.setKey("nmi");
+        service.upsertProvider(nmi, "admin");
+        AclRuleRequest rule = avRule(36);
+        rule.setName("nmi.mobile.default");
+        rule.setPublish(List.of("v1/g32/@/20|32"));
+        rule.setSubscribe(List.of("v1/g32/@/31|19|18|41"));
+        service.upsertRule("nmi", rule, "admin");
+
+        service.upsertMessageTopic("nmi", "PUBLISH", "PSM", messageTopic("v1/g32/@/32", null), "admin");
+        service.upsertMessageTopic("nmi", "SUBSCRIBE", "TIM", messageTopic("v1/g32/@/31", null), "admin");
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("nmi", "PUBLISH", "BSM",
+                messageTopic("v1/g32/@/20|32", null), "admin"));
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("nmi", "PUBLISH", "TIM",
+                messageTopic("v1/g32/@/31", null), "admin"));
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("nmi", "SUBSCRIBE", "MAP",
+                messageTopic("v1/g32/+/18", null), "admin"));
+    }
+
+    @Test
+    void ruleChangesThatWouldStrandAMessageTopicAreRejected() {
+        service.upsertProvider(avRequest(), "admin");
+        service.upsertRule("av", avRule(99), "admin");
+        service.upsertMessageTopic("av", "SUBSCRIBE", "MAP",
+                messageTopic("MAP/unsigned/J2735/{subscribeAgency}/@", null), "admin");
+
+        AclRuleRequest withoutMap = avRule(null);
+        withoutMap.setSubscribe(AV_SUBSCRIBE.stream().filter(topic -> !topic.startsWith("MAP")).toList());
+        ProviderConfigurationConflictException narrowed = assertThrows(ProviderConfigurationConflictException.class,
+                () -> service.upsertRule("av", withoutMap, "admin"));
+        assertTrue(narrowed.getMessage().contains("SUBSCRIBE MAP"), narrowed.getMessage());
+
+        assertThrows(ProviderConfigurationConflictException.class,
+                () -> service.deleteRule("av", "av.mobile.default", "admin"));
+
+        // A second rule that also allows MAP makes the first one removable.
+        AclRuleRequest mapOnly = avRule(null);
+        mapOnly.setName("av.map");
+        mapOnly.setPublish(List.of());
+        mapOnly.setSubscribe(List.of("MAP/unsigned/J2735/+/@"));
+        service.upsertRule("av", mapOnly, "admin");
+        service.deleteRule("av", "av.mobile.default", "admin");
+
+        service.deleteMessageTopic("av", "SUBSCRIBE", "MAP", "admin");
+        service.deleteRule("av", "av.map", "admin");
+        assertThrows(ProviderNotFoundException.class,
+                () -> service.deleteMessageTopic("av", "SUBSCRIBE", "MAP", "admin"));
+        assertThrows(ProviderNotFoundException.class, () -> service.getMessageTopic("av", "SUBSCRIBE", "MAP"));
+    }
+
+    @Test
+    void variableChangeThatMakesAPublishTopicAmbiguousIsRejected() {
+        service.upsertProvider(avRequest(), "admin");
+        service.upsertRule("av", avRule(99), "admin");
+        service.upsertMessageTopic("av", "PUBLISH", "PSM",
+                messageTopic("PSM/unsigned/J2735/{publishAgency}/@", null), "admin");
+
+        ProviderConfigurationConflictException error = assertThrows(ProviderConfigurationConflictException.class,
+                () -> service.setVariable("av", "publishAgency", List.of("DDOT", "Raven"), "admin"));
+        assertTrue(error.getMessage().contains("PUBLISH PSM"), error.getMessage());
+
+        service.setVariable("av", "publishAgency", List.of("Raven"), "admin");
+    }
+
+    @Test
+    void etxMessageTopicsAreOnlySyntaxChecked() {
+        ProviderRequest etx = avRequest();
+        etx.setKey("etx");
+        etx.setConnectionSource(ConnectionSource.ETX_CONNECTION);
+        etx.setMqttHost(null);
+        etx.setPayloadFormat("GEO_ROUTED_PROTO_UNSIGNED_UPER");
+        service.upsertProvider(etx, "admin");
+
+        MessageTopicResponse saved = service.upsertMessageTopic("etx", "SUBSCRIBE", "TIM",
+                messageTopic("vzimp/1/GeoRelevance/+/+/Public/j2735/TIM/#", null), "admin");
+        assertEquals("GEO_ROUTED_PROTO_UNSIGNED_UPER", saved.getEffectivePayloadFormat());
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("etx", "PUBLISH", "BSM",
+                messageTopic("vzimp/1/BSM|PSM/@", null), "admin"));
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private static MessageTopicRequest messageTopic(String topic, PayloadEncoding encoding) {
+        MessageTopicRequest request = new MessageTopicRequest();
+        request.setTopic(topic);
+        request.setPayloadEncoding(encoding);
+        return request;
+    }
 
     private static RestEndpointRequest endpoint(String path) {
         RestEndpointRequest request = new RestEndpointRequest();

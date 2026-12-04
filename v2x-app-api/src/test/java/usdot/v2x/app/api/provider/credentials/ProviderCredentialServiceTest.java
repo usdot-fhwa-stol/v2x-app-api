@@ -33,8 +33,10 @@ import usdot.v2x.app.api.models.provider.ProviderRole;
 import usdot.v2x.app.api.provider.ProviderNotFoundException;
 import usdot.v2x.app.api.provider.TopicVariableService;
 import usdot.v2x.app.api.provider.admin.ProviderAdminService;
+import usdot.v2x.app.api.repositories.provider.J2735MessageIdRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderAclRuleRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderCredentialRepository;
+import usdot.v2x.app.api.repositories.provider.MqttProviderMessageTopicRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderRestEndpointRepository;
 import usdot.v2x.app.api.repositories.provider.MqttProviderTopicVariableRepository;
@@ -57,6 +59,10 @@ class ProviderCredentialServiceTest {
     private MqttProviderRestEndpointRepository restEndpointRepository;
     @Autowired
     private MqttProviderCredentialRepository credentialRepository;
+    @Autowired
+    private MqttProviderMessageTopicRepository messageTopicRepository;
+    @Autowired
+    private J2735MessageIdRepository j2735MessageIdRepository;
 
     private ProviderAdminService adminService;
     private ProviderCredentialAudit audit;
@@ -65,7 +71,8 @@ class ProviderCredentialServiceTest {
     @BeforeEach
     void setUp() {
         adminService = new ProviderAdminService(providerRepository, aclRuleRepository, topicVariableRepository,
-                restEndpointRepository, new TopicVariableService(new MqttTopicProperties(), topicVariableRepository));
+                restEndpointRepository, messageTopicRepository, j2735MessageIdRepository,
+                new TopicVariableService(new MqttTopicProperties(), topicVariableRepository));
         audit = mock(ProviderCredentialAudit.class);
         service = serviceWithKey(KEY_1, 1);
         adminService.upsertProvider(provider("av", true), "admin");

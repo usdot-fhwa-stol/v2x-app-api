@@ -11,8 +11,8 @@ import usdot.v2x.app.api.models.provider.MqttAuthType;
 
 /**
  * A provider as listed to the mobile app: how to connect, the payload format,
- * the REST proxy endpoints the caller may use, and where to fetch ACL rules
- * and MQTT credentials. Contains no secrets and no upstream URLs.
+ * the REST proxy endpoints the caller may use, and where to fetch ACL rules,
+ * message topics and MQTT credentials. Contains no secrets and no upstream URLs.
  */
 @Data
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -33,6 +33,8 @@ public class MobileProviderResponse {
     private String payloadFormat;
     @Schema(example = "/prd/v3/providers/av/acl-rules")
     private String aclRulesPath;
+    @Schema(description = "Topic, payload format and payload encoding per message type", example = "/prd/v3/providers/av/message-topics")
+    private String messageTopicsPath;
     @Schema(description = "Present only when MQTT credentials exist for the caller's role", example = "/prd/v3/providers/av/credentials")
     private String credentialsPath;
 
