@@ -208,7 +208,9 @@ the `/prd/v3/providers` endpoints:
   - how to connect: `connection_source` (`STATIC` host/protocol/port, or
     `ETX_CONNECTION`, meaning the broker URL is issued per device by ETX and the
     app gets it from the ETX connection endpoint);
-  - TLS, MQTT auth type and payload format;
+  - TLS and MQTT auth type;
+  - `payload_format`: `UNSIGNED_UPER` (AV), `IEEE1609_2_SIGNED_UPER` (NMI) or
+    `GEO_ROUTED_PROTO_UNSIGNED_UPER` (ETX), enforced by a CHECK constraint;
   - optional REST base URL and auth type.
 
   An enabled `STATIC` provider must have a host, protocol and port.
@@ -250,7 +252,8 @@ the `/prd/v3/providers` endpoints:
   change which deposits are accepted.
 - `mqtt_provider_message_topics`: which topic the app uses for each J2735
   message type, per provider and direction (`PUBLISH` or `SUBSCRIBE`), and how
-  the payload is written: `payload_format` (`NULL` = the provider's) and
+  the payload is written: `payload_format` (`NULL` = the provider's, otherwise
+  one of the provider values) and
   `payload_encoding` (`BINARY` raw bytes, or `HEX` string). `message_code`
   references `j2735_message_ids`. ACL rules say what the broker allows; these
   rows say where each message goes. The admin API checks that every topic is

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.MqttAuthType;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.models.provider.RestAuthType;
 
 /**
@@ -44,8 +45,8 @@ public class ProviderRequest {
     @Schema(description = "MQTT authentication; omit for anonymous", example = "USERNAME_PASSWORD")
     private MqttAuthType mqttAuthType;
 
-    @Schema(description = "Payload format the app should use", example = "UNSIGNED_UPER", requiredMode = Schema.RequiredMode.REQUIRED)
-    private String payloadFormat;
+    @Schema(description = "How messages are packaged: UNSIGNED_UPER (AV), IEEE1609_2_SIGNED_UPER (NMI) or GEO_ROUTED_PROTO_UNSIGNED_UPER (ETX)", example = "UNSIGNED_UPER", requiredMode = Schema.RequiredMode.REQUIRED)
+    private PayloadFormat payloadFormat;
 
     @Schema(description = "Upstream REST base URL for the proxy (http or https, no query); never returned to the app", example = "https://api.example.com/v1")
     private String restBaseUrl;

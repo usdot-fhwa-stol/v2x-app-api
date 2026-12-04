@@ -61,8 +61,9 @@ public class MqttProvider {
     @Column(name = "mqtt_auth_type", length = 32)
     private MqttAuthType mqttAuthType;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "payload_format", nullable = false, length = 64)
-    private String payloadFormat;
+    private PayloadFormat payloadFormat;
 
     /** Upstream base URL for the REST proxy; never returned to the app. */
     @Column(name = "rest_base_url", length = 1024)
