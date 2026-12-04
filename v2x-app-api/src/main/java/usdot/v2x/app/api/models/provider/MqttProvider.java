@@ -56,10 +56,9 @@ public class MqttProvider {
     @Column(name = "tls_enabled", nullable = false)
     private Boolean tlsEnabled = false;
 
-    /** {@code null} means anonymous. */
     @Enumerated(EnumType.STRING)
-    @Column(name = "mqtt_auth_type", length = 32)
-    private MqttAuthType mqttAuthType;
+    @Column(name = "mqtt_auth_type", nullable = false, length = 32)
+    private MqttAuthType mqttAuthType = MqttAuthType.NONE;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payload_format", nullable = false, length = 64)
