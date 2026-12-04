@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -178,11 +179,11 @@ class MobileProviderServiceTest {
         assertEquals(new GeohashTopicSpec(), rule.getGeohash());
         assertEquals(List.of("PSM/unsigned/J2735/DDOT/@", "BSM/unsigned/J2735/DDOT/@"), rule.getPublish());
         assertEquals(List.of(
-                "PSM/unsigned/J2735/DDOT|Raven/@",
-                "BSM/unsigned/J2735/DDOT|Raven/@",
-                "SDSM/unsigned/J2735/DDOT|Raven/@",
-                "SPAT/unsigned/J2735/DDOT|Raven/@",
-                "MAP/unsigned/J2735/DDOT|Raven/@",
+                "PSM/unsigned/J2735/DDOT|Raven/+",
+                "BSM/unsigned/J2735/DDOT|Raven/+",
+                "SDSM/unsigned/J2735/DDOT|Raven/+",
+                "SPAT/unsigned/J2735/DDOT|Raven/+",
+                "MAP/unsigned/J2735/DDOT|Raven/+",
                 "TIM/unsigned/J2735/@"), rule.getSubscribe());
     }
 
@@ -226,7 +227,9 @@ class MobileProviderServiceTest {
 
     @Test
     void ruleThatNoLongerFitsItsLimitAfterAnEnvironmentChangeIs503() {
-        topicProperties.getTopicVariables().get("av").put("subscribeAgency", List.of("DDOT", "Raven", "VDOT"));
+        // 5 agency topics ending in + plus TIM's 9 cells: 19 agencies is 5 x 19 + 9 = 104 > 99.
+        List<String> agencies = IntStream.rangeClosed(1, 19).mapToObj(i -> "AGENCY" + i).toList();
+        topicProperties.getTopicVariables().get("av").put("subscribeAgency", agencies);
         assertThrows(ProviderMisconfiguredException.class, () -> service.aclRules("av", USER));
     }
 
@@ -241,7 +244,7 @@ class MobileProviderServiceTest {
 
     @Test
     void avMessageTopicsResolveAgenciesAndCarryTheEncodingLikeTheDesignExample() throws Exception {
-        MessageTopicRequest hex = messageTopic("MAP/unsigned/J2735/{subscribeAgency}/@");
+        MessageTopicRequest hex = messageTopic("MAP/unsigned/J2735/{subscribeAgency}/+");
         hex.setPayloadEncoding(PayloadEncoding.HEX);
         admin.upsertMessageTopic("av", "SUBSCRIBE", "MAP", hex, "admin");
 
@@ -255,15 +258,15 @@ class MobileProviderServiceTest {
                   {"messageType":"PSM","messageId":32,"topic":"PSM/unsigned/J2735/DDOT/@",
                    "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"}],
                  "subscribe":[
-                  {"messageType":"BSM","messageId":20,"topic":"BSM/unsigned/J2735/DDOT|Raven/@",
+                  {"messageType":"BSM","messageId":20,"topic":"BSM/unsigned/J2735/DDOT|Raven/+",
                    "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"},
-                  {"messageType":"MAP","messageId":18,"topic":"MAP/unsigned/J2735/DDOT|Raven/@",
+                  {"messageType":"MAP","messageId":18,"topic":"MAP/unsigned/J2735/DDOT|Raven/+",
                    "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"HEX"},
-                  {"messageType":"PSM","messageId":32,"topic":"PSM/unsigned/J2735/DDOT|Raven/@",
+                  {"messageType":"PSM","messageId":32,"topic":"PSM/unsigned/J2735/DDOT|Raven/+",
                    "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"},
-                  {"messageType":"SDSM","messageId":41,"topic":"SDSM/unsigned/J2735/DDOT|Raven/@",
+                  {"messageType":"SDSM","messageId":41,"topic":"SDSM/unsigned/J2735/DDOT|Raven/+",
                    "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"},
-                  {"messageType":"SPAT","messageId":19,"topic":"SPAT/unsigned/J2735/DDOT|Raven/@",
+                  {"messageType":"SPAT","messageId":19,"topic":"SPAT/unsigned/J2735/DDOT|Raven/+",
                    "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"},
                   {"messageType":"TIM","messageId":31,"topic":"TIM/unsigned/J2735/@",
                    "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"}]}
@@ -380,11 +383,11 @@ class MobileProviderServiceTest {
         avRule.setPublishRateLimit(10);
         avRule.setPublish(List.of("PSM/unsigned/J2735/{publishAgency}/@", "BSM/unsigned/J2735/{publishAgency}/@"));
         avRule.setSubscribe(List.of(
-                "PSM/unsigned/J2735/{subscribeAgency}/@",
-                "BSM/unsigned/J2735/{subscribeAgency}/@",
-                "SDSM/unsigned/J2735/{subscribeAgency}/@",
-                "SPAT/unsigned/J2735/{subscribeAgency}/@",
-                "MAP/unsigned/J2735/{subscribeAgency}/@",
+                "PSM/unsigned/J2735/{subscribeAgency}/+",
+                "BSM/unsigned/J2735/{subscribeAgency}/+",
+                "SDSM/unsigned/J2735/{subscribeAgency}/+",
+                "SPAT/unsigned/J2735/{subscribeAgency}/+",
+                "MAP/unsigned/J2735/{subscribeAgency}/+",
                 "TIM/unsigned/J2735/@"));
         admin.upsertRule("av", avRule, "migration-010");
         for (String type : List.of("PSM", "BSM")) {
@@ -393,7 +396,7 @@ class MobileProviderServiceTest {
         }
         for (String type : List.of("PSM", "BSM", "SDSM", "SPAT", "MAP")) {
             admin.upsertMessageTopic("av", "SUBSCRIBE", type,
-                    messageTopic(type + "/unsigned/J2735/{subscribeAgency}/@"), "migration-010");
+                    messageTopic(type + "/unsigned/J2735/{subscribeAgency}/+"), "migration-010");
         }
         admin.upsertMessageTopic("av", "SUBSCRIBE", "TIM", messageTopic("TIM/unsigned/J2735/@"), "migration-010");
     }
