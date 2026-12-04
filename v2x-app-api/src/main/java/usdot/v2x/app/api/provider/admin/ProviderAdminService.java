@@ -33,9 +33,10 @@ import usdot.v2x.app.api.models.provider.MqttProviderMessageTopic;
 import usdot.v2x.app.api.models.provider.MqttProviderRestEndpoint;
 import usdot.v2x.app.api.models.provider.MqttProviderTopicVariable;
 import usdot.v2x.app.api.models.provider.PayloadEncoding;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.models.provider.ProviderRole;
-import usdot.v2x.app.api.provider.MessageTopicCoverage;
 import usdot.v2x.app.api.provider.MessageTopicCoverage.ResolvedRule;
+import usdot.v2x.app.api.provider.MessageTopicCoverage;
 import usdot.v2x.app.api.provider.ProviderConfigurationConflictException;
 import usdot.v2x.app.api.provider.ProviderNotFoundException;
 import usdot.v2x.app.api.provider.TopicTemplateResolver;
@@ -63,7 +64,6 @@ public class ProviderAdminService {
 
     static final Pattern PROVIDER_KEY = Pattern.compile("^[a-z0-9-]{1,64}$");
     static final Pattern PROVIDER_TYPE = Pattern.compile("^[A-Z][A-Z0-9_]{0,31}$");
-    static final Pattern PAYLOAD_FORMAT = Pattern.compile("^[A-Za-z0-9_]{1,64}$");
     static final Pattern VARIABLE_NAME = Pattern.compile("^[A-Za-z][A-Za-z0-9_]{0,63}$");
     static final Pattern ENDPOINT_NAME = Pattern.compile("^[a-z0-9-]{1,64}$");
     static final Set<String> MQTT_PROTOCOLS = Set.of("tcp", "ssl", "ws", "wss");
@@ -121,9 +121,9 @@ public class ProviderAdminService {
         if (type == null || !PROVIDER_TYPE.matcher(type).matches()) {
             throw new IllegalArgumentException("type must be 1-32 upper-case letters, digits or '_', starting with a letter");
         }
-        String payloadFormat = strip(request.getPayloadFormat());
-        if (payloadFormat == null || !PAYLOAD_FORMAT.matcher(payloadFormat).matches()) {
-            throw new IllegalArgumentException("payloadFormat must be 1-64 letters, digits or '_'");
+        PayloadFormat payloadFormat = request.getPayloadFormat();
+        if (payloadFormat == null) {
+            throw new IllegalArgumentException("payloadFormat is required: one of " + List.of(PayloadFormat.values()));
         }
 
         provider.setDisplayName(displayName);
@@ -389,10 +389,7 @@ public class ProviderAdminService {
         } else {
             TopicTemplateValidator.validateSubscribeTopic(template, new GeohashTopicSpec());
         }
-        String payloadFormat = strip(request.getPayloadFormat());
-        if (payloadFormat != null && !PAYLOAD_FORMAT.matcher(payloadFormat).matches()) {
-            throw new IllegalArgumentException("payloadFormat must be 1-64 letters, digits or '_', or omitted");
-        }
+        PayloadFormat payloadFormat = request.getPayloadFormat();
         PayloadEncoding encoding = request.getPayloadEncoding() == null ? PayloadEncoding.BINARY
                 : request.getPayloadEncoding();
 

@@ -48,8 +48,9 @@ public class MqttProviderMessageTopic {
     private String topic;
 
     /** {@code null} means the provider's payload format. */
+    @Enumerated(EnumType.STRING)
     @Column(name = "payload_format", length = 64)
-    private String payloadFormat;
+    private PayloadFormat payloadFormat;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payload_encoding", nullable = false, length = 16)
@@ -72,7 +73,7 @@ public class MqttProviderMessageTopic {
     /**
      * @return the stored payload format, or the provider's when none is stored
      */
-    public String effectivePayloadFormat(MqttProvider provider) {
+    public PayloadFormat effectivePayloadFormat(MqttProvider provider) {
         return payloadFormat != null ? payloadFormat : provider.getPayloadFormat();
     }
 }
