@@ -118,7 +118,8 @@ class MobileProviderServiceTest {
                 {"key":"etx","type":"ETX","displayName":"ETX","enabled":true,
                  "mqtt":{"connectionSource":"ETX_CONNECTION","authType":"CLIENT_CERT"},
                  "payloadFormat":"GEO_ROUTED_PROTO_UNSIGNED_UPER","aclRulesPath":"/prd/v3/providers/etx/acl-rules",
-                 "messageTopicsPath":"/prd/v3/providers/etx/message-topics"}
+                 "messageTopicsPath":"/prd/v3/providers/etx/message-topics",
+                 "registrationPath":"/prd/v3/providers/etx/registration","connectionPath":"/prd/v3/providers/etx/connection"}
                 """), providers.get(1));
         assertEquals(new ObjectMapper().readTree("""
                 {"key":"nmi","type":"NMI","displayName":"OmniTrust National Mobility Interchange","enabled":true,
@@ -231,6 +232,16 @@ class MobileProviderServiceTest {
         List<String> agencies = IntStream.rangeClosed(1, 19).mapToObj(i -> "AGENCY" + i).toList();
         topicProperties.getTopicVariables().get("av").put("subscribeAgency", agencies);
         assertThrows(ProviderMisconfiguredException.class, () -> service.aclRules("av", USER));
+    }
+
+    @Test
+    void onlyEnabledEtxConnectionProvidersHaveRegistration() {
+        assertEquals("etx", service.requireEtxProvider("etx").getProviderKey());
+        assertThrows(ProviderNotFoundException.class, () -> service.requireEtxProvider("nmi"));
+        assertThrows(ProviderNotFoundException.class, () -> service.requireEtxProvider("av"));
+        assertThrows(ProviderNotFoundException.class, () -> service.requireEtxProvider("missing"));
+        admin.setEnabled("etx", false, "admin");
+        assertThrows(ProviderNotFoundException.class, () -> service.requireEtxProvider("etx"));
     }
 
     @Test

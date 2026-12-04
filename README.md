@@ -334,6 +334,7 @@ Open to `ROLE_USER`, `ROLE_DEPOSITOR` and `ROLE_ADMIN`. See the [design](docs/de
 - `GET /prd/v3/providers/{key}/acl-rules` - ACL rules with topic variables resolved (ETX returns the same result as `GET /prd/v2/acl-rules`)
 - `GET /prd/v3/providers/{key}/message-topics` - The topic, payload format and payload encoding (`BINARY` or `HEX`) for each message type the caller may publish or subscribe to
 - `GET /prd/v3/providers/{key}/credentials` - MQTT credentials for the caller's role (`Cache-Control: no-store`)
+- `POST|GET|PUT /prd/v3/providers/{key}/registration`, `POST /prd/v3/providers/{key}/connection` - ETX device registration (client certificate) and connection (MQTT URL); same bodies as the v2 endpoints, ETX-connection providers only
 - `/prd/v3/providers/{key}/rest/{endpoint}/...` - REST proxy to the provider's API, using server-held credentials
 
 ### Provider Administration (v3, Admin only)

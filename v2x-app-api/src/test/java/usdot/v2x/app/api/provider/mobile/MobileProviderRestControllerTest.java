@@ -11,7 +11,7 @@ class MobileProviderRestControllerTest {
 
     @Test
     void endpointsAreOpenToEveryAppRole() throws NoSuchMethodException {
-        assertEquals(APP_ROLES, MobileProviderRestController.class.getMethod("listProviders")
+        assertEquals(APP_ROLES, MobileProviderRestController.class.getMethod("listAvailableProviders")
                 .getAnnotation(PreAuthorize.class).value());
         assertEquals(APP_ROLES, MobileProviderRestController.class.getMethod("getAclRules", String.class)
                 .getAnnotation(PreAuthorize.class).value());

@@ -16,7 +16,8 @@ public enum ConnectionSource {
      * The broker URL is issued per device by ETX (Thingspace), so it can't be
      * stored here. The app asks for it with the ETX connection endpoint,
      * which passes the device's location and network to Thingspace and
-     * returns the MQTT URL ({@code POST /prd/v2/connection}).
+     * returns the MQTT URL ({@code POST /prd/v3/providers/etx/connection},
+     * or {@code POST /prd/v2/connection} for older app builds).
      */
     ETX_CONNECTION
 }

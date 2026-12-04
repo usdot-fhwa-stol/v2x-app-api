@@ -2,10 +2,8 @@ package usdot.v2x.app.api.etx.registration;
 
 import usdot.v2x.app.api.config.etx.EtxProperties;
 import usdot.v2x.app.api.models.etx.ErrorResponse;
-import usdot.v2x.app.api.models.etx.ErrorResponseException;
 import usdot.v2x.app.api.models.etx.registration.*;
 import usdot.v2x.app.api.services.RegistrationLogService;
-import usdot.v2x.app.api.utils.SecurityContextUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -43,10 +41,10 @@ public class RegistrationRestController {
     private RegistrationLogService registrationLogService;
 
     @Autowired
-    private SecurityContextUtils securityContextUtils;
+    private EtxProperties etxProperties;
 
     @Autowired
-    private EtxProperties etxProperties;
+    private EtxRegistrationService etxRegistrationService;
 
     RegistrationRestController(
             RegistrationApi registrationApi) {
@@ -71,39 +69,7 @@ public class RegistrationRestController {
             @Parameter(description = "Enable retry logic for pending registrations", example = "true") @RequestParam(name = "retry", required = false, defaultValue = "true") boolean retry,
             @Parameter(description = "Number of retry attempts for pending registrations", example = "5") @RequestParam(name = "num_retries", required = false, defaultValue = "5") Integer num_retries,
             @Parameter(description = "Seconds to sleep between retry attempts", example = "15") @RequestParam(name = "num_sec_to_sleep", required = false, defaultValue = "15") Integer num_sec_to_sleep) {
-
-        // Determine vendor ID before making reactive calls
-        String vendorId = securityContextUtils.determineVendorId();
-        String requestedBy = securityContextUtils.determineRequestedBy();
-
-        // Check capacity and clean up if needed before registration
-        registrationLogService.ensureCapacityForRegistration(vendorId, requestedBy);
-
-        if (retry) {
-            return registrationApi.clientRegistrationRetryPending(request, num_retries, num_sec_to_sleep)
-                    .doOnSuccess(registrationResponse -> {
-                        if (registrationResponse != null) {
-                            registrationLogService.logRegistration(
-                                    registrationResponse,
-                                    request.getClientType(),
-                                    request.getClientSubtype(),
-                                    vendorId,
-                                    requestedBy);
-                        }
-                    });
-        } else {
-            return registrationApi.clientRegistrationPost(request)
-                    .doOnSuccess(registrationResponse -> {
-                        if (registrationResponse != null) {
-                            registrationLogService.logRegistration(
-                                    registrationResponse,
-                                    request.getClientType(),
-                                    request.getClientSubtype(),
-                                    vendorId,
-                                    requestedBy);
-                        }
-                    });
-        }
+        return etxRegistrationService.register(request, retry, num_retries, num_sec_to_sleep);
     }
 
     @PreAuthorize("hasRole('ROLE_ADMIN') || hasRole('ROLE_DEPOSITOR') || hasRole('ROLE_USER')")
@@ -125,20 +91,7 @@ public class RegistrationRestController {
             @Parameter(description = "Number of retry attempts for pending updates", example = "5") @RequestParam(name = "num_retries", required = false, defaultValue = "5") Integer num_retries,
             @Parameter(description = "Seconds to sleep between retry attempts", example = "15") @RequestParam(name = "num_sec_to_sleep", required = false, defaultValue = "15") Integer num_sec_to_sleep,
             @Parameter(description = "Client registration update information", required = true) @RequestBody RegistrationPutRequest request) {
-
-        // Determine vendor ID before making reactive calls
-        String vendorId = securityContextUtils.determineVendorId();
-        String requestedBy = securityContextUtils.determineRequestedBy();
-
-        // Check capacity and clean up if needed before registration update
-        registrationLogService.ensureCapacityForRegistration(vendorId, requestedBy);
-
-        if (retry) {
-            return registrationApi.clientRegistrationPutRetryPending(request, num_retries,
-                    num_sec_to_sleep);
-        } else {
-            return registrationApi.clientRegistrationPut(request);
-        }
+        return etxRegistrationService.renew(request, retry, num_retries, num_sec_to_sleep);
     }
 
     @PreAuthorize("hasRole('ROLE_ADMIN') || hasRole('ROLE_DEPOSITOR') || hasRole('ROLE_USER')")
@@ -156,14 +109,7 @@ public class RegistrationRestController {
     })
     public Mono<ConnectionResponse> postConnection(
             @Parameter(description = "Client connection information", required = true) @RequestBody ConnectionPostRequest request) {
-
-        return registrationApi.clientConnectionPost(request)
-                .doOnSuccess(connectionResponse -> {
-                    // Update last connected timestamp for the device
-                    if (connectionResponse != null && request.getDeviceId() != null) {
-                        registrationLogService.updateLastConnected(request.getDeviceId());
-                    }
-                });
+        return etxRegistrationService.connect(request);
     }
 
     @Deprecated(since = "v1.0.0", forRemoval = true)
@@ -185,46 +131,7 @@ public class RegistrationRestController {
             @Parameter(description = "Number of retry attempts for pending registrations", example = "5") @RequestParam(name = "num_retries", required = false, defaultValue = "5") Integer num_retries,
             @Parameter(description = "Seconds to sleep between retry attempts", example = "15") @RequestParam(name = "num_sec_to_sleep", required = false, defaultValue = "15") Integer num_sec_to_sleep,
             @Parameter(description = "Combined registration and connection information", required = true) @RequestBody RegistrationConnectionPostRequest request) {
-
-        // Determine vendor ID and requested by before making reactive calls
-        String vendorId = securityContextUtils.determineVendorId();
-        String requestedBy = securityContextUtils.determineRequestedBy();
-
-        // Check capacity and clean up if needed before registration
-        registrationLogService.ensureCapacityForRegistration(vendorId, requestedBy);
-
-        return registrationApi
-                .clientRegistrationRetryPending(request.getRegistrationPostRequest(), num_retries,
-                        num_sec_to_sleep)
-                .flatMap(registrationResponse -> {
-                    if (registrationResponse == null) {
-                        return Mono.error(new ErrorResponseException(
-                                new ErrorResponse("Failed to register device",
-                                        "unknown error"),
-                                HttpStatus.INTERNAL_SERVER_ERROR));
-                    }
-
-                    // Log the registration to database
-                    registrationLogService.logRegistration(
-                            registrationResponse,
-                            request.getRegistrationPostRequest().getClientType(),
-                            request.getRegistrationPostRequest().getClientSubtype(),
-                            vendorId,
-                            requestedBy);
-
-                    return registrationApi.clientConnectionPost(
-                            request.getConnectionPostRequest(
-                                    registrationResponse.getDeviceId()))
-                            .doOnSuccess(connectionResponse -> {
-                                // Update last connected timestamp for the device
-                                if (connectionResponse != null && registrationResponse.getDeviceId() != null) {
-                                    registrationLogService.updateLastConnected(registrationResponse.getDeviceId());
-                                }
-                            })
-                            .map(connectionResponse -> new CompleteResponse(
-                                    registrationResponse, connectionResponse));
-
-                });
+        return etxRegistrationService.registerAndConnect(request, num_retries, num_sec_to_sleep);
     }
 
     @PreAuthorize("hasRole('ROLE_ADMIN')")
@@ -259,13 +166,7 @@ public class RegistrationRestController {
     })
     public Mono<RegistrationCheckResponse> checkRegistration(
             @Parameter(description = "Device ID to check registration status for", required = true, example = "f7306888-94c9-478b-a076-bba9378563a9") @RequestParam("DeviceID") String deviceId) {
-        return registrationApi.checkRegistration(deviceId, securityContextUtils.determineVendorId())
-                .doOnSuccess(registrationCheckResponse -> {
-                    // Update last connected timestamp for the device when checking registration
-                    if (registrationCheckResponse != null && registrationCheckResponse.getDeviceId() != null) {
-                        registrationLogService.updateLastConnected(registrationCheckResponse.getDeviceId());
-                    }
-                });
+        return etxRegistrationService.check(deviceId);
     }
 
     @PreAuthorize("hasRole('ROLE_ADMIN') || hasRole('ROLE_DEPOSITOR') || hasRole('ROLE_USER')")

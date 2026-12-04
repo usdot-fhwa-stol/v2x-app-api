@@ -37,7 +37,7 @@ public class MobileProviderRestController {
     @PreAuthorize("hasRole('ROLE_ADMIN') || hasRole('ROLE_DEPOSITOR') || hasRole('ROLE_USER')")
     @GetMapping
     @Operation(summary = "List providers", description = "Enabled providers in key order: connection settings, payload format, the REST proxy endpoints the caller may use, and where to fetch ACL rules, message topics and MQTT credentials. Contains no secrets or upstream URLs.", security = @SecurityRequirement(name = "BearerAuth"))
-    public List<MobileProviderResponse> listProviders() {
+    public List<MobileProviderResponse> listAvailableProviders() {
         return mobileProviderService.listProviders(callerRoles());
     }
 
