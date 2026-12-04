@@ -452,8 +452,8 @@ CREATE TABLE IF NOT EXISTS mqtt_providers (
     mqtt_protocol VARCHAR(8),
     mqtt_port INTEGER,
     tls_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-    -- NULL means anonymous
-    mqtt_auth_type VARCHAR(32),
+    -- NONE means anonymous
+    mqtt_auth_type VARCHAR(32) NOT NULL DEFAULT 'NONE',
     payload_format VARCHAR(64) NOT NULL,
     rest_base_url VARCHAR(1024),
     rest_auth_type VARCHAR(32),
@@ -467,6 +467,7 @@ CREATE TABLE IF NOT EXISTS mqtt_providers (
     CONSTRAINT chk_mqtt_providers_mqtt_protocol CHECK (mqtt_protocol IS NULL OR mqtt_protocol IN ('tcp', 'ssl', 'ws', 'wss')),
     CONSTRAINT chk_mqtt_providers_mqtt_port CHECK (mqtt_port IS NULL OR mqtt_port BETWEEN 1 AND 65535),
     -- UNSIGNED_UPER (AV), IEEE1609_2_SIGNED_UPER (NMI), GEO_ROUTED_PROTO_UNSIGNED_UPER (ETX)
+    CONSTRAINT chk_mqtt_providers_mqtt_auth_type CHECK (mqtt_auth_type IN ('NONE', 'USERNAME_PASSWORD', 'CLIENT_CERT')),
     CONSTRAINT chk_mqtt_providers_payload_format CHECK (payload_format IN ('UNSIGNED_UPER', 'IEEE1609_2_SIGNED_UPER', 'GEO_ROUTED_PROTO_UNSIGNED_UPER')),
     -- An enabled STATIC provider must say where to connect.
     CONSTRAINT chk_mqtt_providers_static_connection CHECK (
@@ -729,10 +730,10 @@ BEGIN
     -- 3x3 grid = 4 x 9 = 36 subscriptions.
     INSERT INTO mqtt_providers (provider_key, display_name, provider_type, enabled,
             connection_source, mqtt_host, mqtt_protocol, mqtt_port, tls_enabled,
-            payload_format, created_by, updated_by)
+            mqtt_auth_type, payload_format, created_by, updated_by)
     VALUES ('nmi', 'OmniTrust National Mobility Interchange', 'NMI', TRUE,
             'STATIC', 'mqtt.us.mobilityinterchange.com', 'tcp', 1883, FALSE,
-            'IEEE1609_2_SIGNED_UPER', 'migration-010', 'migration-010')
+            'NONE', 'IEEE1609_2_SIGNED_UPER', 'migration-010', 'migration-010')
     ON CONFLICT (provider_key) DO NOTHING
     RETURNING id INTO v_provider_id;
 
