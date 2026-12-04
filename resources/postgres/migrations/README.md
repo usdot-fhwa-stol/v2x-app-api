@@ -267,7 +267,7 @@ Seeds:
 | --- | --- | --- | --- |
 | `etx` | yes | `ETX_CONNECTION` | none (rules come from ETX) |
 | `nmi` | yes | `tcp://mqtt.us.mobilityinterchange.com:1883`, anonymous | `nmi.mobile.default`: publish `v1/g32/@/20\|32`, subscribe `v1/g32/@/31\|19\|18\|41`, limit 36 |
-| `av` | **no** | `tcp://v2x.aitoms.net:1883`, username/password | `av.mobile.default`: publish PSM and BSM (`{MSG}/unsigned/J2735/{publishAgency}/@`), subscribe PSM, BSM, SDSM, SPAT and MAP (`{MSG}/unsigned/J2735/{subscribeAgency}/@`) and `TIM/unsigned/J2735/@`, limit 99 |
+| `av` | **no** | `tcp://v2x.aitoms.net:1883`, username/password | `av.mobile.default`: publish PSM and BSM (`{MSG}/unsigned/J2735/{publishAgency}/@`), subscribe PSM, BSM, SDSM, SPAT and MAP (`{MSG}/unsigned/J2735/{subscribeAgency}/+`) and `TIM/unsigned/J2735/@`, limit 99 |
 
 Message topics are seeded for NMI and AV, one per message type in their rules,
 all `BINARY` with the provider's payload format: NMI publish BSM `v1/g32/@/20`
@@ -275,8 +275,12 @@ and PSM `v1/g32/@/32`, subscribe MAP 18, SPAT 19, TIM 31 and SDSM 41 on
 `v1/g32/@/<id>`; AV publish PSM and BSM, subscribe PSM, BSM, SDSM, SPAT, MAP
 and TIM, on the same topics as its rule. ETX has none yet.
 
-AV's limit of 99 is (5 topics × 2 default subscribe agencies + TIM) × 9 grid
-cells. AV stays disabled, with no REST endpoints or REST auth type, until an
+AV's subscribe topics end in `+`, its sender-ID level (for example
+`MAP/unsigned/J2735/DDOT/2062`); only TIM uses the geohash. That's 5 topics × 2
+default subscribe agencies + TIM × 9 grid cells = 19 subscriptions, within the
+limit of 99, AV's broker limit. A database that ran an earlier draft of this
+migration keeps `@` on those topics until an admin re-posts the rule and message
+topics. AV stays disabled, with no REST endpoints or REST auth type, until an
 admin configures them from AV's API spec, enters credentials and then enables
 it.
 
