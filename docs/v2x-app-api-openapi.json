@@ -5324,7 +5324,7 @@
           "topic": {
             "type": "string",
             "description": "Topic template, same syntax as ACL topics: '@' for the geohash, {name} for a topic variable. Publish topics must resolve to a single topic (no '|' or wildcards). Must be allowed by an ACL rule of the provider (not checked for ETX)",
-            "example": "MAP/unsigned/J2735/{subscribeAgency}/@"
+            "example": "MAP/unsigned/J2735/{subscribeAgency}/+"
           },
           "payloadFormat": {
             "type": "string",
@@ -5374,7 +5374,7 @@
           },
           "topic": {
             "type": "string",
-            "example": "MAP/unsigned/J2735/{subscribeAgency}/@"
+            "example": "MAP/unsigned/J2735/{subscribeAgency}/+"
           },
           "payloadFormat": {
             "type": "string",
@@ -6207,7 +6207,7 @@
             "type": "array",
             "description": "Subscribe topic templates, in order",
             "example": [
-              "MAP/unsigned/J2735/{subscribeAgency}/@"
+              "MAP/unsigned/J2735/{subscribeAgency}/+"
             ],
             "items": {
               "type": "string"
@@ -7087,7 +7087,7 @@
           "topic": {
             "type": "string",
             "description": "Topic with variables resolved; the app replaces '@' with the geohash path and, for subscriptions, expands '|' alternatives",
-            "example": "MAP/unsigned/J2735/DDOT|Raven/@"
+            "example": "MAP/unsigned/J2735/DDOT|Raven/+"
           },
           "payloadFormat": {
             "type": "string",
