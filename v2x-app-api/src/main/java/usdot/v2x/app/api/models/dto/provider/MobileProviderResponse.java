@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.MqttAuthType;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
 
 /**
  * A provider as listed to the mobile app: how to connect, the payload format,
@@ -36,7 +37,7 @@ public class MobileProviderResponse {
     @Schema(description = "REST proxy endpoints the caller may use; omitted when there are none")
     private Rest rest;
     @Schema(example = "UNSIGNED_UPER")
-    private String payloadFormat;
+    private PayloadFormat payloadFormat;
     @Schema(example = "/prd/v3/providers/av/acl-rules")
     private String aclRulesPath;
     @Schema(description = "Topic, payload format and payload encoding per message type", example = "/prd/v3/providers/av/message-topics")
