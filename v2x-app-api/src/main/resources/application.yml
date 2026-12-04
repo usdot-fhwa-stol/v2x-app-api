@@ -61,7 +61,7 @@ mqtt:
       # Agency names (not topics) that fill the agency level of AV topics:
       # publishAgency = agencies the app publishes under, subscribeAgency = agencies it listens to.
       # Several comma-separated values are joined as alternatives, e.g.
-      # MAP/unsigned/J2735/{subscribeAgency}/@ -> MAP/unsigned/J2735/DDOT|Raven/@
+      # MAP/unsigned/J2735/{subscribeAgency}/+ -> MAP/unsigned/J2735/DDOT|Raven/+
       "[publishAgency]": ${AV_PUBLISH_AGENCIES:DDOT}
       "[subscribeAgency]": ${AV_SUBSCRIBE_AGENCIES:DDOT,Raven}
 geofence:

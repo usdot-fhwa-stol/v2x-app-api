@@ -15,7 +15,7 @@ public class MessageTopicRequest {
 
     @Schema(description = "Topic template, same syntax as ACL topics: '@' for the geohash, {name} for a topic variable. "
             + "Publish topics must resolve to a single topic (no '|' or wildcards). Must be allowed by an ACL rule "
-            + "of the provider (not checked for ETX)", example = "MAP/unsigned/J2735/{subscribeAgency}/@", requiredMode = Schema.RequiredMode.REQUIRED)
+            + "of the provider (not checked for ETX)", example = "MAP/unsigned/J2735/{subscribeAgency}/+", requiredMode = Schema.RequiredMode.REQUIRED)
     private String topic;
 
     @Schema(description = "Payload format for this message (UNSIGNED_UPER, IEEE1609_2_SIGNED_UPER or GEO_ROUTED_PROTO_UNSIGNED_UPER); omit to use the provider's", example = "UNSIGNED_UPER")
