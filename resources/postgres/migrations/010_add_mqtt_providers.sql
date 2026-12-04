@@ -298,8 +298,10 @@ BEGIN
     INSERT INTO mqtt_providers (provider_key, display_name, provider_type, enabled,
             connection_source, mqtt_auth_type, payload_format, created_by, updated_by)
     VALUES ('etx', 'ETX', 'ETX', TRUE,
-            'ETX_CONNECTION', 'ETX_CERT', 'GEO_ROUTED_PROTO_UNSIGNED_UPER', 'migration-010', 'migration-010')
+            'ETX_CONNECTION', 'CLIENT_CERT', 'GEO_ROUTED_PROTO_UNSIGNED_UPER', 'migration-010', 'migration-010')
     ON CONFLICT (provider_key) DO NOTHING;
+    -- Earlier drafts of this migration named the auth type ETX_CERT.
+    UPDATE mqtt_providers SET mqtt_auth_type = 'CLIENT_CERT' WHERE mqtt_auth_type = 'ETX_CERT';
     -- ETX ACL rules come from ETX itself (GET /prd/v2/acl-rules); nothing to seed.
 
     -- NMI: v1/g32/{geohash}/{messageId}. Subscribe TIM|SPAT|MAP|SDSM over a
