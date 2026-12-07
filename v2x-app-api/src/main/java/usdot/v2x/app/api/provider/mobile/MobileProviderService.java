@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -127,10 +128,12 @@ public class MobileProviderService {
         MqttProvider provider = requireEnabledProvider(key);
         boolean etx = provider.getConnectionSource() == ConnectionSource.ETX_CONNECTION;
         List<ResolvedRule> rules = new ArrayList<>();
+        Map<String, GeohashTopicSpec> geohashByRule = new LinkedHashMap<>();
         if (!etx) {
             for (MobileAclRuleResponse rule : storedRules(provider, callerRoles)) {
                 rules.add(new ResolvedRule(rule.getName(), rule.getPublish(), rule.getSubscribe(),
                         rule.getGeohash().getSymbol()));
+                geohashByRule.put(rule.getName(), rule.getGeohash());
             }
         }
         Map<String, List<String>> variables = topicVariableService.effectiveVariables(provider);
@@ -141,7 +144,7 @@ public class MobileProviderService {
         response.setProvider(key);
         for (MqttProviderMessageTopic topic : messageTopicRepository
                 .findAllByProviderIdOrderByDirectionAscMessageCodeAsc(provider.getId())) {
-            String resolved;
+            final String resolved;
             try {
                 resolved = MessageTopicCoverage.resolve(topic, variables);
             } catch (IllegalArgumentException e) {
@@ -151,7 +154,8 @@ public class MobileProviderService {
                         + "' are misconfigured; an administrator must fix " + topic.getDirection() + " "
                         + topic.getMessageCode(), e);
             }
-            if (!etx && !MessageTopicCoverage.covered(topic.getDirection(), resolved, rules)) {
+            Optional<ResolvedRule> rule = MessageTopicCoverage.coveringRule(topic.getDirection(), resolved, rules);
+            if (!etx && rule.isEmpty()) {
                 log.debug("Message topic {} {} for provider '{}' is not allowed for roles {}", topic.getDirection(),
                         topic.getMessageCode(), key, callerRoles);
                 continue;
@@ -163,6 +167,8 @@ public class MobileProviderService {
             entry.setTopic(resolved);
             entry.setPayloadFormat(topic.effectivePayloadFormat(provider));
             entry.setPayloadEncoding(topic.getPayloadEncoding());
+            rule.filter(covering -> Arrays.asList(resolved.split("/")).contains(covering.geohashSymbol()))
+                    .ifPresent(covering -> entry.setGeohash(geohashByRule.get(covering.name())));
             (topic.getDirection() == MessageTopicDirection.PUBLISH ? response.getPublish() : response.getSubscribe())
                     .add(entry);
         }

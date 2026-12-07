@@ -202,6 +202,14 @@ class TopicTemplateValidatorTest {
     }
 
     @Test
+    void acceptsSenderIdOnlyInPublishTopics() {
+        String topic = "MAP/unsigned/J2735/{agency}/{senderId}";
+        assertDoesNotThrow(() -> TopicTemplateValidator.validatePublishTopic(topic, DEFAULT_SPEC));
+        assertThrows(IllegalArgumentException.class,
+                () -> TopicTemplateValidator.validateSubscribeTopic(topic, DEFAULT_SPEC));
+    }
+
+    @Test
     void placeholderLevelsCountOnce() {
         assertEquals(9, TopicTemplateValidator.expandedSubscriptionCount(
                 List.of("TIM/unsigned/J2735/{agency}/@"), DEFAULT_SPEC));

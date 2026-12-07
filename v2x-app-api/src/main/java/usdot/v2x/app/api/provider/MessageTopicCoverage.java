@@ -3,6 +3,7 @@ package usdot.v2x.app.api.provider;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import usdot.v2x.app.api.models.dto.provider.GeohashTopicSpec;
 import usdot.v2x.app.api.models.provider.MessageTopicDirection;
@@ -90,14 +91,23 @@ public final class MessageTopicCoverage {
      *         topic's direction
      */
     public static boolean covered(MessageTopicDirection direction, String resolvedTopic, List<ResolvedRule> rules) {
+        return coveringRule(direction, resolvedTopic, rules).isPresent();
+    }
+
+    /**
+     * @return the first rule that allows the resolved topic in the topic's
+     *         direction
+     */
+    public static Optional<ResolvedRule> coveringRule(MessageTopicDirection direction, String resolvedTopic,
+            List<ResolvedRule> rules) {
         for (ResolvedRule rule : rules) {
             for (String aclTopic : rule.topics(direction)) {
                 if (TopicPatternMatcher.covers(aclTopic, resolvedTopic, rule.geohashSymbol())) {
-                    return true;
+                    return Optional.of(rule);
                 }
             }
         }
-        return false;
+        return Optional.empty();
     }
 
     /**

@@ -142,6 +142,34 @@ defaults to the provider's (`UNSIGNED_UPER`).
 curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/enable"
 ```
 
+**4.7 Optional: let jpo-mec-deposit publish MAP, SPAT, TIM and SDSM.** The seeded
+rules only allow publishing BSM and PSM. Add rules limited to depositors, then a
+publish topic for each message type. The rule must be saved first.
+
+`{senderId}` stays in the topic; jpo-mec-deposit replaces it (with the intersection
+ID for MAP and SPAT). Confirm the ID AV expects before enabling those types.
+
+```bash
+curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/nmi/acl-rules" -d '{
+  "name": "nmi.depositor", "roles": ["DEPOSITOR", "ADMIN"], "publish": ["v1/g32/@/18|19|31|41"]
+}'
+for t in MAP:18 SPAT:19 TIM:31 SDSM:41; do
+  curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/nmi/message-topics/PUBLISH/${t%%:*}"     -d "{\"topic\": \"v1/g32/@/${t##*:}\"}"
+done
+
+curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/acl-rules" -d '{
+  "name": "av.depositor", "roles": ["DEPOSITOR", "ADMIN"],
+  "publish": ["MAP|SPAT|SDSM/unsigned/J2735/{publishAgency}/{senderId}", "TIM/unsigned/J2735/@"]
+}'
+for t in MAP SPAT SDSM; do
+  curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/PUBLISH/$t"     -d "{\"topic\": \"$t/unsigned/J2735/{publishAgency}/{senderId}\"}"
+done
+curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/PUBLISH/TIM"   -d '{"topic": "TIM/unsigned/J2735/@"}'
+```
+
+jpo-mec-deposit reads these settings only when it starts, so restart it after any
+change.
+
 ## 5. Verify
 
 With a `user` token, then a `depositor` token:

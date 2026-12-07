@@ -265,9 +265,11 @@ class MobileProviderServiceTest {
                 {"provider":"av",
                  "publish":[
                   {"messageType":"BSM","messageId":20,"topic":"BSM/unsigned/J2735/DDOT/@",
-                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"},
+                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY",
+                   "geohash":{"symbol":"@","levels":7,"publishPrecision":7,"subscribePrecision":7,"subscribeGridRadius":1}},
                   {"messageType":"PSM","messageId":32,"topic":"PSM/unsigned/J2735/DDOT/@",
-                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"}],
+                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY",
+                   "geohash":{"symbol":"@","levels":7,"publishPrecision":7,"subscribePrecision":7,"subscribeGridRadius":1}}],
                  "subscribe":[
                   {"messageType":"BSM","messageId":20,"topic":"BSM/unsigned/J2735/DDOT|Raven/+",
                    "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"},
@@ -280,7 +282,8 @@ class MobileProviderServiceTest {
                   {"messageType":"SPAT","messageId":19,"topic":"SPAT/unsigned/J2735/DDOT|Raven/+",
                    "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"},
                   {"messageType":"TIM","messageId":31,"topic":"TIM/unsigned/J2735/@",
-                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"}]}
+                   "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY",
+                   "geohash":{"symbol":"@","levels":7,"publishPrecision":7,"subscribePrecision":7,"subscribeGridRadius":1}}]}
                 """), topics);
         assertEquals("/prd/v3/providers/av/message-topics", av(service.listProviders(USER)).getMessageTopicsPath());
     }
@@ -307,6 +310,36 @@ class MobileProviderServiceTest {
 
         assertEquals(List.of("BSM", "PSM"), publishedTypes(service.messageTopics("av", USER)));
         assertEquals(List.of("BSM", "PSM", "TIM"), publishedTypes(service.messageTopics("av", DEPOSITOR)));
+    }
+
+    @Test
+    void depositorTopicsKeepSenderIdAndCarryTheirOwnRulesGeohash() {
+        GeohashTopicSpec geohash = new GeohashTopicSpec("@", 6, 6, 6, 1);
+        AclRuleRequest depositorOnly = new AclRuleRequest();
+        depositorOnly.setName("av.depositor");
+        depositorOnly.setRoles(List.of("DEPOSITOR"));
+        depositorOnly.setGeohash(geohash);
+        depositorOnly.setPublish(List.of("MAP/unsigned/J2735/{publishAgency}/{senderId}", "TIM/unsigned/J2735/@"));
+        admin.upsertRule("av", depositorOnly, "admin");
+        admin.upsertMessageTopic("av", "PUBLISH", "MAP",
+                messageTopic("MAP/unsigned/J2735/{publishAgency}/{senderId}"), "admin");
+        admin.upsertMessageTopic("av", "PUBLISH", "TIM", messageTopic("TIM/unsigned/J2735/@"), "admin");
+
+        Map<String, MobileMessageTopicsResponse.MessageTopic> publish = new LinkedHashMap<>();
+        service.messageTopics("av", DEPOSITOR).getPublish().forEach(topic -> publish.put(topic.getMessageType(), topic));
+
+        assertEquals("MAP/unsigned/J2735/DDOT/{senderId}", publish.get("MAP").getTopic());
+        assertNull(publish.get("MAP").getGeohash());
+        assertEquals(geohash, publish.get("TIM").getGeohash());
+        assertEquals(new GeohashTopicSpec(), publish.get("BSM").getGeohash());
+    }
+
+    @Test
+    void senderIdIsReserved() {
+        assertThrows(IllegalArgumentException.class,
+                () -> admin.setVariable("av", "senderId", List.of("2062"), "admin"));
+        assertThrows(IllegalArgumentException.class, () -> admin.upsertMessageTopic("av", "SUBSCRIBE", "MAP",
+                messageTopic("MAP/unsigned/J2735/{subscribeAgency}/{senderId}"), "admin"));
     }
 
     @Test

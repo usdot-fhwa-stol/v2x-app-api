@@ -7401,7 +7401,7 @@
           },
           "topic": {
             "type": "string",
-            "description": "Topic with variables resolved; the app replaces '@' with the geohash path and, for subscriptions, expands '|' alternatives",
+            "description": "Topic with variables resolved; the app replaces '@' with the geohash path and, for subscriptions, expands '|' alternatives. In publish topics the publisher replaces {senderId} with its own ID",
             "example": "MAP/unsigned/J2735/DDOT|Raven/+"
           },
           "payloadFormat": {
@@ -7421,6 +7421,10 @@
               "HEX"
             ],
             "example": "HEX"
+          },
+          "geohash": {
+            "$ref": "#/components/schemas/GeohashTopicSpec",
+            "description": "How to expand '@', from the ACL rule that allows the topic; omitted for topics without '@' and for ETX"
           }
         }
       },

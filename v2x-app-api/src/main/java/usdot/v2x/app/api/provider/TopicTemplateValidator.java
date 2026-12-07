@@ -24,11 +24,19 @@ import usdot.v2x.app.api.models.dto.provider.GeohashTopicSpec;
  * topic variable (for example {@code {subscribeAgency}} becomes {@code DDOT|Raven}) before
  * the rules are returned to the app; see {@link TopicTemplateResolver}</li>
  * </ul>
+ * {@code {senderId}} is reserved: it is allowed only in publish templates, and the
+ * publisher replaces it with its own ID (for example an intersection ID).
  * Publish templates may not contain wildcards. All methods throw
  * {@link IllegalArgumentException}, which the global exception handler maps to
  * HTTP 400.
  */
 public final class TopicTemplateValidator {
+
+    /**
+     * Reserved placeholder for the publisher's own ID. The API leaves it in the
+     * topic and the publisher replaces it, so it can't be a topic variable.
+     */
+    public static final String SENDER_ID = "senderId";
 
     static final int MAX_LEVELS = 12;
     static final int MAX_GRID_RADIUS = 2;
@@ -213,6 +221,9 @@ public final class TopicTemplateValidator {
                 continue;
             }
             if (isPlaceholder(level)) {
+                if (!publish && SENDER_ID.equals(placeholderName(level))) {
+                    errors.add(prefix + "{" + SENDER_ID + "} is only allowed in publish topics");
+                }
                 continue;
             }
             if (level.contains(PLACEHOLDER_OPEN) || level.contains(PLACEHOLDER_CLOSE)) {

@@ -288,6 +288,9 @@ public class ProviderAdminService {
             throw new IllegalArgumentException(
                     "variable name must start with a letter and contain only letters, digits or '_' (at most 64)");
         }
+        if (TopicTemplateValidator.SENDER_ID.equals(name)) {
+            throw new IllegalArgumentException("variable name '" + name + "' is reserved: publishers replace it with their own ID");
+        }
         List<String> normalized = values == null ? List.of() : new ArrayList<>(values);
         TopicTemplateResolver.validateValues(name, normalized, null);
         for (String value : normalized) {
