@@ -59,13 +59,16 @@ class RegistrationRestControllerTest {
             serviceField.setAccessible(true);
             serviceField.set(controller, registrationLogService);
 
-            var securityContextUtilsField = RegistrationRestController.class.getDeclaredField("securityContextUtils");
-            securityContextUtilsField.setAccessible(true);
-            securityContextUtilsField.set(controller, securityContextUtils);
 
             var etxPropertiesField = RegistrationRestController.class.getDeclaredField("etxProperties");
             etxPropertiesField.setAccessible(true);
             etxPropertiesField.set(controller, etxProperties);
+
+            var etxRegistrationServiceField = RegistrationRestController.class
+                    .getDeclaredField("etxRegistrationService");
+            etxRegistrationServiceField.setAccessible(true);
+            etxRegistrationServiceField.set(controller,
+                    new EtxRegistrationService(registrationApi, registrationLogService, securityContextUtils));
         } catch (Exception e) {
             throw new RuntimeException("Failed to inject services", e);
         }

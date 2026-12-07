@@ -26,12 +26,32 @@
       "description": "ETX client registration endpoints for the MQTT Broker"
     },
     {
-      "name": "Geofence Expiration",
-      "description": "Geofence expiration management endpoints"
+      "name": "Provider Administration",
+      "description": "Manage MQTT providers, ACL rules, topic variables and REST proxy endpoints (Admin only)"
     },
     {
       "name": "Secret Management",
       "description": "Secret configuration endpoints"
+    },
+    {
+      "name": "Provider Administration",
+      "description": "Manage MQTT providers, ACL rules, topic variables, message topics and REST proxy endpoints (Admin only)"
+    },
+    {
+      "name": "Providers",
+      "description": "MQTT providers for the mobile app"
+    },
+    {
+      "name": "Authentication",
+      "description": "Authentication and authorization for Registration and Deposit endpoints"
+    },
+    {
+      "name": "Geofence Deployments",
+      "description": "Geofence deployment management endpoints"
+    },
+    {
+      "name": "Geofence Expiration",
+      "description": "Geofence expiration management endpoints"
     },
     {
       "name": "Authentication",
@@ -50,23 +70,1586 @@
       "description": "Endpoints for managing vendor-wide registration limits"
     },
     {
-      "name": "Authentication",
-      "description": "Authentication and authorization for Registration and Deposit endpoints"
-    },
-    {
       "name": "User Limits Management",
       "description": "Endpoints for managing user registration limits"
     },
     {
       "name": "Deposit",
       "description": "V2X Message Deposit endpoints for deployment to the ETX MQTT Broker"
-    },
-    {
-      "name": "Geofence Deployments",
-      "description": "Geofence deployment management endpoints"
     }
   ],
   "paths": {
+    "/prd/v3/providers/{key}/rest/{endpoint}/**": {
+      "get": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Call a provider REST endpoint",
+        "description": "Forwards the request to the provider's configured REST endpoint with the server-held credentials for the caller's role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
+        "operationId": "proxy",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          },
+          {
+            "name": "endpoint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "tim"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string",
+                "format": "byte"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upstream response (other upstream statuses pass through)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid path",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Endpoint not available to the caller's role",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider or endpoint not found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed for the endpoint",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream unreachable, or it rejected the server's credentials",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The credential encryption key is missing or doesn't match",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Upstream timed out",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Call a provider REST endpoint",
+        "description": "Forwards the request to the provider's configured REST endpoint with the server-held credentials for the caller's role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
+        "operationId": "proxy_2",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          },
+          {
+            "name": "endpoint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "tim"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string",
+                "format": "byte"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upstream response (other upstream statuses pass through)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid path",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Endpoint not available to the caller's role",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider or endpoint not found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed for the endpoint",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream unreachable, or it rejected the server's credentials",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The credential encryption key is missing or doesn't match",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Upstream timed out",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Call a provider REST endpoint",
+        "description": "Forwards the request to the provider's configured REST endpoint with the server-held credentials for the caller's role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
+        "operationId": "proxy_1",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          },
+          {
+            "name": "endpoint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "tim"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string",
+                "format": "byte"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upstream response (other upstream statuses pass through)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid path",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Endpoint not available to the caller's role",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider or endpoint not found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed for the endpoint",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream unreachable, or it rejected the server's credentials",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The credential encryption key is missing or doesn't match",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Upstream timed out",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Call a provider REST endpoint",
+        "description": "Forwards the request to the provider's configured REST endpoint with the server-held credentials for the caller's role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
+        "operationId": "proxy_3",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          },
+          {
+            "name": "endpoint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "tim"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string",
+                "format": "byte"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upstream response (other upstream statuses pass through)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid path",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Endpoint not available to the caller's role",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider or endpoint not found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed for the endpoint",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream unreachable, or it rejected the server's credentials",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The credential encryption key is missing or doesn't match",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Upstream timed out",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "head": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Call a provider REST endpoint",
+        "description": "Forwards the request to the provider's configured REST endpoint with the server-held credentials for the caller's role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
+        "operationId": "proxy_5",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          },
+          {
+            "name": "endpoint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "tim"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string",
+                "format": "byte"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upstream response (other upstream statuses pass through)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid path",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Endpoint not available to the caller's role",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider or endpoint not found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed for the endpoint",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream unreachable, or it rejected the server's credentials",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The credential encryption key is missing or doesn't match",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Upstream timed out",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Call a provider REST endpoint",
+        "description": "Forwards the request to the provider's configured REST endpoint with the server-held credentials for the caller's role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
+        "operationId": "proxy_4",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          },
+          {
+            "name": "endpoint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "tim"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string",
+                "format": "byte"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upstream response (other upstream statuses pass through)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid path",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Endpoint not available to the caller's role",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider or endpoint not found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed for the endpoint",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream unreachable, or it rejected the server's credentials",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The credential encryption key is missing or doesn't match",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Upstream timed out",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/providers/{key}/registration": {
+      "get": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Check an ETX device registration",
+        "description": "Returns the registration status and certificate for a device. Same as GET /prd/v2/registration. Sent with Cache-Control: no-store.",
+        "operationId": "checkEtxRegistration",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "DeviceID",
+            "in": "query",
+            "description": "Device ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "f7306888-94c9-478b-a076-bba9378563a9"
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider not found, disabled, or not an ETX-connection provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationCheckResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Renew an ETX device registration",
+        "description": "Renews a registration, e.g. for a new certificate. Same body and behavior as PUT /prd/v2/registration. Sent with Cache-Control: no-store.",
+        "operationId": "renewEtxRegistration",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "retry",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "num_retries",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 5
+            }
+          },
+          {
+            "name": "num_sec_to_sleep",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 15
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationPutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "404": {
+            "description": "Provider not found, disabled, or not an ETX-connection provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Register an ETX device",
+        "description": "Registers a device with ETX and returns its device ID and client certificate (cert.pem, key.pem, ca.pem). Same body and behavior as POST /prd/v2/registration. Sent with Cache-Control: no-store.",
+        "operationId": "registerEtxDevice",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "etx"
+          },
+          {
+            "name": "retry",
+            "in": "query",
+            "description": "Poll a pending registration until it completes",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "num_retries",
+            "in": "query",
+            "description": "Number of polls for a pending registration",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 5
+            }
+          },
+          {
+            "name": "num_sec_to_sleep",
+            "in": "query",
+            "description": "Seconds between polls",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 15
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationPostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Device ID and client certificate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found, disabled, or not an ETX-connection provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/topic-variables/{name}": {
+      "get": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Get a topic variable",
+        "operationId": "getVariable",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider or variable not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicVariableResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Set a topic variable",
+        "description": "Body is the ordered list of values, e.g. [\"DDOT\", \"Raven\"]. Overrides the environment default and takes effect immediately.",
+        "operationId": "setVariable",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Variable set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicVariableResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Empty list, duplicate value, or a value that isn't a literal topic level",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicVariableResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicVariableResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An ACL rule would become invalid, e.g. exceed its subscribe limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicVariableResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Revert a topic variable to its default",
+        "description": "Deletes the admin override so the environment default applies again",
+        "operationId": "deleteVariable",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider not found, or the variable has no override"
+          },
+          "409": {
+            "description": "An ACL rule uses the variable and would become invalid without the override"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/message-topics/{direction}/{messageType}": {
+      "get": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Get the topic for one message type and direction",
+        "operationId": "getMessageTopic",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          },
+          {
+            "name": "direction",
+            "in": "path",
+            "description": "PUBLISH or SUBSCRIBE",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "SUBSCRIBE"
+          },
+          {
+            "name": "messageType",
+            "in": "path",
+            "description": "J2735 message type code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "MAP"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid direction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTopicResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider or message topic not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTopicResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Create or replace the topic for one message type and direction",
+        "description": "Sets the topic template, payload format (omit for the provider's) and payload encoding (BINARY or HEX, default BINARY). The topic must resolve with the provider's topic variables, a publish topic must be a single topic, and the topic must be allowed by an active ACL rule (not checked for ETX).",
+        "operationId": "upsertMessageTopic",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          },
+          {
+            "name": "direction",
+            "in": "path",
+            "description": "PUBLISH or SUBSCRIBE",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "SUBSCRIBE"
+          },
+          {
+            "name": "messageType",
+            "in": "path",
+            "description": "J2735 message type code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "MAP"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageTopicRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Message topic saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTopicResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid direction, message type, topic, payload format or encoding, or the topic isn't allowed by any ACL rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTopicResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTopicResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Delete the topic for one message type and direction",
+        "description": "The app stops using the message type in that direction for this provider.",
+        "operationId": "deleteMessageTopic",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "messageType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid direction"
+          },
+          "404": {
+            "description": "Provider or message topic not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/credentials/{role}": {
+      "get": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Get one role's credential set",
+        "description": "Secrets are masked unless reveal=true, which returns plaintext and writes an audit log entry (admin, provider, role, time; never the value).",
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "DEPOSITOR"
+          },
+          {
+            "name": "reveal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Unknown role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialAdminResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider or credential set not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialAdminResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Reveal requested but the encryption key is missing or doesn't match",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialAdminResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Set or rotate one role's credential set",
+        "description": "Replaces the whole set; omitted fields are cleared. Secrets are stored encrypted.",
+        "operationId": "set",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Credential set saved (secrets masked)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialAdminResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid credential set or role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialAdminResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialAdminResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The encryption key is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialAdminResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Delete one role's credential set",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider or credential set not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v2/registration": {
       "get": {
         "tags": [
@@ -687,6 +2270,420 @@
         ]
       }
     },
+    "/prd/v3/providers/{key}/connection": {
+      "post": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Connect an ETX device",
+        "description": "Reports the device's location and network and returns the MQTT URL to connect to. Same body and behavior as POST /prd/v2/connection.",
+        "operationId": "connectEtxDevice",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionPostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "404": {
+            "description": "Provider not found, disabled, or not an ETX-connection provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers": {
+      "get": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "List providers",
+        "description": "Lists every provider that has not been deleted, enabled or not",
+        "operationId": "listProviders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProviderResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Create or replace a provider",
+        "description": "Upserts by key. Omitted optional fields take their defaults. Recreating a deleted provider reactivates it.",
+        "operationId": "upsertProvider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Provider saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/rest-endpoints": {
+      "get": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "List REST proxy endpoints",
+        "operationId": "listRestEndpoints",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RestEndpointResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Create or replace a REST proxy endpoint",
+        "description": "Upserts by name. The path is relative to the provider's REST base URL.",
+        "operationId": "upsertRestEndpoint",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestEndpointRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Endpoint saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestEndpointResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name, path, method or role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestEndpointResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestEndpointResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/enable": {
+      "post": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Enable a provider",
+        "operationId": "enableProvider",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "A STATIC provider has no host, protocol or port",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/disable": {
+      "post": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Disable a provider",
+        "description": "The app stops using the provider immediately",
+        "operationId": "disableProvider",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/acl-rules": {
+      "get": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "List a provider's ACL rules",
+        "description": "Topic templates are shown as stored, with variables unresolved",
+        "operationId": "listRules",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AclRuleResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Create or replace an ACL rule",
+        "description": "Upserts by name. Templates, geohash settings and the subscribe limit are validated against the provider's effective topic variables.",
+        "operationId": "upsertRule",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AclRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Rule saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AclRuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid rule, unknown variable, or subscribe limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AclRuleResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AclRuleResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v2/registration-connection": {
       "post": {
         "tags": [
@@ -892,7 +2889,7 @@
           "Deposit"
         ],
         "summary": "Deposit V2X Message",
-        "description": "Deposits V2X message data to the database. This endpoint is used to deploy V2X messages (TIM, MAP, etc.) with geospatial information. The configuration must include geofence overrides to define the deployment area. Vendor ID is automatically determined from the user\u0027s JWT token based on their role.",
+        "description": "Deposits V2X message data to the database. This endpoint is used to deploy V2X messages (TIM, MAP, etc.) with geospatial information. The configuration must include geofence overrides to define the deployment area. Vendor ID is automatically determined from the user's JWT token based on their role.",
         "operationId": "deposit",
         "requestBody": {
           "description": "Configuration data to deposit",
@@ -1039,6 +3036,118 @@
           },
           "404": {
             "description": "Not found - no geofence found with the specified identifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v2/deposit/geofence/preview": {
+      "post": {
+        "tags": [
+          "Deposit"
+        ],
+        "summary": "Preview geohashes for a V2X message",
+        "description": "Returns the geohashes that would be selected if the provided message were deposited, without creating a deployment. Useful for validating coverage before committing a deposit. By default the response is computed without a database round-trip (fastest path). Pass `check_conflicts=true` to apply the same collision-avoidance logic used during deposit.",
+        "operationId": "previewGeofenceGeohashes",
+        "parameters": [
+          {
+            "name": "check_conflicts",
+            "in": "query",
+            "description": "When true, avoids geohashes already claimed by active deployments (requires a DB query). Default false for fastest response.",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "V2X message to preview geohash selection for",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepositRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Geohash preview computed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeohashPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - invalid configuration data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - invalid or missing authentication",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "Forbidden - insufficient permissions",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "Conflict - no available geohash for the deployment area",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large - deployment region exceeds configured geohash limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity - invalid ASN.1 data",
             "content": {
               "application/json": {
                 "schema": {
@@ -1617,6 +3726,396 @@
             }
           }
         }
+      }
+    },
+    "/prd/v3/providers": {
+      "get": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "List providers",
+        "description": "Enabled providers in key order: connection settings, payload format, the REST proxy endpoints the caller may use, and where to fetch ACL rules, message topics and MQTT credentials. Contains no secrets or upstream URLs.",
+        "operationId": "listAvailableProviders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MobileProviderResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/providers/{key}/message-topics": {
+      "get": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Get a provider's message topics",
+        "description": "For each J2735 message type the caller may publish or subscribe to: the topic with {name} variables resolved, the payload format, and the payload encoding (BINARY bytes or a HEX string). The app replaces '@' with the geohash path and, for subscriptions, expands '|' alternatives. For providers other than ETX, only topics allowed by the caller's ACL rules are listed.",
+        "operationId": "getMessageTopics",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Message topics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileMessageTopicsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found or disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileMessageTopicsResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A stored rule or message topic can't be resolved; an administrator must fix it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileMessageTopicsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/providers/{key}/credentials": {
+      "get": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Get MQTT credentials",
+        "description": "Returns the MQTT credentials for the caller's role, chosen in the order ADMIN -> DEPOSITOR -> USER starting from the caller's highest role. REST credentials are never returned. Sent with Cache-Control: no-store.",
+        "operationId": "getCredentials",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "MQTT credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileCredentialsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found or disabled, or no MQTT credentials apply to the caller (e.g. NMI)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileCredentialsResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The encryption key is missing or doesn't match",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileCredentialsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/providers/{key}/acl-rules": {
+      "get": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Get a provider's ACL rules",
+        "description": "For ETX, the same result as GET /prd/v2/acl-rules. For other providers, the rules that apply to the caller's role in the ETX format plus geohash settings, with {name} variables resolved; the app expands '@'.",
+        "operationId": "getAclRules",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ACL rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found or disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A stored rule can't be resolved; an administrator must fix it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}": {
+      "get": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Get a provider",
+        "operationId": "getProvider",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Delete a provider",
+        "description": "Soft-deletes the provider; the app stops seeing it immediately",
+        "operationId": "deleteProvider",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/topic-variables": {
+      "get": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "List topic variables",
+        "description": "Effective values of each {name} variable, and whether they come from an admin override or the environment default",
+        "operationId": "listVariables",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TopicVariableResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/message-topics": {
+      "get": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "List message topics",
+        "description": "The topic the app uses for each message type and direction, with its payload format and encoding. Topics are shown as stored, with variables unresolved.",
+        "operationId": "listMessageTopics",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "av"
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MessageTopicResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/credentials": {
+      "get": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "List a provider's credential sets",
+        "description": "One entry per role that has a set. Secrets are masked.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CredentialAdminResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/prd/v2/tim/icons/{version}": {
@@ -2853,6 +5352,134 @@
         ]
       }
     },
+    "/prd/v2/acl-rules": {
+      "get": {
+        "tags": [
+          "Registration"
+        ],
+        "summary": "Get device roles/ACLs",
+        "description": "Retrieves device roles/ACLs for the vendor from Thingspace",
+        "operationId": "getAcls",
+        "responses": {
+          "200": {
+            "description": "Device roles retrieved successfully",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "401": {
+            "description": "Unauthorized - invalid or missing authentication",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - insufficient permissions",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/rest-endpoints/{name}": {
+      "delete": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Delete a REST proxy endpoint",
+        "operationId": "deleteRestEndpoint",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider or endpoint not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/providers/{key}/acl-rules/{name}": {
+      "delete": {
+        "tags": [
+          "Provider Administration"
+        ],
+        "summary": "Delete an ACL rule",
+        "description": "Soft-deletes the rule",
+        "operationId": "deleteRule",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Provider or rule not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v2/admin/user-limits/user/{username}/vendor/{vendorId}": {
       "delete": {
         "tags": [
@@ -2950,6 +5577,238 @@
           }
         }
       },
+      "TopicVariableResponse": {
+        "type": "object",
+        "description": "Effective values of a {name} topic variable",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "subscribeAgency"
+          },
+          "values": {
+            "type": "array",
+            "description": "Values the API substitutes, joined with '|' when there are several",
+            "example": [
+              "DDOT",
+              "Raven"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string",
+            "description": "OVERRIDE when set through the admin API, DEFAULT when from the environment",
+            "enum": [
+              "OVERRIDE",
+              "DEFAULT"
+            ]
+          },
+          "defaultValues": {
+            "type": "array",
+            "description": "Environment default, if any; applies again after the override is deleted",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MessageTopicRequest": {
+        "type": "object",
+        "description": "Create or replace the topic for one message type and direction",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "Topic template, same syntax as ACL topics: '@' for the geohash, {name} for a topic variable. Publish topics must resolve to a single topic (no '|' or wildcards). Must be allowed by an ACL rule of the provider (not checked for ETX)",
+            "example": "MAP/unsigned/J2735/{subscribeAgency}/+"
+          },
+          "payloadFormat": {
+            "type": "string",
+            "description": "Payload format for this message (UNSIGNED_UPER, IEEE1609_2_SIGNED_UPER or GEO_ROUTED_PROTO_UNSIGNED_UPER); omit to use the provider's",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ],
+            "example": "UNSIGNED_UPER"
+          },
+          "payloadEncoding": {
+            "type": "string",
+            "default": "BINARY",
+            "description": "BINARY: the encoded bytes as-is; HEX: the bytes as a hex string",
+            "enum": [
+              "BINARY",
+              "HEX"
+            ],
+            "example": "HEX"
+          }
+        },
+        "required": [
+          "topic"
+        ]
+      },
+      "MessageTopicResponse": {
+        "type": "object",
+        "description": "Topic for one message type and direction (admin view, template unresolved)",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "PUBLISH",
+              "SUBSCRIBE"
+            ]
+          },
+          "messageType": {
+            "type": "string",
+            "example": "MAP"
+          },
+          "messageId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "J2735 DSRCmsgID",
+            "example": 18
+          },
+          "topic": {
+            "type": "string",
+            "example": "MAP/unsigned/J2735/{subscribeAgency}/+"
+          },
+          "payloadFormat": {
+            "type": "string",
+            "description": "Stored payload format; null means the provider's",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ]
+          },
+          "effectivePayloadFormat": {
+            "type": "string",
+            "description": "Payload format the app uses",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ],
+            "example": "UNSIGNED_UPER"
+          },
+          "payloadEncoding": {
+            "type": "string",
+            "enum": [
+              "BINARY",
+              "HEX"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "CredentialRequest": {
+        "type": "object",
+        "description": "Set or rotate a provider credential set for one role. Replaces the whole set.",
+        "properties": {
+          "mqttUsername": {
+            "type": "string",
+            "description": "MQTT username returned to the app"
+          },
+          "mqttPassword": {
+            "type": "string",
+            "description": "MQTT password returned to the app; stored encrypted"
+          },
+          "restUsername": {
+            "type": "string",
+            "description": "REST username for Basic auth (proxy only)"
+          },
+          "restClientId": {
+            "type": "string",
+            "description": "OAuth2 client ID (proxy only)"
+          },
+          "restSecret": {
+            "type": "string",
+            "description": "REST password, API key, bearer token or OAuth2 client secret (proxy only); stored encrypted"
+          },
+          "restApiKeyHeader": {
+            "type": "string",
+            "description": "Header that carries the API key for API_KEY auth",
+            "example": "X-API-Key"
+          },
+          "restTokenUrl": {
+            "type": "string",
+            "description": "OAuth2 token URL for OAUTH2_CLIENT_CREDENTIALS auth"
+          },
+          "restScope": {
+            "type": "string",
+            "description": "OAuth2 scope for OAUTH2_CLIENT_CREDENTIALS auth"
+          }
+        }
+      },
+      "CredentialAdminResponse": {
+        "type": "object",
+        "description": "Provider credential set (admin view). Secrets are masked unless revealed.",
+        "properties": {
+          "role": {
+            "type": "string",
+            "example": "DEPOSITOR"
+          },
+          "mqttUsername": {
+            "type": "string"
+          },
+          "mqttPassword": {
+            "type": "string",
+            "description": "'********' when set, plaintext only when revealed"
+          },
+          "restUsername": {
+            "type": "string"
+          },
+          "restClientId": {
+            "type": "string"
+          },
+          "restSecret": {
+            "type": "string",
+            "description": "'********' when set, plaintext only when revealed"
+          },
+          "restApiKeyHeader": {
+            "type": "string"
+          },
+          "restTokenUrl": {
+            "type": "string"
+          },
+          "restScope": {
+            "type": "string"
+          },
+          "keyVersion": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Encryption key version the secrets were written with"
+          },
+          "staleKey": {
+            "type": "boolean",
+            "description": "True when the secrets were written with an older key and must be re-entered"
+          },
+          "revealed": {
+            "type": "boolean",
+            "description": "True when secrets are shown in plaintext"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
       "ErrorResponse": {
         "type": "object",
         "properties": {
@@ -3013,7 +5872,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "GeoJSON type, must be \u0027Feature\u0027",
+            "description": "GeoJSON type, must be 'Feature'",
             "example": "Feature"
           },
           "geometry": {
@@ -3049,7 +5908,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "GeoJSON type, must be \u0027FeatureCollection\u0027",
+            "description": "GeoJSON type, must be 'FeatureCollection'",
             "example": "FeatureCollection"
           },
           "features": {
@@ -3363,6 +6222,434 @@
           "ClientType"
         ]
       },
+      "ConnectionPostRequest": {
+        "type": "object",
+        "properties": {
+          "DeviceID": {
+            "type": "string",
+            "description": "Unique identifier for the device"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude coordinate of the device location"
+          },
+          "long": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude coordinate of the device location"
+          },
+          "NetworkType": {
+            "type": "string",
+            "description": "Type of network connection",
+            "enum": [
+              "non-VZ",
+              "VZ"
+            ]
+          }
+        },
+        "required": [
+          "DeviceID",
+          "NetworkType",
+          "lat",
+          "long"
+        ]
+      },
+      "ConnectionResponse": {
+        "type": "object",
+        "properties": {
+          "MqttURL": {
+            "type": "string"
+          }
+        }
+      },
+      "ProviderRequest": {
+        "type": "object",
+        "description": "Create or replace an MQTT provider",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Unique key: lower-case letters, digits and '-'",
+            "example": "av"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Name shown in the app",
+            "example": "AV"
+          },
+          "type": {
+            "type": "string",
+            "description": "Provider type: upper-case letters, digits and '_'",
+            "example": "AV"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether the app should use the provider"
+          },
+          "connectionSource": {
+            "type": "string",
+            "default": "STATIC",
+            "description": "Where the app gets connection details",
+            "enum": [
+              "STATIC",
+              "ETX_CONNECTION"
+            ]
+          },
+          "mqttHost": {
+            "type": "string",
+            "description": "MQTT host; required for an enabled STATIC provider",
+            "example": "v2x.aitoms.net"
+          },
+          "mqttProtocol": {
+            "type": "string",
+            "description": "MQTT protocol: tcp, ssl, ws or wss; required for an enabled STATIC provider",
+            "example": "tcp"
+          },
+          "mqttPort": {
+            "type": "integer",
+            "format": "int32",
+            "description": "MQTT port; required for an enabled STATIC provider",
+            "example": 1883
+          },
+          "tlsEnabled": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether the MQTT connection uses TLS"
+          },
+          "mqttAuthType": {
+            "type": "string",
+            "default": "NONE",
+            "description": "MQTT authentication: NONE (anonymous), USERNAME_PASSWORD or CLIENT_CERT",
+            "enum": [
+              "NONE",
+              "USERNAME_PASSWORD",
+              "CLIENT_CERT"
+            ],
+            "example": "USERNAME_PASSWORD"
+          },
+          "payloadFormat": {
+            "type": "string",
+            "description": "How messages are packaged: UNSIGNED_UPER (AV), IEEE1609_2_SIGNED_UPER (NMI) or GEO_ROUTED_PROTO_UNSIGNED_UPER (ETX)",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ],
+            "example": "UNSIGNED_UPER"
+          },
+          "restBaseUrl": {
+            "type": "string",
+            "description": "Upstream REST base URL for the proxy (http or https, no query); never returned to the app",
+            "example": "https://api.example.com/v1"
+          },
+          "restAuthType": {
+            "type": "string",
+            "description": "How the proxy authenticates upstream; omit for none",
+            "enum": [
+              "BASIC",
+              "API_KEY",
+              "BEARER",
+              "OAUTH2_CLIENT_CREDENTIALS"
+            ],
+            "example": "BASIC"
+          }
+        },
+        "required": [
+          "displayName",
+          "key",
+          "payloadFormat",
+          "type"
+        ]
+      },
+      "ProviderResponse": {
+        "type": "object",
+        "description": "MQTT provider (admin view)",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "connectionSource": {
+            "type": "string",
+            "enum": [
+              "STATIC",
+              "ETX_CONNECTION"
+            ]
+          },
+          "mqttHost": {
+            "type": "string"
+          },
+          "mqttProtocol": {
+            "type": "string"
+          },
+          "mqttPort": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tlsEnabled": {
+            "type": "boolean"
+          },
+          "mqttAuthType": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "USERNAME_PASSWORD",
+              "CLIENT_CERT"
+            ]
+          },
+          "payloadFormat": {
+            "type": "string",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ]
+          },
+          "restBaseUrl": {
+            "type": "string"
+          },
+          "restAuthType": {
+            "type": "string",
+            "enum": [
+              "BASIC",
+              "API_KEY",
+              "BEARER",
+              "OAUTH2_CLIENT_CREDENTIALS"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "RestEndpointRequest": {
+        "type": "object",
+        "description": "Create or replace a REST proxy allowlist entry",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Endpoint name used in /prd/v3/providers/{key}/rest/{name}: lower-case letters, digits and '-'",
+            "example": "tim"
+          },
+          "path": {
+            "type": "string",
+            "description": "Upstream path relative to the provider's REST base URL",
+            "example": "/tims"
+          },
+          "allowedMethods": {
+            "type": "array",
+            "default": "[\"GET\"]",
+            "description": "HTTP methods the proxy forwards",
+            "example": [
+              "GET"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "description": "Roles that may call the endpoint (USER, DEPOSITOR, ADMIN); omit or leave empty for every role",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "path"
+        ]
+      },
+      "RestEndpointResponse": {
+        "type": "object",
+        "description": "REST proxy allowlist entry (admin view)",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "allowedMethods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "description": "Roles that may call the endpoint; empty means every role",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AclRuleRequest": {
+        "type": "object",
+        "description": "Create or replace a provider ACL rule",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Rule name, unique per provider",
+            "example": "av.mobile.default"
+          },
+          "subscribeLimit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Maximum MQTT subscriptions the app may open, counted after expansion; omit for no limit",
+            "example": 99
+          },
+          "publishRateLimit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Maximum publishes per second; omit for no limit",
+            "example": 10
+          },
+          "geohash": {
+            "$ref": "#/components/schemas/GeohashTopicSpec",
+            "description": "Geohash expansion settings for the '@' token; omitted fields take their defaults"
+          },
+          "roles": {
+            "type": "array",
+            "description": "Roles the rule applies to (USER, DEPOSITOR, ADMIN); omit or leave empty for every role",
+            "items": {
+              "type": "string"
+            }
+          },
+          "publish": {
+            "type": "array",
+            "description": "Publish topic templates, in order",
+            "example": [
+              "PSM/unsigned/J2735/{publishAgency}/@"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "subscribe": {
+            "type": "array",
+            "description": "Subscribe topic templates, in order",
+            "example": [
+              "MAP/unsigned/J2735/{subscribeAgency}/+"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "GeohashTopicSpec": {
+        "type": "object",
+        "description": "Geohash topic expansion rules for the '@' token in ACL topic templates",
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "description": "Token that stands for the '/'-delimited geohash path",
+            "example": "@"
+          },
+          "levels": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of topic levels the geohash path occupies",
+            "example": 7
+          },
+          "publishPrecision": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Geohash precision used when publishing",
+            "example": 7
+          },
+          "subscribePrecision": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Geohash precision used when subscribing",
+            "example": 7
+          },
+          "subscribeGridRadius": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Rings of neighbouring cells to subscribe to around the current cell; 1 = 3x3 grid",
+            "example": 1
+          }
+        }
+      },
+      "AclRuleResponse": {
+        "type": "object",
+        "description": "Provider ACL rule (admin view, templates unresolved)",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "subscribeLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publishRateLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "geohash": {
+            "$ref": "#/components/schemas/GeohashTopicSpec"
+          },
+          "roles": {
+            "type": "array",
+            "description": "Roles the rule applies to; empty means every role",
+            "items": {
+              "type": "string"
+            }
+          },
+          "publish": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subscribe": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
       "RegistrationConnectionPostRequest": {
         "type": "object",
         "properties": {
@@ -3438,14 +6725,6 @@
           },
           "connection": {
             "$ref": "#/components/schemas/ConnectionResponse"
-          }
-        }
-      },
-      "ConnectionResponse": {
-        "type": "object",
-        "properties": {
-          "MqttURL": {
-            "type": "string"
           }
         }
       },
@@ -3614,7 +6893,7 @@
           },
           "override_geofence": {
             "$ref": "#/components/schemas/GeofenceFeatureCollection",
-            "description": "Override Geofence for ETX deployment. If not set, the geofence will be extracted from the provided message"
+            "description": "Override Geofence for ETX deployment. If not set, the geofence will be extracted from the provided message. If the override covers more geohashes than geofence.limits.override-geohash-threshold, the partner API generates a geofence from the message instead. MQTT deposits that keep the override persist every intersecting geohash cell rather than 3×3 representatives."
           }
         },
         "required": [
@@ -3674,38 +6953,31 @@
           }
         }
       },
-      "ConnectionPostRequest": {
+      "GeohashPreviewResponse": {
         "type": "object",
+        "description": "Preview of geohashes that would be selected for a V2X message deposit",
         "properties": {
-          "DeviceID": {
+          "geofence_id": {
             "type": "string",
-            "description": "Unique identifier for the device"
+            "description": "Identifier that would be assigned to this deployment"
           },
-          "lat": {
-            "type": "number",
-            "format": "double",
-            "description": "Latitude coordinate of the device location"
+          "geofence": {
+            "$ref": "#/components/schemas/GeofenceFeatureCollection",
+            "description": "Geofence used for geohash selection (override or extracted from message)"
           },
-          "long": {
-            "type": "number",
-            "format": "double",
-            "description": "Longitude coordinate of the device location"
+          "geohashes": {
+            "type": "array",
+            "description": "Geohashes that would be published to for this deployment",
+            "items": {
+              "type": "string"
+            }
           },
-          "NetworkType": {
-            "type": "string",
-            "description": "Type of network connection",
-            "enum": [
-              "non-VZ",
-              "VZ"
-            ]
+          "geohash_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of geohashes selected"
           }
-        },
-        "required": [
-          "DeviceID",
-          "NetworkType",
-          "lat",
-          "long"
-        ]
+        }
       },
       "ConfigurationClearGeofence": {
         "type": "object",
@@ -3939,6 +7211,265 @@
           }
         }
       },
+      "Endpoint": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "example": "/prd/v3/providers/av/rest/tim"
+          },
+          "methods": {
+            "type": "array",
+            "example": [
+              "GET"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MobileProviderResponse": {
+        "type": "object",
+        "description": "MQTT provider for the mobile app",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "av"
+          },
+          "type": {
+            "type": "string",
+            "example": "AV"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "AV"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "mqtt": {
+            "$ref": "#/components/schemas/Mqtt"
+          },
+          "rest": {
+            "$ref": "#/components/schemas/Rest",
+            "description": "REST proxy endpoints the caller may use; omitted when there are none"
+          },
+          "payloadFormat": {
+            "type": "string",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ],
+            "example": "UNSIGNED_UPER"
+          },
+          "aclRulesPath": {
+            "type": "string",
+            "example": "/prd/v3/providers/av/acl-rules"
+          },
+          "messageTopicsPath": {
+            "type": "string",
+            "description": "Topic, payload format and payload encoding per message type",
+            "example": "/prd/v3/providers/av/message-topics"
+          },
+          "credentialsPath": {
+            "type": "string",
+            "description": "Present only when MQTT credentials exist for the caller's role",
+            "example": "/prd/v3/providers/av/credentials"
+          },
+          "registrationPath": {
+            "type": "string",
+            "description": "ETX_CONNECTION providers only: register a device to get its client certificate",
+            "example": "/prd/v3/providers/etx/registration"
+          },
+          "connectionPath": {
+            "type": "string",
+            "description": "ETX_CONNECTION providers only: report location and network to get the MQTT URL",
+            "example": "/prd/v3/providers/etx/connection"
+          }
+        }
+      },
+      "Mqtt": {
+        "type": "object",
+        "properties": {
+          "connectionSource": {
+            "type": "string",
+            "enum": [
+              "STATIC",
+              "ETX_CONNECTION"
+            ]
+          },
+          "host": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tls": {
+            "type": "boolean"
+          },
+          "authType": {
+            "type": "string",
+            "description": "Omitted for anonymous brokers",
+            "enum": [
+              "NONE",
+              "USERNAME_PASSWORD",
+              "CLIENT_CERT"
+            ]
+          }
+        }
+      },
+      "Rest": {
+        "type": "object",
+        "properties": {
+          "endpoints": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Endpoint"
+            }
+          }
+        }
+      },
+      "RegistrationCheckResponse": {
+        "type": "object",
+        "properties": {
+          "DeviceID": {
+            "type": "string"
+          },
+          "Certificate": {
+            "$ref": "#/components/schemas/Certificate"
+          },
+          "ClientSubtype": {
+            "type": "string",
+            "enum": [
+              "PassengerCar",
+              "Truck",
+              "Bus",
+              "EmergencyVehicle",
+              "SchoolBus",
+              "MaintenanceVehicle",
+              "Pedestrian",
+              "Bicycle",
+              "Scooter",
+              "Motorcycle",
+              "RoadSideUnit",
+              "Camera",
+              "Lidar",
+              "Radar",
+              "InductiveLoop",
+              "MagneticSensor",
+              "Platform",
+              "Application",
+              "NA"
+            ]
+          },
+          "ClientType": {
+            "type": "string",
+            "enum": [
+              "Vehicle",
+              "VulnerableRoadUser",
+              "TrafficLightController",
+              "InfrastructureSensor",
+              "OnboardSensor",
+              "Software"
+            ]
+          },
+          "VendorID": {
+            "type": "string"
+          }
+        }
+      },
+      "MessageTopic": {
+        "type": "object",
+        "description": "Topic for one message type",
+        "properties": {
+          "messageType": {
+            "type": "string",
+            "description": "J2735 message type code",
+            "example": "MAP"
+          },
+          "messageId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "J2735 DSRCmsgID",
+            "example": 18
+          },
+          "topic": {
+            "type": "string",
+            "description": "Topic with variables resolved; the app replaces '@' with the geohash path and, for subscriptions, expands '|' alternatives",
+            "example": "MAP/unsigned/J2735/DDOT|Raven/+"
+          },
+          "payloadFormat": {
+            "type": "string",
+            "enum": [
+              "UNSIGNED_UPER",
+              "IEEE1609_2_SIGNED_UPER",
+              "GEO_ROUTED_PROTO_UNSIGNED_UPER"
+            ],
+            "example": "UNSIGNED_UPER"
+          },
+          "payloadEncoding": {
+            "type": "string",
+            "description": "BINARY: the encoded bytes as-is; HEX: the bytes as a hex string",
+            "enum": [
+              "BINARY",
+              "HEX"
+            ],
+            "example": "HEX"
+          }
+        }
+      },
+      "MobileMessageTopicsResponse": {
+        "type": "object",
+        "description": "Topic and payload settings per message type, variables resolved",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "example": "av"
+          },
+          "publish": {
+            "type": "array",
+            "description": "Where to publish each message type, sorted by message type",
+            "items": {
+              "$ref": "#/components/schemas/MessageTopic"
+            }
+          },
+          "subscribe": {
+            "type": "array",
+            "description": "What to subscribe to for each message type, sorted by message type",
+            "items": {
+              "$ref": "#/components/schemas/MessageTopic"
+            }
+          }
+        }
+      },
+      "MobileCredentialsResponse": {
+        "type": "object",
+        "description": "MQTT credentials for the caller's role",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "example": "av"
+          },
+          "credentialRole": {
+            "type": "string",
+            "description": "Role whose credential set was selected",
+            "example": "DEPOSITOR"
+          },
+          "mqtt": {
+            "$ref": "#/components/schemas/Mqtt"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "TimConfigurationResponse": {
         "type": "object",
         "properties": {
@@ -4039,55 +7570,6 @@
             "type": "string"
           },
           "noaa_geomag_api_token": {
-            "type": "string"
-          }
-        }
-      },
-      "RegistrationCheckResponse": {
-        "type": "object",
-        "properties": {
-          "DeviceID": {
-            "type": "string"
-          },
-          "Certificate": {
-            "$ref": "#/components/schemas/Certificate"
-          },
-          "ClientSubtype": {
-            "type": "string",
-            "enum": [
-              "PassengerCar",
-              "Truck",
-              "Bus",
-              "EmergencyVehicle",
-              "SchoolBus",
-              "MaintenanceVehicle",
-              "Pedestrian",
-              "Bicycle",
-              "Scooter",
-              "Motorcycle",
-              "RoadSideUnit",
-              "Camera",
-              "Lidar",
-              "Radar",
-              "InductiveLoop",
-              "MagneticSensor",
-              "Platform",
-              "Application",
-              "NA"
-            ]
-          },
-          "ClientType": {
-            "type": "string",
-            "enum": [
-              "Vehicle",
-              "VulnerableRoadUser",
-              "TrafficLightController",
-              "InfrastructureSensor",
-              "OnboardSensor",
-              "Software"
-            ]
-          },
-          "VendorID": {
             "type": "string"
           }
         }

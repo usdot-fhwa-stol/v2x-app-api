@@ -11,7 +11,9 @@ public enum MqttAuthType {
     /**
      * An X.509 client certificate presented in the TLS handshake. Not tied to
      * a provider: today only ETX uses it, and its devices get their
-     * certificate by registering with ETX ({@code POST /prd/v2/registration}).
+     * certificate by registering with ETX
+     * ({@code POST /prd/v3/providers/etx/registration}, or
+     * {@code POST /prd/v2/registration} for older app builds).
      * Serving a certificate for other providers is not supported yet.
      */
     CLIENT_CERT

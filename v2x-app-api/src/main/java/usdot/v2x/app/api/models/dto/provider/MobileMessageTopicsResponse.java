@@ -1,0 +1,47 @@
+package usdot.v2x.app.api.models.dto.provider;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+import usdot.v2x.app.api.models.provider.PayloadEncoding;
+import usdot.v2x.app.api.models.provider.PayloadFormat;
+
+/**
+ * The topic, payload format and payload encoding for each message type the
+ * caller may publish or subscribe to on a provider, with variables resolved.
+ * <p>
+ * The admin counterpart is {@link MessageTopicResponse}: one stored entry,
+ * with its template unresolved, the stored payload format (null when
+ * inherited) and audit fields. This view lists only the topics the caller's
+ * ACL rules allow, grouped by direction.
+ */
+@Data
+@Schema(description = "Topic and payload settings per message type, variables resolved")
+public class MobileMessageTopicsResponse {
+
+    @Schema(example = "av")
+    private String provider;
+    @Schema(description = "Where to publish each message type, sorted by message type")
+    private List<MessageTopic> publish = new ArrayList<>();
+    @Schema(description = "What to subscribe to for each message type, sorted by message type")
+    private List<MessageTopic> subscribe = new ArrayList<>();
+
+    /** One message type's topic. */
+    @Data
+    @Schema(description = "Topic for one message type")
+    public static class MessageTopic {
+        @Schema(description = "J2735 message type code", example = "MAP")
+        private String messageType;
+        @Schema(description = "J2735 DSRCmsgID", example = "18")
+        private Integer messageId;
+        @Schema(description = "Topic with variables resolved; the app replaces '@' with the geohash path and, "
+                + "for subscriptions, expands '|' alternatives", example = "MAP/unsigned/J2735/DDOT|Raven/+")
+        private String topic;
+        @Schema(example = "UNSIGNED_UPER")
+        private PayloadFormat payloadFormat;
+        @Schema(description = "BINARY: the encoded bytes as-is; HEX: the bytes as a hex string", example = "HEX")
+        private PayloadEncoding payloadEncoding;
+    }
+}
