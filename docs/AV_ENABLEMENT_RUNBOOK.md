@@ -6,7 +6,8 @@ rotate the credential encryption key. Background is in the
 
 Migration 010 seeds AV **disabled**, with its default ACL rule and message
 topics (all `BINARY`) but no REST endpoints, REST auth type or credentials. The app does not see AV until an admin
-completes the steps below.
+completes the steps below. Migration 011 sets AV to MQTT 5 (`mqttVersion: V5`), which jpo-mec-deposit needs to
+publish TIMs as retained messages.
 
 ## Before you start
 
@@ -45,18 +46,23 @@ PROVIDER_REST_PROXY_TIMEOUT=30s
 Store the key somewhere safe outside the server. Losing it makes the stored
 credentials unreadable; they would have to be re-entered.
 
-## 3. Deploy and migrate
+## 3. Migrate and deploy
 
-Deploy the new image, then apply migration 010
-(see [migrations README](../resources/postgres/migrations/README.md#010_add_mqtt_providerssql)).
-A database created from `init-db.sql` on this version already has it.
+Apply migrations 010 and 011 **before** deploying the new image: the API
+reads the columns 011 adds, and Hibernate can't add them itself to tables that
+already have rows (see the
+[migrations README](../resources/postgres/migrations/README.md#011_add_mqtt_publish_settingssql)).
+A database created from `init-db.sql` on this version already has both.
 
 ```bash
-docker compose exec -T postgres sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-  < resources/postgres/migrations/010_add_mqtt_providers.sql
+for m in 010_add_mqtt_providers 011_add_mqtt_publish_settings; do
+  docker compose exec -T postgres sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+    < resources/postgres/migrations/$m.sql
+done
 ```
 
-The script is safe to re-run and never overwrites admin changes.
+Both scripts are safe to re-run and never overwrite admin changes. Then deploy
+the new image.
 
 ## 4. Configure AV (admin)
 
@@ -70,13 +76,16 @@ H=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json")
 ```
 
 **4.1 Set the REST base URL and auth type.** `POST` replaces the whole provider, so
-send every field. Keep `"enabled": false` until the end.
+send every field. Keep `"enabled": false` until the end, and keep
+`"mqttVersion": "V5"`: an omitted `mqttVersion` means `V3_1_1`, which is
+rejected with `409` once AV has a retained topic (step 4.6).
 
 ```bash
 curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers" -d '{
   "key": "av", "displayName": "AV", "type": "AV", "enabled": false,
   "connectionSource": "STATIC", "mqttHost": "v2x.aitoms.net", "mqttProtocol": "tcp", "mqttPort": 1883,
   "tlsEnabled": false, "mqttAuthType": "USERNAME_PASSWORD", "payloadFormat": "UNSIGNED_UPER",
+  "mqttVersion": "V5",
   "restBaseUrl": "<AV REST base URL from the spec>", "restAuthType": "BASIC"
 }'
 ```
@@ -136,7 +145,31 @@ curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/SUBSCRIB
 A topic must be allowed by AV's ACL rule. `payloadFormat` is optional and
 defaults to the provider's (`UNSIGNED_UPER`).
 
-**4.6 Enable AV.**
+**4.6 Publish TIMs as retained messages.** jpo-mec-deposit publishes each TIM to
+AV's `TIM/unsigned/J2735/<geohash>` topic, using the `DEPOSITOR` credentials.
+Retained, the last TIM per geohash cell stays on the broker, so an app that
+subscribes gets it at once. First allow the topic for the `DEPOSITOR` role, then
+set AV's TIM publish topic to retain with QoS 1 and a message expiry:
+
+```bash
+curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/acl-rules" -d '{
+  "name": "av.depositor", "roles": ["DEPOSITOR"], "publish": ["TIM/unsigned/J2735/@"]
+}'
+curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/PUBLISH/TIM" -d '{
+  "topic": "TIM/unsigned/J2735/@", "qos": 1, "retain": true, "messageExpirySeconds": 86400
+}'
+```
+
+`retain` needs a `V5` provider and a `messageExpirySeconds` (above 0), so a stale
+TIM can't stay on the broker forever. TIMs deployed through the geofence API also
+carry their deployment's remaining time from kafka-producer (see its
+[README](../kafka-producer/README.md#message)).
+
+Then **restart jpo-mec-deposit**: it reads provider settings from the API only at
+startup. Until it restarts, or if it runs a version that doesn't know these
+fields, it uses its `MQTT_V5_PROVIDERS` and `MQTT_QOS` settings.
+
+**4.7 Enable AV.**
 
 ```bash
 curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/enable"
@@ -162,6 +195,13 @@ Check that:
       `MAP/unsigned/J2735/DDOT|Raven/+`.
 - [ ] AV message topics list publish BSM and PSM, and subscribe BSM, MAP, PSM, SDSM,
       SPAT and TIM, each with the expected `payloadEncoding`.
+- [ ] With the `depositor` token, `GET /prd/v3/providers` shows AV's `"mqtt": {"version": "V5", ...}`,
+      and AV message topics list publish TIM with `"qos": 1, "retain": true` and the
+      `messageExpirySeconds` set in 4.6. The `user` token doesn't see the TIM publish topic.
+- [ ] After a TIM is deposited, a new subscriber gets it at once:
+      ```bash
+      mosquitto_sub -V mqttv5 -h v2x.aitoms.net -p 1883 -u '<username>' -P '<password>' -t 'TIM/unsigned/J2735/#' -C 1 -W 10 -v
+      ```
 - [ ] The `user` token gets `"credentialRole": "USER"` and the `depositor` token gets
       `DEPOSITOR` (if a depositor set exists).
 - [ ] The proxy returns AV data.

@@ -184,7 +184,8 @@ Each message topic has:
 - a **direction**, `PUBLISH` or `SUBSCRIBE`, and a J2735 **message type** from `j2735_message_ids` (one topic per provider, direction and type);
 - a **topic template**, in the same syntax as the ACL rules;
 - a **payload format**, defaulting to the provider's (see below);
-- a **payload encoding**: `BINARY` for the encoded bytes as-is, or `HEX` for the bytes as a hex string. AV writes some topics each way, so this is set per message, and every seeded topic starts as `BINARY`.
+- a **payload encoding**: `BINARY` for the encoded bytes as-is, or `HEX` for the bytes as a hex string. AV writes some topics each way, so this is set per message, and every seeded topic starts as `BINARY`;
+- MQTT client settings for server-side publishers such as jpo-mec-deposit (migration 011): a **QoS** (0–2, default 0) and, for `PUBLISH` topics only, **retain** (default off) and a **message expiry** in seconds (default none).
 
 The payload format says how the J2735 `MessageFrame` (always UPER-encoded) is packaged. It is an enum, set on every provider and optionally overridden per message topic; any other value is rejected with a 400:
 
@@ -201,6 +202,18 @@ When an admin saves a message topic, it is rejected with a 400 unless:
 - it is allowed by at least one active ACL rule of the provider in the same direction. This check is skipped for ETX, whose rules come from Thingspace.
 
 A change to an ACL rule or topic variable that would leave a message topic not allowed, or turn a publish topic into alternatives (for example `publishAgency` → `DDOT`, `Raven`), is rejected with a 409, the same as for the rules themselves.
+
+**Retained messages.** Each provider also has an **MQTT version**, `V3_1_1` (default) or `V5`, which says how server-side publishers connect to it. Retain and message expiry are MQTT 5 settings, so a message topic is also rejected with a 400 if:
+
+- it sets `retain` or `messageExpirySeconds` and isn't a `PUBLISH` topic, or its provider isn't `V5`;
+- it sets `retain` without a `messageExpirySeconds`: every retained message must expire, so a stale one can't stay on the broker forever;
+- its QoS isn't 0–2, or its expiry isn't above 0.
+
+An `ETX_CONNECTION` provider is always `V3_1_1` (setting `V5` is a 400), so ETX never has retained topics. Switching a provider to `V3_1_1` (or to `ETX_CONNECTION`) while any of its topics uses retain or an expiry is rejected with a 409; clear those settings first.
+
+AV is `V5`, and its TIM publish topic is set to retain (see the [runbook](../AV_ENABLEMENT_RUNBOOK.md)): jpo-mec-deposit publishes each TIM as a retained message on `TIM/unsigned/J2735/<geohash>`, so the last TIM per geohash cell wins and an app that subscribes gets it at once. kafka-producer marks TIMs (`kafka-producer.retain.message-types`) with `retain` and sends each deployment's remaining time (from `geofence_deployments.expires_at`, or none) as `expirySeconds` in `GeoHashRoutedMsg`. When a geohash loses its last retained message, kafka-producer sends one retained message with an empty payload for it, which clears the broker's copy.
+
+The mobile endpoints add `mqtt.version` to a provider and `qos`, `retain` and `messageExpirySeconds` to a message topic only when they differ from the defaults (`V3_1_1`, QoS 0, not retained, no expiry), so the mobile app sees the same responses as before. jpo-mec-deposit falls back to its own `MQTT_V5_PROVIDERS` and `MQTT_QOS` settings when they are omitted, so the API and jpo-mec-deposit can be deployed in either order.
 
 | Provider | Publish | Subscribe |
 |---|---|---|
@@ -476,11 +489,11 @@ The new tables are added by migration `010_add_mqtt_providers.sql`, following th
 
 | Table | Purpose |
 |---|---|
-| `mqtt_providers` | Key, type, enabled flag, MQTT connection, MQTT auth type (`NONE`, `USERNAME_PASSWORD` or `CLIENT_CERT`), payload format (`UNSIGNED_UPER`, `IEEE1609_2_SIGNED_UPER` or `GEO_ROUTED_PROTO_UNSIGNED_UPER`), REST base URL and auth type |
+| `mqtt_providers` | Key, type, enabled flag, MQTT connection, MQTT auth type (`NONE`, `USERNAME_PASSWORD` or `CLIENT_CERT`), MQTT version (`V3_1_1` or `V5`, migration 011), payload format (`UNSIGNED_UPER`, `IEEE1609_2_SIGNED_UPER` or `GEO_ROUTED_PROTO_UNSIGNED_UPER`), REST base URL and auth type |
 | `mqtt_provider_rest_endpoints` | Proxy allowlist: name, upstream path, allowed methods, roles |
 | `mqtt_provider_acl_rules` and topic child tables | Limits, geohash settings, role scoping, publish and subscribe templates |
 | `mqtt_provider_topic_variables` | Admin overrides: an ordered list of values per variable (for example `subscribeAgency` → `DDOT`, `Raven`) |
-| `mqtt_provider_message_topics` | One row per (provider, direction, J2735 message type): topic template, optional payload format, payload encoding (`BINARY` or `HEX`) |
+| `mqtt_provider_message_topics` | One row per (provider, direction, J2735 message type): topic template, optional payload format, payload encoding (`BINARY` or `HEX`); QoS, retain and message expiry (migration 011) |
 | `mqtt_provider_credentials` | One row per (provider, role), with encrypted secrets |
 | `j2735_message_ids` | Reference mapping of every current J2735 (2024) message type, IDs 18–50, to its code, `DSRCmsgID` and jpo-asn-pojos ASN.1 name, so topics can use any type (for example TIM 31 and RTCM 28, as well as the NMI IDs MAP 18, SPAT 19, BSM 20, PSM 32 and SDSM 41) |
 
@@ -497,7 +510,7 @@ Step-by-step commands are in the [AV enablement runbook](../AV_ENABLEMENT_RUNBOO
 
 1. Back up the database.
 2. Add the encryption key and the default publish and subscribe agency lists to the environment.
-3. Deploy the image and apply migration 010.
+3. Apply migrations 010 and 011, then deploy the image.
 4. As an admin:
    1. Configure the AV REST endpoints.
    2. Enter credentials for each role.
