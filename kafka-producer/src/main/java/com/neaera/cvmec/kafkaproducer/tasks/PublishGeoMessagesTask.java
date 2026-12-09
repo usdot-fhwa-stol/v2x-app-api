@@ -1,15 +1,17 @@
 package com.neaera.cvmec.kafkaproducer.tasks;
 
+import com.neaera.cvmec.kafkaproducer.config.RetainProperties;
 import com.neaera.cvmec.kafkaproducer.services.GeohashCacheService;
 import com.neaera.cvmec.kafkaproducer.models.GeoHashRoutedMsg;
 import com.neaera.cvmec.kafkaproducer.services.KafkaProducerService;
 import jakarta.annotation.PreDestroy;
+import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -20,12 +22,23 @@ import org.springframework.stereotype.Component;
 public class PublishGeoMessagesTask {
     private final GeohashCacheService geohashCacheService;
     private final KafkaProducerService kafkaProducerService;
+    private final RetainProperties retainProperties;
+    private final Clock clock;
     private final ExecutorService messagePublishingExecutor;
 
+    /**
+     * @param geohashCacheService  the cached messages
+     * @param kafkaProducerService sends them to Kafka
+     * @param retainProperties     the refresh interval for retained messages
+     * @param clock                the clock for expiry and refresh checks
+     */
     @Autowired
-    public PublishGeoMessagesTask(GeohashCacheService geohashCacheService, KafkaProducerService kafkaProducerService) {
+    public PublishGeoMessagesTask(GeohashCacheService geohashCacheService, KafkaProducerService kafkaProducerService,
+            RetainProperties retainProperties, Clock clock) {
         this.geohashCacheService = geohashCacheService;
         this.kafkaProducerService = kafkaProducerService;
+        this.retainProperties = retainProperties;
+        this.clock = clock;
         // Create a thread pool with optimal size for message publishing
         this.messagePublishingExecutor = Executors.newFixedThreadPool(
                 Math.min(Runtime.getRuntime().availableProcessors() * 2, 20));
@@ -53,52 +66,70 @@ public class PublishGeoMessagesTask {
     }
 
     /**
-     * Publishes cached messages to Kafka at 1Hz frequency, after sending a
-     * clear for each geohash whose retained message was removed
-     * This runs independently of cache updates to maintain consistent publishing
-     * frequency but is still thread-safe due to the underlying cache implementation
+     * Runs at 1 Hz. In order:
+     * <ol>
+     * <li>drops cached messages whose deployment has reached its end time;</li>
+     * <li>sends a clear for each geohash whose retained message was removed,
+     * so a removed message can't outlive its clear;</li>
+     * <li>sends every message that isn't retained, and each retained message
+     * that is new, changed, or not sent for the refresh interval.</li>
+     * </ol>
+     * A retained message is marked sent only once Kafka acknowledges it, so a
+     * failed send is retried on the next tick; a failed clear is queued again.
      */
     @Scheduled(fixedRateString = "1000") // Runs every second (1Hz)
     public void publishCachedMessages() {
         log.debug("Publishing cached geohash messages to Kafka");
 
         try {
-            // Clear the retained copies of removed messages before publishing
-            // the cache, so a removed message can't outlive its clear.
+            geohashCacheService.evictExpired(clock.instant());
+
+            List<CompletableFuture<?>> publishingTasks = new ArrayList<>();
             for (String geohash : geohashCacheService.drainPendingRetainedClears()) {
-                kafkaProducerService.sendRetainedClear(geohash);
+                publishingTasks.add(kafkaProducerService.sendRetainedClear(geohash)
+                        .whenComplete((result, error) -> {
+                            if (error != null) {
+                                geohashCacheService.requeueRetainedClear(geohash);
+                            }
+                        }));
             }
 
-            // Fetch messages from cache
-            List<GeoHashRoutedMsg> cachedMessages = geohashCacheService.getAllMessages();
+            List<GeoHashRoutedMsg> dueMessages = geohashCacheService.messagesDue(clock.instant(),
+                    retainProperties.getRefreshInterval());
 
-            if (cachedMessages.isEmpty()) {
-                log.debug("No cached messages to publish");
+            // Publish messages in parallel
+            for (GeoHashRoutedMsg message : dueMessages) {
+                publishingTasks.add(CompletableFuture
+                        .supplyAsync(() -> kafkaProducerService.sendGeoHashRoutedMsgAsProtobuf(message),
+                                messagePublishingExecutor)
+                        .thenCompose(sent -> sent)
+                        .whenComplete((result, error) -> {
+                            if (error == null) {
+                                geohashCacheService.markSent(message, clock.instant());
+                            } else {
+                                log.error("Failed to publish message for geohash {}", message.getGeohash(), error);
+                            }
+                        }));
+            }
+
+            if (publishingTasks.isEmpty()) {
+                log.debug("No cached messages due");
                 return;
             }
 
-            // Publish messages in parallel using CompletableFuture
-            List<CompletableFuture<Void>> publishingTasks = cachedMessages.stream()
-                    .map(message -> CompletableFuture.runAsync(() -> {
-                        try {
-                            // Use protobuf serialization
-                            kafkaProducerService.sendGeoHashRoutedMsgAsProtobuf(message);
-                        } catch (Exception e) {
-                            log.error("Failed to publish message: {}", message, e);
-                        }
-                    }, messagePublishingExecutor))
-                    .collect(Collectors.toList());
+            // Wait for all tasks, with a timeout to avoid blocking indefinitely.
+            // A failed send fails allOf, but each one is handled above.
+            try {
+                CompletableFuture.allOf(publishingTasks.toArray(new CompletableFuture[0])).get(5, TimeUnit.SECONDS);
+            } catch (java.util.concurrent.ExecutionException e) {
+                log.debug("Some messages failed to send and will be retried", e);
+            }
 
-            // Wait for all tasks to complete
-            CompletableFuture<Void> allPublishingTasks = CompletableFuture.allOf(
-                    publishingTasks.toArray(new CompletableFuture[0]));
-
-            // Set a reasonable timeout to avoid blocking indefinitely
-            allPublishingTasks.get(5, TimeUnit.SECONDS);
-
-            log.debug("Successfully published {} cached geohash messages in parallel", cachedMessages.size());
+            log.debug("Published {} geohash messages", dueMessages.size());
         } catch (java.util.concurrent.TimeoutException e) {
             log.warn("Publishing timed out after 5 seconds. Some messages may still be processing.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } catch (Exception e) {
             log.error("Error occurred while publishing cached geohash messages", e);
         }

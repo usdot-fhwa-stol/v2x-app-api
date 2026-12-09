@@ -32,6 +32,8 @@ class KafkaProducerServiceTest {
         template = mock(KafkaTemplate.class);
         KafkaTopics topics = new KafkaTopics();
         topics.setGeoHashRoutedMsg("topic.GeoHashRoutedMsg");
+        org.mockito.Mockito.when(template.send(anyString(), anyString(), org.mockito.ArgumentMatchers.any(byte[].class)))
+                .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(null));
         service = new KafkaProducerService(template, topics, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -80,5 +82,13 @@ class KafkaProducerServiceTest {
 
         service.sendGeoHashRoutedMsgAsProtobuf(message);
         verify(template).send(eq("topic.GeoHashRoutedMsg"), anyString(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void aFailedSendCompletesExceptionally() {
+        org.mockito.Mockito.when(template.send(anyString(), anyString(), org.mockito.ArgumentMatchers.any(byte[].class)))
+                .thenReturn(java.util.concurrent.CompletableFuture.failedFuture(new RuntimeException("broker down")));
+        assertTrue(service.sendGeoHashRoutedMsgAsProtobuf(new GeoHashRoutedMsg("001f", "dqcjq", true, null))
+                .isCompletedExceptionally());
     }
 }

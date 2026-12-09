@@ -504,6 +504,15 @@ The new tables are added by migration `010_add_mqtt_providers.sql`, following th
 - **av:** its default rule and message topics (all `BINARY`), seeded **disabled**. An admin enables it after configuring REST endpoints from AV's spec and entering credentials.
 - No secrets are seeded.
 
+**kafka-producer publish loop.** kafka-producer caches the active deployments that haven't reached their `geofence_deployments.expires_at`, one message per geohash, and rebuilds the cache on each `table_updates` notification. Every second it:
+
+1. drops cached messages that have reached their `expires_at`, without waiting for the API's expiry cleanup (every 5 minutes by default);
+2. sends a clear (`retain = true`, empty payload) for each geohash left without a retained message;
+3. sends every message type that isn't retained;
+4. sends each retained message (TIM, `KAFKA_PRODUCER_RETAIN_MESSAGE_TYPES`) only when it is new or its payload or end time changed, and again every `KAFKA_PRODUCER_RETAIN_REFRESH_INTERVAL` (default 5 minutes). A message counts as sent only once Kafka acknowledges it.
+
+jpo-mec-deposit sends each message to every provider, so ETX and NMI, which don't retain, also get TIMs only on change and on each refresh. AV's retained TIM topic needs a `messageExpirySeconds` well above the refresh interval, so a TIM with no end time doesn't expire on the broker between refreshes.
+
 ## 9. Rollout (Leidos VM)
 
 Step-by-step commands are in the [AV enablement runbook](../AV_ENABLEMENT_RUNBOOK.md).
@@ -514,7 +523,8 @@ Step-by-step commands are in the [AV enablement runbook](../AV_ENABLEMENT_RUNBOO
 4. As an admin:
    1. Configure the AV REST endpoints.
    2. Enter credentials for each role.
-   3. Enable AV.
+   3. Allow the `DEPOSITOR` role to publish `TIM/unsigned/J2735/@`, set AV's TIM publish topic to retain with QoS 1 and a `messageExpirySeconds` well above kafka-producer's refresh interval, then restart jpo-mec-deposit.
+   4. Enable AV.
 5. Verify:
    - The provider list is correct.
    - The ACL rules reflect the configured publish and subscribe agencies.

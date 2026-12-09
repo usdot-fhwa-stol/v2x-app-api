@@ -1,5 +1,6 @@
 package com.neaera.cvmec.kafkaproducer.config;
 
+import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -10,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 /**
  * Which deployment message types are sent with {@code retain = true}, so
  * jpo-mec-deposit publishes them as MQTT retained messages (last one wins per
- * geohash topic).
+ * geohash topic), and how often an unchanged one is sent again.
  */
 @Configuration
 @ConfigurationProperties(prefix = "kafka-producer.retain")
@@ -19,6 +20,13 @@ public class RetainProperties {
 
     /** Message type codes from {@code geofence_deployments.msg_type}, e.g. TIM. */
     private Set<String> messageTypes = new LinkedHashSet<>(Set.of("TIM"));
+
+    /**
+     * How often an unchanged retained message is sent again. Retained
+     * messages are otherwise sent only when they are new or change; other
+     * message types are sent every second.
+     */
+    private Duration refreshInterval = Duration.ofMinutes(5);
 
     /**
      * @param msgType a deployment's message type, or {@code null}

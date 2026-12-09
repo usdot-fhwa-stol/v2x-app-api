@@ -13,14 +13,16 @@ public class PostgresService {
     @PersistenceContext
     private EntityManager entityManager;
 
-    private final String findGeohashPayloads = "SELECT new com.neaera.cvmec.kafkaproducer.models.postgres.derived.GeohashPayloadMessage("
+    /** Active deployments that have not reached their end time, one row per geohash. */
+    static final String FIND_GEOHASH_PAYLOADS = "SELECT new com.neaera.cvmec.kafkaproducer.models.postgres.derived.GeohashPayloadMessage("
             + "gg.geohash, gd.hexPayload, gd.msgType, gd.expiresAt) "
             + "FROM GeofenceGeohashes gg "
             + "JOIN GeofenceDeployments gd ON gg.geofenceDeploymentId = gd.id "
-            + "WHERE gd.isActive = true";
+            + "WHERE gd.isActive = true "
+            + "AND (gd.expiresAt IS NULL OR gd.expiresAt > CURRENT_TIMESTAMP)";
 
     public List<GeohashPayloadMessage> getGeohashPayloadMessages() {
-        TypedQuery<GeohashPayloadMessage> query = entityManager.createQuery(findGeohashPayloads,
+        TypedQuery<GeohashPayloadMessage> query = entityManager.createQuery(FIND_GEOHASH_PAYLOADS,
                 GeohashPayloadMessage.class);
         return query.getResultList();
     }

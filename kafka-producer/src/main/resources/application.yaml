@@ -7,6 +7,9 @@ kafka-producer:
   # provider's topic is set to retain. Comma-separated.
   retain:
     message-types: ${KAFKA_PRODUCER_RETAIN_MESSAGE_TYPES:TIM}
+    # How often an unchanged retained message is sent again; retained messages
+    # are otherwise sent only when new or changed. Others are sent every second.
+    refresh-interval: ${KAFKA_PRODUCER_RETAIN_REFRESH_INTERVAL:5m}
 
 spring:
   application:

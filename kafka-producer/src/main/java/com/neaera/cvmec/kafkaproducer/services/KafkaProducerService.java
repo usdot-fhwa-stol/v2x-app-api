@@ -5,12 +5,12 @@ import com.neaera.cvmec.kafkaproducer.models.GeoHashRoutedMsg;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Timestamp;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 @Service
 @Slf4j
@@ -22,18 +22,12 @@ public class KafkaProducerService {
 
     private final Clock clock;
 
-    @Autowired
-    public KafkaProducerService(KafkaTemplate<String, byte[]> protobufKafkaTemplate,
-            KafkaTopics kafkaTopics) {
-        this(protobufKafkaTemplate, kafkaTopics, Clock.systemUTC());
-    }
-
     /**
      * @param protobufKafkaTemplate the Kafka template
      * @param kafkaTopics           the topic names
-     * @param clock                 the clock for timestamps and message expiry
+     * @param clock                 the clock for message timestamps
      */
-    KafkaProducerService(KafkaTemplate<String, byte[]> protobufKafkaTemplate, KafkaTopics kafkaTopics,
+    public KafkaProducerService(KafkaTemplate<String, byte[]> protobufKafkaTemplate, KafkaTopics kafkaTopics,
             Clock clock) {
         this.protobufKafkaTemplate = protobufKafkaTemplate;
         this.kafkaTopics = kafkaTopics;
@@ -43,14 +37,24 @@ public class KafkaProducerService {
     /**
      * Send GeoHashRoutedMsg as protobuf to Kafka. Retained messages are keyed
      * by geohash, so they stay in order with the clear for the same geohash.
+     *
+     * @param message the message to send
+     * @return completes when Kafka acknowledges the message, or exceptionally
+     *         if it can't be serialized or sent
      */
-    public void sendGeoHashRoutedMsgAsProtobuf(GeoHashRoutedMsg message) {
+    public CompletableFuture<?> sendGeoHashRoutedMsgAsProtobuf(GeoHashRoutedMsg message) {
         try {
             byte[] serializedMessage = toProtobuf(message).toByteArray();
             String key = message.isRetain() ? message.getGeohash() : UUID.randomUUID().toString();
-            protobufKafkaTemplate.send(kafkaTopics.getGeoHashRoutedMsg(), key, serializedMessage);
+            return protobufKafkaTemplate.send(kafkaTopics.getGeoHashRoutedMsg(), key, serializedMessage)
+                    .whenComplete((result, error) -> {
+                        if (error != null) {
+                            log.error("Failed to send protobuf message for geohash {}", message.getGeohash(), error);
+                        }
+                    });
         } catch (Exception e) {
             log.error("Failed to serialize and send protobuf message: {}", message, e);
+            return CompletableFuture.failedFuture(e);
         }
     }
 
@@ -59,10 +63,11 @@ public class KafkaProducerService {
      * jpo-mec-deposit clears the retained copy on the broker.
      *
      * @param geohash the geohash whose retained message was removed
+     * @return completes when Kafka acknowledges the clear, or exceptionally
      */
-    public void sendRetainedClear(String geohash) {
-        sendGeoHashRoutedMsgAsProtobuf(GeoHashRoutedMsg.retainedClear(geohash));
-        log.info("Sent retained-message clear for geohash {}", geohash);
+    public CompletableFuture<?> sendRetainedClear(String geohash) {
+        log.info("Sending retained-message clear for geohash {}", geohash);
+        return sendGeoHashRoutedMsgAsProtobuf(GeoHashRoutedMsg.retainedClear(geohash));
     }
 
     /**

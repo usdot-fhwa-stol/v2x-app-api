@@ -1,6 +1,6 @@
 # CV-MEC Kafka Producer
 
-Sidecar service that reads active geofence payloads from PostgreSQL and publishes `GeoHashRoutedMsg` protobuf messages to Kafka at 1 Hz. Cache invalidation uses PostgreSQL `LISTEN` on the `table_updates` channel (requires migration `008_setup_listen_notify.sql` or `init-db.sql` triggers).
+Sidecar service that reads active geofence payloads from PostgreSQL and publishes `GeoHashRoutedMsg` protobuf messages to Kafka (see [Publish loop](#publish-loop)). Cache invalidation uses PostgreSQL `LISTEN` on the `table_updates` channel (requires migration `008_setup_listen_notify.sql` or `init-db.sql` triggers).
 
 ## Configuration
 
@@ -13,6 +13,7 @@ Sidecar service that reads active geofence payloads from PostgreSQL and publishe
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka brokers |
 | `SPRING_PROFILES_ACTIVE` | `default` | Set to `local` or `confluent` for profile-specific overrides. In Docker Compose, set via `KAFKA_PRODUCER_SPRING_PROFILES_ACTIVE` in `.env`. |
 | `KAFKA_PRODUCER_RETAIN_MESSAGE_TYPES` | `TIM` | Comma-separated message types (`geofence_deployments.msg_type`) sent with `retain = true` (`kafka-producer.retain.message-types`) |
+| `KAFKA_PRODUCER_RETAIN_REFRESH_INTERVAL` | `5m` | How often an unchanged retained message is sent again (`kafka-producer.retain.refresh-interval`) |
 
 Topic name is configured under `kafka-producer.kafka.topics.geo-hash-routed-msg` (default: `topic.GeoHashRoutedMsg`).
 
@@ -36,6 +37,28 @@ tells jpo-mec-deposit to clear the retained copy on the broker. Retained
 messages and these clears are keyed by geohash, so Kafka keeps them in order.
 Clears are only known while the service runs: a geohash removed while it was
 down is cleared by its message expiry instead.
+
+## Publish loop
+
+The cache is rebuilt from PostgreSQL at startup and on each `table_updates`
+notification. The query leaves out inactive deployments and those past their
+`expires_at`. Every second the loop:
+
+1. drops cached messages whose deployment has reached its `expires_at`, so an
+   expired deployment stops at once rather than when the API deactivates it
+   (every `GEOFENCE_EXPIRATION_CLEANUP_INTERVAL`, 5 minutes by default);
+2. sends a clear for each geohash left without a retained message;
+3. sends every message that isn't retained, as before;
+4. sends each retained message only if it is new, has changed (payload or
+   `expires_at`), or was last sent at least `KAFKA_PRODUCER_RETAIN_REFRESH_INTERVAL`
+   ago. A rebuild with the same rows doesn't count as a change.
+
+A retained message counts as sent only when Kafka acknowledges it, so a failed
+send is retried on the next tick; a failed clear is queued again.
+
+jpo-mec-deposit sends each message to every provider, so ETX and NMI, which
+don't retain, also get the retained message types (TIMs) only on change and on
+each refresh, not every second.
 
 ## Profiles
 

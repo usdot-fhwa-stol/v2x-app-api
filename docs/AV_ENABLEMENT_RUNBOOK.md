@@ -156,7 +156,7 @@ curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/acl-rules" -d '{
   "name": "av.depositor", "roles": ["DEPOSITOR"], "publish": ["TIM/unsigned/J2735/@"]
 }'
 curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/PUBLISH/TIM" -d '{
-  "topic": "TIM/unsigned/J2735/@", "qos": 1, "retain": true, "messageExpirySeconds": 86400
+  "topic": "TIM/unsigned/J2735/@", "qos": 1, "retain": true, "messageExpirySeconds": 3600
 }'
 ```
 
@@ -164,6 +164,15 @@ curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/PUBLISH/
 TIM can't stay on the broker forever. TIMs deployed through the geofence API also
 carry their deployment's end time (`expiresAt`) from kafka-producer (see its
 [README](../kafka-producer/README.md#message)).
+
+kafka-producer sends a retained TIM only when it is new or changes, and again
+every `KAFKA_PRODUCER_RETAIN_REFRESH_INTERVAL` (default 5 minutes); other message
+types still go every second. An expired deployment stops at its `expires_at`,
+and its retained TIM is cleared within about a second. Because jpo-mec-deposit
+sends each message to every provider, ETX and NMI also get TIMs only at this
+lower rate. Set `messageExpirySeconds` well above the refresh interval (for
+example 3600): otherwise a TIM with no end time expires on the broker between
+refreshes and late subscribers miss it.
 
 Then **restart jpo-mec-deposit**: it reads provider settings from the API only at
 startup. Until it restarts, or if it runs a version that doesn't know these
