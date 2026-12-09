@@ -55,24 +55,26 @@ public class ProtobufSerializationTest {
     }
 
     @Test
-    public void retainAndExpirySecondsRoundTrip() throws Exception {
+    public void retainAndExpiresAtRoundTrip() throws Exception {
+        Timestamp expiresAt = Timestamp.newBuilder().setSeconds(1798675200L).setNanos(500).build();
         us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg message = us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg
                 .newBuilder()
                 .setMsgBytes(ByteString.copyFrom(new byte[] { 0x00, 0x1f }))
                 .setGeohash("dqcjq")
                 .setRetain(true)
-                .setExpirySeconds(86400)
+                .setExpiresAt(expiresAt)
                 .build();
 
         us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg parsed = us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg
                 .parseFrom(message.toByteArray());
 
         assertTrue(parsed.getRetain());
-        assertEquals(86400, parsed.getExpirySeconds());
+        assertTrue(parsed.hasExpiresAt());
+        assertEquals(expiresAt, parsed.getExpiresAt());
         assertEquals("dqcjq", parsed.getGeohash());
         // Field numbers are shared with jpo-mec-deposit's copy of the proto.
         assertEquals(4, us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg.RETAIN_FIELD_NUMBER);
-        assertEquals(5, us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg.EXPIRYSECONDS_FIELD_NUMBER);
+        assertEquals(5, us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg.EXPIRESAT_FIELD_NUMBER);
     }
 
     @Test
@@ -88,6 +90,6 @@ public class ProtobufSerializationTest {
                 .parseFrom(old);
 
         assertFalse(parsed.getRetain());
-        assertEquals(0, parsed.getExpirySeconds());
+        assertFalse(parsed.hasExpiresAt());
     }
 }

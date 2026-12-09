@@ -15,6 +15,6 @@ message GeoHashRoutedMsg {
   // Publish as an MQTT retained message where the provider topic allows it.
   // retain = true with empty msgBytes clears the geohash's retained message.
   bool retain = 4;
-  // MQTT 5 message expiry in seconds; 0 means none.
-  uint32 expirySeconds = 5;
+  // When a retained message stops being relevant; unset if unknown.
+  google.protobuf.Timestamp expiresAt = 5;
 }

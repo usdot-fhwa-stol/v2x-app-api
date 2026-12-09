@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -74,42 +73,27 @@ public class KafkaProducerService {
      */
     us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg toProtobuf(GeoHashRoutedMsg message) {
         // Use current timestamp for accurate publishing time
-        Instant instant = clock.instant();
-        Timestamp timestamp = Timestamp.newBuilder()
-                .setSeconds(instant.getEpochSecond())
-                .setNanos(instant.getNano())
-                .build();
-
-        return us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg
+        us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg.Builder builder = us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg
                 .newBuilder()
                 .setMsgBytes(ByteString.copyFrom(message.getMsgBytes()))
-                .setTime(timestamp)
+                .setTime(toTimestamp(clock.instant()))
                 .setGeohash(message.getGeohash())
-                .setRetain(message.isRetain())
-                .setExpirySeconds(expirySeconds(message.getExpiresAt(), instant))
-                .build();
+                .setRetain(message.isRetain());
+        // Unset when the deployment has no end time.
+        if (message.getExpiresAt() != null) {
+            builder.setExpiresAt(toTimestamp(message.getExpiresAt()));
+        }
+        return builder.build();
     }
 
     /**
-     * Seconds from {@code now} until the deployment ends, rounded up, as an
-     * MQTT 5 message expiry.
-     *
-     * @param expiresAt the deployment's end time, or {@code null}
-     * @param now       the current time
-     * @return 0 (no expiry) when there is no end time; at least 1 otherwise,
-     *         so a deployment past its end time (until it is deactivated)
-     *         expires at once instead of never
+     * @param instant a point in time
+     * @return the same point as a protobuf timestamp
      */
-    static int expirySeconds(Instant expiresAt, Instant now) {
-        if (expiresAt == null) {
-            return 0;
-        }
-        Duration remaining = Duration.between(now, expiresAt);
-        if (remaining.isNegative() || remaining.isZero()) {
-            return 1;
-        }
-        long seconds = remaining.getSeconds() + (remaining.getNano() > 0 ? 1 : 0);
-        // uint32 in the proto; Integer.MAX_VALUE seconds is about 68 years.
-        return (int) Math.min(seconds, Integer.MAX_VALUE);
+    static Timestamp toTimestamp(Instant instant) {
+        return Timestamp.newBuilder()
+                .setSeconds(instant.getEpochSecond())
+                .setNanos(instant.getNano())
+                .build();
     }
 }

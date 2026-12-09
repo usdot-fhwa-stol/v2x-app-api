@@ -27,7 +27,7 @@ duplicated in jpo-mec-deposit with the same field numbers):
 | 2 | `time` | When the message was sent |
 | 3 | `geohash` | The geohash it is routed to |
 | 4 | `retain` | `true` for the message types in `KAFKA_PRODUCER_RETAIN_MESSAGE_TYPES`. jpo-mec-deposit publishes them as MQTT retained messages on provider topics set to `retain` (AV's TIM topic), so the last one per geohash wins |
-| 5 | `expirySeconds` | Seconds until the deployment's `expires_at`, rounded up, for the MQTT 5 message expiry; `0` when it has no end time. A deployment past its end time but not yet deactivated gets `1` |
+| 5 | `expiresAt` | When a retained message stops being relevant: the deployment's `expires_at`. Unset when it has no end time. jpo-mec-deposit works out the MQTT 5 message expiry from it when it publishes |
 
 When a geohash that had a retained message no longer has one (its deployment
 was removed, deactivated or changed type), the next publish cycle first sends

@@ -162,7 +162,7 @@ curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/PUBLISH/
 
 `retain` needs a `V5` provider and a `messageExpirySeconds` (above 0), so a stale
 TIM can't stay on the broker forever. TIMs deployed through the geofence API also
-carry their deployment's remaining time from kafka-producer (see its
+carry their deployment's end time (`expiresAt`) from kafka-producer (see its
 [README](../kafka-producer/README.md#message)).
 
 Then **restart jpo-mec-deposit**: it reads provider settings from the API only at

@@ -36,25 +36,16 @@ class KafkaProducerServiceTest {
     }
 
     @Test
-    void expirySecondsComeFromTheDeploymentEndTime() {
-        assertEquals(0, KafkaProducerService.expirySeconds(null, NOW));
-        assertEquals(3600, KafkaProducerService.expirySeconds(NOW.plusSeconds(3600), NOW));
-        // Rounded up, so the message never expires before the deployment ends.
-        assertEquals(2, KafkaProducerService.expirySeconds(NOW.plusMillis(1500), NOW));
-        // Past its end time but not yet deactivated: expire at once, not never.
-        assertEquals(1, KafkaProducerService.expirySeconds(NOW, NOW));
-        assertEquals(1, KafkaProducerService.expirySeconds(NOW.minusSeconds(60), NOW));
-        assertEquals(Integer.MAX_VALUE, KafkaProducerService.expirySeconds(Instant.MAX, NOW));
-    }
-
-    @Test
-    void retainedMessageCarriesRetainAndExpiry() throws Exception {
-        GeoHashRoutedMsg message = new GeoHashRoutedMsg("001f", "dqcjq", true, NOW.plusSeconds(86400));
+    void retainedMessageCarriesRetainAndTheDeploymentEndTime() throws Exception {
+        Instant end = NOW.plusSeconds(86400).plusNanos(250);
+        GeoHashRoutedMsg message = new GeoHashRoutedMsg("001f", "dqcjq", true, end);
 
         us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg proto = service.toProtobuf(message);
 
         assertTrue(proto.getRetain());
-        assertEquals(86400, proto.getExpirySeconds());
+        assertTrue(proto.hasExpiresAt());
+        assertEquals(end.getEpochSecond(), proto.getExpiresAt().getSeconds());
+        assertEquals(250, proto.getExpiresAt().getNanos());
         assertArrayEquals(new byte[] { 0x00, 0x1f }, proto.getMsgBytes().toByteArray());
         assertEquals(NOW.getEpochSecond(), proto.getTime().getSeconds());
     }
@@ -76,7 +67,7 @@ class KafkaProducerServiceTest {
         assertTrue(proto.getRetain());
         assertTrue(proto.getMsgBytes().isEmpty());
         assertEquals("dqcjq", proto.getGeohash());
-        assertEquals(0, proto.getExpirySeconds());
+        assertFalse(proto.hasExpiresAt());
     }
 
     @Test
@@ -84,7 +75,8 @@ class KafkaProducerServiceTest {
         GeoHashRoutedMsg message = new GeoHashRoutedMsg("001f", "dqcjq", false, null);
         us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg proto = service.toProtobuf(message);
         assertFalse(proto.getRetain());
-        assertEquals(0, proto.getExpirySeconds());
+        // No end time: expiresAt is unset.
+        assertFalse(proto.hasExpiresAt());
 
         service.sendGeoHashRoutedMsgAsProtobuf(message);
         verify(template).send(eq("topic.GeoHashRoutedMsg"), anyString(), org.mockito.ArgumentMatchers.any());
