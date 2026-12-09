@@ -76,7 +76,9 @@ public class PublishGeoMessagesTask {
      * that is new, changed, or not sent for the refresh interval.</li>
      * </ol>
      * A retained message is marked sent only once Kafka acknowledges it, so a
-     * failed send is retried on the next tick; a failed clear is queued again.
+     * failed send is retried on the next tick; a failed clear is queued again,
+     * and once it is sent the geohash's retained messages are sent again after
+     * it, since it went out after them.
      */
     @Scheduled(fixedRateString = "1000") // Runs every second (1Hz)
     public void publishCachedMessages() {
@@ -89,7 +91,9 @@ public class PublishGeoMessagesTask {
             for (GeoHashRoutedMsg removed : geohashCacheService.drainPendingRetainedClears()) {
                 publishingTasks.add(kafkaProducerService.sendRetainedClear(removed)
                         .whenComplete((result, error) -> {
-                            if (error != null) {
+                            if (error == null) {
+                                geohashCacheService.retainedClearSent(removed);
+                            } else {
                                 geohashCacheService.requeueRetainedClear(removed);
                             }
                         }));

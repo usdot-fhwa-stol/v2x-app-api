@@ -42,7 +42,7 @@ public class GeofenceDeployments {
     @Column(name = "is_active")
     private Boolean isActive;
 
-    /** Mapped as {@link Instant}, like the API that writes it. */
+    /** Mapped as {@link Instant} and read as UTC ({@code hibernate.jdbc.time_zone}), as the API writes it. */
     @Column(name = "expires_at")
     private Instant expiresAt;
 

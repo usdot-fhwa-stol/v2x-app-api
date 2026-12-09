@@ -56,6 +56,7 @@ class PublishGeoMessagesTaskTest {
     /** Clears and sends in the order they were handed to Kafka. */
     private final List<String> events = new java.util.concurrent.CopyOnWriteArrayList<>();
     private boolean failSends;
+    private boolean failClears;
     private SteppingClock clock;
     private GeohashCacheService cache;
     private PublishGeoMessagesTask task;
@@ -80,7 +81,7 @@ class PublishGeoMessagesTaskTest {
             GeoHashRoutedMsg removed = invocation.getArgument(0);
             cleared.add(describe(removed));
             events.add("clear " + describe(removed));
-            return failSends ? CompletableFuture.failedFuture(new RuntimeException("broker down"))
+            return failSends || failClears ? CompletableFuture.failedFuture(new RuntimeException("broker down"))
                     : CompletableFuture.completedFuture(null);
         });
         task = new PublishGeoMessagesTask(cache, producer, retain, clock);
@@ -179,5 +180,31 @@ class PublishGeoMessagesTaskTest {
         assertEquals(List.of("dqcjq:001f"), cleared);
         tick();
         assertTrue(cleared.isEmpty());
+    }
+
+    @Test
+    void aLateClearIsFollowedByItsReplacementAgain() {
+        cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", null)));
+        tick();
+
+        // The new payload (same packet ID, so the same topic) goes out, but
+        // the clear for the old one fails.
+        cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "0020", "TIM", null)));
+        failClears = true;
+        tick();
+        assertEquals(List.of("clear dqcjq:001f", "send dqcjq:0020"), events);
+        failClears = false;
+
+        // The retried clear now follows the replacement on the broker, so the
+        // replacement is sent again right after it, not at the next refresh.
+        List<String> afterRetry = new ArrayList<>();
+        tick();
+        afterRetry.addAll(events);
+        tick();
+        afterRetry.addAll(events);
+        assertEquals(List.of("clear dqcjq:001f", "send dqcjq:0020"), afterRetry);
+
+        assertEquals(List.of(), tick());
+        assertTrue(events.isEmpty());
     }
 }

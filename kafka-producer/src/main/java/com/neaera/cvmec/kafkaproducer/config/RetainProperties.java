@@ -10,8 +10,9 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Which deployment message types are sent with {@code retain = true}, so
- * jpo-mec-deposit publishes them as MQTT retained messages (last one wins per
- * geohash topic), and how often an unchanged one is sent again.
+ * jpo-mec-deposit publishes them as MQTT retained messages (one per topic, and
+ * AV's TIM topic ends in each TIM's packet ID), and how often an unchanged one
+ * is sent again.
  */
 @Configuration
 @ConfigurationProperties(prefix = "kafka-producer.retain")

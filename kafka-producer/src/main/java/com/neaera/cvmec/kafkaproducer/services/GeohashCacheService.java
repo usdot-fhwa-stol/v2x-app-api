@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -31,6 +32,12 @@ public class GeohashCacheService {
      * so the clear carries the removed message itself.
      */
     private final Map<SendKey, GeoHashRoutedMsg> pendingRetainedClears = new LinkedHashMap<>();
+    /**
+     * Clears that failed and were queued again. One that goes out late may
+     * follow its replacement on the same topic, so the geohash's retained
+     * messages are sent again after it (see {@link #retainedClearSent}).
+     */
+    private final Set<SendKey> retriedClears = new HashSet<>();
     /**
      * When each cached retained message was last sent, so unchanged ones are
      * only sent again after the refresh interval. Keyed by content, so a
@@ -183,6 +190,28 @@ public class GeohashCacheService {
             SendKey key = SendKey.of(message);
             if (!retainedMessages().containsKey(key)) {
                 pendingRetainedClears.putIfAbsent(key, message);
+                retriedClears.add(key);
+            }
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    /**
+     * Records that Kafka acknowledged a clear. When the clear had failed
+     * before, it went out after any replacement already published for the
+     * same geohash, and may have emptied that replacement's topic (a new
+     * payload with the same packet ID). The geohash's cached retained
+     * messages are then due again, so they go out right after the clear.
+     *
+     * @param removed the removed retained message whose clear was sent
+     */
+    public void retainedClearSent(GeoHashRoutedMsg removed) {
+        lock.writeLock().lock();
+        try {
+            if (retriedClears.remove(SendKey.of(removed))) {
+                String geohash = removed.getGeohash();
+                lastSent.keySet().removeIf(key -> key.geohash().equals(geohash));
             }
         } finally {
             lock.writeLock().unlock();
@@ -291,6 +320,7 @@ public class GeohashCacheService {
             geohashCache.clear();
             queueRetainedClears(retainedBefore);
             lastSent.clear();
+            retriedClears.retainAll(pendingRetainedClears.keySet());
             log.info("Cache cleared");
         } finally {
             lock.writeLock().unlock();
@@ -354,6 +384,7 @@ public class GeohashCacheService {
     private void queueRetainedClears(Map<SendKey, GeoHashRoutedMsg> retainedBefore) {
         Map<SendKey, GeoHashRoutedMsg> retainedNow = retainedMessages();
         pendingRetainedClears.keySet().removeAll(retainedNow.keySet());
+        retriedClears.removeAll(retainedNow.keySet());
         Set<String> sameTopicNow = retainedNow.keySet().stream()
                 .map(SendKey::topicKey)
                 .collect(Collectors.toSet());
