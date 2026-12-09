@@ -13,7 +13,7 @@ message GeoHashRoutedMsg {
   google.protobuf.Timestamp time = 2;
   string geohash = 3;
   // Publish as an MQTT retained message where the provider topic allows it.
-  // retain = true with empty msgBytes clears the geohash's retained message.
+  // retain = true with expiresAt already passed clears this message's retained topic.
   bool retain = 4;
   // When a retained message stops being relevant; unset if unknown.
   google.protobuf.Timestamp expiresAt = 5;

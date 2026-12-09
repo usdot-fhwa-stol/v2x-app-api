@@ -78,7 +78,7 @@ H=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json")
 **4.1 Set the REST base URL and auth type.** `POST` replaces the whole provider, so
 send every field. Keep `"enabled": false` until the end, and keep
 `"mqttVersion": "V5"`: an omitted `mqttVersion` means `V3_1_1`, which is
-rejected with `409` once AV has a retained topic (step 4.6).
+rejected with `409` once AV has a retained topic (step 4.7).
 
 ```bash
 curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers" -d '{
@@ -145,20 +145,58 @@ curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/SUBSCRIB
 A topic must be allowed by AV's ACL rule. `payloadFormat` is optional and
 defaults to the provider's (`UNSIGNED_UPER`).
 
-**4.6 Publish TIMs as retained messages.** jpo-mec-deposit publishes each TIM to
-AV's `TIM/unsigned/J2735/<geohash>` topic, using the `DEPOSITOR` credentials.
-Retained, the last TIM per geohash cell stays on the broker, so an app that
-subscribes gets it at once. First allow the topic for the `DEPOSITOR` role, then
-set AV's TIM publish topic to retain with QoS 1 and a message expiry:
+**4.6 Give each TIM its own topic.** Each TIM goes on
+`TIM/unsigned/J2735/<geohash>/<packetId>`: jpo-mec-deposit replaces the literal
+last level `packetId` with the TIM's packet ID, which it reads from the UPER
+bytes. Every TIM in a geohash cell then has its own retained topic, and apps
+subscribe to `TIM/unsigned/J2735/<geohash>/+`. Before this step, check that:
+
+- AV's broker lets the `DEPOSITOR` account publish, and app accounts subscribe,
+  one level below the geohash (`TIM/unsigned/J2735/<geohash>/<packetId>`);
+- the AV mobile app accepts a `+` level on the TIM subscription.
+
+Migration 010 seeded AV's TIM subscription as `TIM/unsigned/J2735/@`, so move it
+to `@/+` in three calls. A rule change that would leave the existing TIM message
+topic uncovered is rejected with `409`, so the rule first allows both:
+
+```bash
+OTHERS='"PSM/unsigned/J2735/{subscribeAgency}/+","BSM/unsigned/J2735/{subscribeAgency}/+",
+  "SDSM/unsigned/J2735/{subscribeAgency}/+","SPAT/unsigned/J2735/{subscribeAgency}/+",
+  "MAP/unsigned/J2735/{subscribeAgency}/+"'
+RULE='"name": "av.mobile.default", "subscribeLimit": 99, "publishRateLimit": 10,
+  "publish": ["PSM/unsigned/J2735/{publishAgency}/@", "BSM/unsigned/J2735/{publishAgency}/@"]'
+# 1. Allow both TIM topics.
+curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/acl-rules" \
+  -d "{$RULE, \"subscribe\": [$OTHERS, \"TIM/unsigned/J2735/@\", \"TIM/unsigned/J2735/@/+\"]}"
+# 2. Move the TIM subscription.
+curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/SUBSCRIBE/TIM" \
+  -d '{"topic": "TIM/unsigned/J2735/@/+"}'
+# 3. Drop the old TIM topic.
+curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/acl-rules" \
+  -d "{$RULE, \"subscribe\": [$OTHERS, \"TIM/unsigned/J2735/@/+\"]}"
+```
+
+Re-post any role scoping or geohash settings the rule already has, since `POST`
+replaces the rule. Apps see the new topic on their next ACL and message-topic
+fetch.
+
+**4.7 Publish TIMs as retained messages.** jpo-mec-deposit publishes each TIM to
+its own topic, using the `DEPOSITOR` credentials. Retained, every current TIM
+in a cell stays on the broker, so an app that subscribes gets them all at once.
+First allow the topic for the `DEPOSITOR` role, then set AV's TIM publish topic
+to retain with QoS 1 and a message expiry:
 
 ```bash
 curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/acl-rules" -d '{
-  "name": "av.depositor", "roles": ["DEPOSITOR"], "publish": ["TIM/unsigned/J2735/@"]
+  "name": "av.depositor", "roles": ["DEPOSITOR"], "publish": ["TIM/unsigned/J2735/@/packetId"]
 }'
 curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/PUBLISH/TIM" -d '{
-  "topic": "TIM/unsigned/J2735/@", "qos": 1, "retain": true, "messageExpirySeconds": 3600
+  "topic": "TIM/unsigned/J2735/@/packetId", "qos": 1, "retain": true, "messageExpirySeconds": 3600
 }'
 ```
+
+If `av.depositor` already allows the old `TIM/unsigned/J2735/@`, move it the same
+way as in 4.6: allow both, set the message topic, then drop the old one.
 
 `retain` needs a `V5` provider and a `messageExpirySeconds` (above 0), so a stale
 TIM can't stay on the broker forever. TIMs deployed through the geofence API also
@@ -168,7 +206,9 @@ carry their deployment's end time (`expiresAt`) from kafka-producer (see its
 kafka-producer sends a retained TIM only when it is new or changes, and again
 every `KAFKA_PRODUCER_RETAIN_REFRESH_INTERVAL` (default 5 minutes); other message
 types still go every second. An expired deployment stops at its `expires_at`,
-and its retained TIM is cleared within about a second. Because jpo-mec-deposit
+and its retained TIM is left to its MQTT expiry. When a TIM is deleted or its
+payload changes, kafka-producer sends a clear carrying that TIM, and
+jpo-mec-deposit empties that TIM's retained topic. Because jpo-mec-deposit
 sends each message to every provider, ETX and NMI also get TIMs only at this
 lower rate. Set `messageExpirySeconds` well above the refresh interval (for
 example 3600): otherwise a TIM with no end time expires on the broker between
@@ -178,7 +218,7 @@ Then **restart jpo-mec-deposit**: it reads provider settings from the API only a
 startup. Until it restarts, or if it runs a version that doesn't know these
 fields, it uses its `MQTT_V5_PROVIDERS` and `MQTT_QOS` settings.
 
-**4.7 Enable AV.**
+**4.8 Enable AV.**
 
 ```bash
 curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/enable"
@@ -206,10 +246,15 @@ Check that:
       SPAT and TIM, each with the expected `payloadEncoding`.
 - [ ] With the `depositor` token, `GET /prd/v3/providers` shows AV's `"mqtt": {"version": "V5", ...}`,
       and AV message topics list publish TIM with `"qos": 1, "retain": true` and the
-      `messageExpirySeconds` set in 4.6. The `user` token doesn't see the TIM publish topic.
+      `messageExpirySeconds` set in 4.7. The `user` token doesn't see the TIM publish topic.
 - [ ] After a TIM is deposited, a new subscriber gets it at once:
       ```bash
       mosquitto_sub -V mqttv5 -h v2x.aitoms.net -p 1883 -u '<username>' -P '<password>' -t 'TIM/unsigned/J2735/#' -C 1 -W 10 -v
+      ```
+      The topic ends in the TIM's packet ID, one level below the geohash. Deleting
+      that deployment empties the topic:
+      ```bash
+      mosquitto_sub -V mqttv5 -h v2x.aitoms.net -p 1883 -u '<username>' -P '<password>' -t 'TIM/unsigned/J2735/#' -W 10 -v
       ```
 - [ ] The `user` token gets `"credentialRole": "USER"` and the `depositor` token gets
       `DEPOSITOR` (if a depositor set exists).

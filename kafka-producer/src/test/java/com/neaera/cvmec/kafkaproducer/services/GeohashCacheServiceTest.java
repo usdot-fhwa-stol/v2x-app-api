@@ -9,6 +9,7 @@ import com.neaera.cvmec.kafkaproducer.models.GeoHashRoutedMsg;
 import com.neaera.cvmec.kafkaproducer.models.postgres.derived.GeohashPayloadMessage;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,29 +37,59 @@ class GeohashCacheServiceTest {
         assertFalse(cache.getByGeohash("dqcjr").get(0).isRetain());
     }
 
-    @Test
-    void removingARetainedMessageQueuesOneClear() {
-        cache.updateCache(List.of(
-                new GeohashPayloadMessage("dqcjq", "001f", "TIM", END),
-                new GeohashPayloadMessage("dqcjr", "0012", "MAP", null)));
-        assertTrue(cache.drainPendingRetainedClears().isEmpty());
-
-        cache.updateCache(List.of());
-
-        // Only the geohash that had a retained message, and only once.
-        assertEquals(List.of("dqcjq"), cache.drainPendingRetainedClears());
-        assertTrue(cache.drainPendingRetainedClears().isEmpty());
+    /** @return the pending clears as "geohash:payload", sorted */
+    private List<String> drainClears() {
+        return cache.drainPendingRetainedClears().stream()
+                .map(message -> message.getGeohash() + ":" + HexFormat.of().formatHex(message.getMsgBytes()))
+                .sorted()
+                .toList();
     }
 
     @Test
-    void aGeohashThatKeepsARetainedMessageIsNotCleared() {
+    void removingARetainedMessageQueuesOneClearCarryingThatMessage() {
+        cache.updateCache(List.of(
+                new GeohashPayloadMessage("dqcjq", "001f", "TIM", END),
+                new GeohashPayloadMessage("dqcjr", "0012", "MAP", null)));
+        assertTrue(drainClears().isEmpty());
+
+        cache.updateCache(List.of());
+
+        // Only the retained message, only once, with its own payload.
+        List<GeoHashRoutedMsg> clears = cache.drainPendingRetainedClears();
+        assertEquals(1, clears.size());
+        assertEquals("dqcjq", clears.get(0).getGeohash());
+        assertEquals("001f", HexFormat.of().formatHex(clears.get(0).getMsgBytes()));
+        assertTrue(drainClears().isEmpty());
+    }
+
+    @Test
+    void deletingOneOfTwoDeploymentsInAGeohashClearsThatOne() {
         cache.updateCache(List.of(
                 new GeohashPayloadMessage("dqcjq", "001f", "TIM", END),
                 new GeohashPayloadMessage("dqcjq", "0020", "TIM", END)));
 
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "0020", "TIM", END)));
 
-        assertTrue(cache.drainPendingRetainedClears().isEmpty());
+        assertEquals(List.of("dqcjq:001f"), drainClears());
+    }
+
+    @Test
+    void aChangedPayloadClearsTheOldMessage() {
+        cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
+
+        cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "0020", "TIM", END)));
+
+        assertEquals(List.of("dqcjq:001f"), drainClears());
+    }
+
+    @Test
+    void aChangedEndTimeAloneQueuesNoClear() {
+        // Same geohash and payload, so the same topic: the new message replaces it.
+        cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
+
+        cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END.plusSeconds(3600))));
+
+        assertTrue(drainClears().isEmpty());
     }
 
     @Test
@@ -69,23 +100,28 @@ class GeohashCacheServiceTest {
 
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "0012", "MAP", null)));
 
-        assertEquals(List.of("dqcjq"), cache.drainPendingRetainedClears());
+        assertEquals(List.of("dqcjq:001f"), drainClears());
     }
 
     @Test
-    void aPendingClearIsDroppedWhenTheGeohashGetsARetainedMessageAgain() {
+    void aPendingClearIsDroppedOnlyWhenTheSameMessageIsCachedAgain() {
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
         cache.updateCache(List.of());
-        cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "0020", "TIM", END)));
+        cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
+        assertTrue(drainClears().isEmpty());
 
-        assertTrue(cache.drainPendingRetainedClears().isEmpty());
+        cache.updateCache(List.of());
+        cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "0020", "TIM", END)));
+        assertEquals(List.of("dqcjq:001f"), drainClears());
     }
 
     @Test
     void clearingTheCacheQueuesClears() {
-        cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
+        cache.updateCache(List.of(
+                new GeohashPayloadMessage("dqcjq", "001f", "TIM", END),
+                new GeohashPayloadMessage("dqcjq", "0020", "TIM", END)));
         cache.clearCache();
-        assertEquals(List.of("dqcjq"), cache.drainPendingRetainedClears());
+        assertEquals(List.of("dqcjq:001f", "dqcjq:0020"), drainClears());
     }
 
     @Test
@@ -104,7 +140,7 @@ class GeohashCacheServiceTest {
     private static final Duration REFRESH = Duration.ofMinutes(5);
 
     @Test
-    void evictExpiredClearsOnlyGeohashesLeftWithoutARetainedMessage() {
+    void evictExpiredRemovesExpiredMessagesAndQueuesNoClears() {
         cache.updateCache(List.of(
                 // dqcjq: its only TIM expires.
                 new GeohashPayloadMessage("dqcjq", "001f", "TIM", NOW),
@@ -119,13 +155,13 @@ class GeohashCacheServiceTest {
 
         assertEquals(4, cache.evictExpired(NOW));
 
-        assertEquals(List.of("dqcjq", "dqcjs"), cache.drainPendingRetainedClears().stream().sorted().toList());
+        // Their MQTT expiry removes them from the broker.
+        assertTrue(drainClears().isEmpty());
         assertFalse(cache.containsGeohash("dqcjq"));
         assertFalse(cache.containsGeohash("dqcjt"));
         assertEquals(1, cache.getByGeohash("dqcjr").size());
         assertEquals(1, cache.getByGeohash("dqcjs").size());
         assertEquals(0, cache.evictExpired(NOW));
-        assertTrue(cache.drainPendingRetainedClears().isEmpty());
     }
 
     @Test
@@ -197,12 +233,16 @@ class GeohashCacheServiceTest {
     }
 
     @Test
-    void aFailedClearIsRequeuedUnlessTheGeohashIsRetainedAgain() {
-        cache.requeueRetainedClear("dqcjq");
-        assertEquals(List.of("dqcjq"), cache.drainPendingRetainedClears());
+    void aFailedClearIsRequeuedUnlessTheMessageIsCachedAgain() {
+        cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
+        cache.updateCache(List.of());
+        GeoHashRoutedMsg removed = cache.drainPendingRetainedClears().get(0);
+
+        cache.requeueRetainedClear(removed);
+        assertEquals(List.of("dqcjq:001f"), drainClears());
 
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
-        cache.requeueRetainedClear("dqcjq");
-        assertTrue(cache.drainPendingRetainedClears().isEmpty());
+        cache.requeueRetainedClear(removed);
+        assertTrue(drainClears().isEmpty());
     }
 }

@@ -211,14 +211,14 @@ A change to an ACL rule or topic variable that would leave a message topic not a
 
 An `ETX_CONNECTION` provider is always `V3_1_1` (setting `V5` is a 400), so ETX never has retained topics. Switching a provider to `V3_1_1` (or to `ETX_CONNECTION`) while any of its topics uses retain or an expiry is rejected with a 409; clear those settings first.
 
-AV is `V5`, and its TIM publish topic is set to retain (see the [runbook](../AV_ENABLEMENT_RUNBOOK.md)): jpo-mec-deposit publishes each TIM as a retained message on `TIM/unsigned/J2735/<geohash>`, so the last TIM per geohash cell wins and an app that subscribes gets it at once. kafka-producer marks TIMs (`kafka-producer.retain.message-types`) with `retain` and sends each deployment's end time (`geofence_deployments.expires_at`, unset when there is none) as `expiresAt` in `GeoHashRoutedMsg`; jpo-mec-deposit works out the seconds left when it publishes. When a geohash loses its last retained message, kafka-producer sends one retained message with an empty payload for it, which clears the broker's copy.
+AV is `V5`, and its TIM publish topic is set to retain (see the [runbook](../AV_ENABLEMENT_RUNBOOK.md)). Each TIM gets its own topic, `TIM/unsigned/J2735/@/packetId`: jpo-mec-deposit replaces the literal last level `packetId` with the TIM's packet ID, read from the UPER bytes, and publishes it as a retained message. Apps subscribe to `TIM/unsigned/J2735/@/+`, so every current TIM in a cell reaches a new subscriber at once. AV's broker must allow that extra level, and the AV mobile app must accept `+` on the TIM subscription. The migration 010 seed still has `TIM/unsigned/J2735/@`; the runbook moves it, so the switch happens only once AV's broker and app are ready. kafka-producer marks TIMs (`kafka-producer.retain.message-types`) with `retain` and sends each deployment's end time (`geofence_deployments.expires_at`, unset when there is none) as `expiresAt` in `GeoHashRoutedMsg`; jpo-mec-deposit works out the seconds left when it publishes. When a retained message is deleted or its payload changes, kafka-producer sends a clear carrying that message's own bytes, with `expiresAt` at the epoch; jpo-mec-deposit sends an empty retained message to that TIM's topic. Expired messages need no clear: their MQTT expiry removes them.
 
 The mobile endpoints add `mqtt.version` to a provider and `qos`, `retain` and `messageExpirySeconds` to a message topic only when they differ from the defaults (`V3_1_1`, QoS 0, not retained, no expiry), so the mobile app sees the same responses as before. jpo-mec-deposit falls back to its own `MQTT_V5_PROVIDERS` and `MQTT_QOS` settings when they are omitted, so the API and jpo-mec-deposit can be deployed in either order.
 
 | Provider | Publish | Subscribe |
 |---|---|---|
 | NMI | BSM `v1/g32/@/20`, PSM `v1/g32/@/32` | MAP `…/18`, SPAT `…/19`, TIM `…/31`, SDSM `…/41` |
-| AV | PSM, BSM: `{MSG}/unsigned/J2735/{publishAgency}/@` | PSM, BSM, SDSM, SPAT, MAP: `{MSG}/unsigned/J2735/{subscribeAgency}/+`; TIM: `TIM/unsigned/J2735/@` |
+| AV | PSM, BSM: `{MSG}/unsigned/J2735/{publishAgency}/@`; TIM (`DEPOSITOR`, retained, set up by the runbook): `TIM/unsigned/J2735/@/packetId` | PSM, BSM, SDSM, SPAT, MAP: `{MSG}/unsigned/J2735/{subscribeAgency}/+`; TIM: `TIM/unsigned/J2735/@` as seeded, `TIM/unsigned/J2735/@/+` after the runbook |
 | ETX | none yet | none yet |
 
 ## 5. API
@@ -507,7 +507,7 @@ The new tables are added by migration `010_add_mqtt_providers.sql`, following th
 **kafka-producer publish loop.** kafka-producer caches the active deployments that haven't reached their `geofence_deployments.expires_at`, one message per geohash, and rebuilds the cache on each `table_updates` notification. Every second it:
 
 1. drops cached messages that have reached their `expires_at`, without waiting for the API's expiry cleanup (every 5 minutes by default);
-2. sends a clear (`retain = true`, empty payload) for each geohash left without a retained message;
+2. sends a clear for each retained message removed from the cache: its own payload, `retain = true` and `expiresAt` at the epoch, so jpo-mec-deposit empties that TIM's topic (expired messages need none);
 3. sends every message type that isn't retained;
 4. sends each retained message (TIM, `KAFKA_PRODUCER_RETAIN_MESSAGE_TYPES`) only when it is new or its payload or end time changed, and again every `KAFKA_PRODUCER_RETAIN_REFRESH_INTERVAL` (default 5 minutes). A message counts as sent only once Kafka acknowledges it.
 
@@ -523,8 +523,9 @@ Step-by-step commands are in the [AV enablement runbook](../AV_ENABLEMENT_RUNBOO
 4. As an admin:
    1. Configure the AV REST endpoints.
    2. Enter credentials for each role.
-   3. Allow the `DEPOSITOR` role to publish `TIM/unsigned/J2735/@`, set AV's TIM publish topic to retain with QoS 1 and a `messageExpirySeconds` well above kafka-producer's refresh interval, then restart jpo-mec-deposit.
-   4. Enable AV.
+   3. Move AV's TIM subscription to `TIM/unsigned/J2735/@/+`, once AV's broker and app allow the packet-ID level.
+   4. Allow the `DEPOSITOR` role to publish `TIM/unsigned/J2735/@/packetId`, set AV's TIM publish topic to retain with QoS 1 and a `messageExpirySeconds` well above kafka-producer's refresh interval, then restart jpo-mec-deposit.
+   5. Enable AV.
 5. Verify:
    - The provider list is correct.
    - The ACL rules reflect the configured publish and subscribe agencies.

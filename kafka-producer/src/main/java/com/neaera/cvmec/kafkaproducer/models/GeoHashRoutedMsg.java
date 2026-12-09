@@ -43,14 +43,16 @@ public class GeoHashRoutedMsg {
     }
 
     /**
-     * Creates the message that clears a geohash's retained message: retained,
-     * with an empty payload and no expiry.
+     * Creates the message that clears a removed retained message: the same
+     * payload and geohash (jpo-mec-deposit derives the topic from them), with
+     * an end time already passed, which jpo-mec-deposit treats as "clear
+     * only": no live publish, and an empty retained publish to that topic.
      *
-     * @param geohash the geohash whose retained message is cleared
+     * @param removed the retained message that was removed
      * @return the clear message
      */
-    public static GeoHashRoutedMsg retainedClear(String geohash) {
-        return new GeoHashRoutedMsg(new byte[0], geohash, true, null);
+    public static GeoHashRoutedMsg retainedClear(GeoHashRoutedMsg removed) {
+        return new GeoHashRoutedMsg(removed.getMsgBytes(), removed.getGeohash(), true, Instant.EPOCH);
     }
 
     /**

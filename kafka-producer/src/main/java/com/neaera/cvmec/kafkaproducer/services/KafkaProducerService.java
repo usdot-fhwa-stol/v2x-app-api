@@ -59,15 +59,17 @@ public class KafkaProducerService {
     }
 
     /**
-     * Sends a retained message with an empty payload for a geohash, so
-     * jpo-mec-deposit clears the retained copy on the broker.
+     * Sends the clear for a removed retained message: its own payload and
+     * geohash, with {@code retain = true} and {@code expiresAt} at the epoch
+     * (already passed), so jpo-mec-deposit clears that message's retained
+     * copy on the broker without publishing it.
      *
-     * @param geohash the geohash whose retained message was removed
+     * @param removed the retained message that was removed
      * @return completes when Kafka acknowledges the clear, or exceptionally
      */
-    public CompletableFuture<?> sendRetainedClear(String geohash) {
-        log.info("Sending retained-message clear for geohash {}", geohash);
-        return sendGeoHashRoutedMsgAsProtobuf(GeoHashRoutedMsg.retainedClear(geohash));
+    public CompletableFuture<?> sendRetainedClear(GeoHashRoutedMsg removed) {
+        log.info("Sending retained-message clear for geohash {}", removed.getGeohash());
+        return sendGeoHashRoutedMsgAsProtobuf(GeoHashRoutedMsg.retainedClear(removed));
     }
 
     /**

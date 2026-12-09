@@ -59,17 +59,21 @@ class KafkaProducerServiceTest {
     }
 
     @Test
-    void retainedClearIsRetainedWithAnEmptyPayload() throws Exception {
-        service.sendRetainedClear("dqcjq");
+    void retainedClearCarriesTheRemovedMessageWithAnEndTimeAlreadyPassed() throws Exception {
+        service.sendRetainedClear(new GeoHashRoutedMsg("001f", "dqcjq", true, NOW.plusSeconds(3600)));
 
         ArgumentCaptor<byte[]> sent = ArgumentCaptor.forClass(byte[].class);
         verify(template).send(eq("topic.GeoHashRoutedMsg"), eq("dqcjq"), sent.capture());
         us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg proto = us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg
                 .parseFrom(sent.getValue());
         assertTrue(proto.getRetain());
-        assertTrue(proto.getMsgBytes().isEmpty());
+        // Its own payload, so jpo-mec-deposit can find that TIM's topic.
+        assertArrayEquals(new byte[] { 0x00, 0x1f }, proto.getMsgBytes().toByteArray());
         assertEquals("dqcjq", proto.getGeohash());
-        assertFalse(proto.hasExpiresAt());
+        // expiresAt = Timestamp(seconds 0): "clear only".
+        assertTrue(proto.hasExpiresAt());
+        assertEquals(0, proto.getExpiresAt().getSeconds());
+        assertEquals(0, proto.getExpiresAt().getNanos());
     }
 
     @Test

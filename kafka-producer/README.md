@@ -27,16 +27,24 @@ duplicated in jpo-mec-deposit with the same field numbers):
 | 1 | `msgBytes` | The deployment's payload (UPER bytes) |
 | 2 | `time` | When the message was sent |
 | 3 | `geohash` | The geohash it is routed to |
-| 4 | `retain` | `true` for the message types in `KAFKA_PRODUCER_RETAIN_MESSAGE_TYPES`. jpo-mec-deposit publishes them as MQTT retained messages on provider topics set to `retain` (AV's TIM topic), so the last one per geohash wins |
-| 5 | `expiresAt` | When a retained message stops being relevant: the deployment's `expires_at`. Unset when it has no end time. jpo-mec-deposit works out the MQTT 5 message expiry from it when it publishes |
+| 4 | `retain` | `true` for the message types in `KAFKA_PRODUCER_RETAIN_MESSAGE_TYPES`. jpo-mec-deposit publishes them as MQTT retained messages on provider topics set to `retain`. AV's TIM topic ends in the TIM's packet ID, so each TIM keeps its own retained copy |
+| 5 | `expiresAt` | When a retained message stops being relevant: the deployment's `expires_at`. Unset when it has no end time. jpo-mec-deposit works out the MQTT 5 message expiry from it when it publishes. A time already passed (the epoch, on a clear) means "clear only" |
 
-When a geohash that had a retained message no longer has one (its deployment
-was removed, deactivated or changed type), the next publish cycle first sends
-one message for that geohash with `retain = true` and empty `msgBytes`, which
-tells jpo-mec-deposit to clear the retained copy on the broker. Retained
-messages and these clears are keyed by geohash, so Kafka keeps them in order.
-Clears are only known while the service runs: a geohash removed while it was
-down is cleared by its message expiry instead.
+When a retained message is removed from the cache (its deployment was deleted,
+deactivated or changed type, or its payload changed), the next publish cycle
+first sends a **clear**: the removed message's own `msgBytes` and `geohash`, with
+`retain = true` and `expiresAt` at the epoch. jpo-mec-deposit treats a retained
+message whose `expiresAt` has passed as "clear only": it doesn't publish it, and
+sends an empty retained message to that TIM's own topic (the packet ID comes
+from the bytes). A changed payload is a clear for the old message followed by
+the new one; when only `expires_at` changes, the new message replaces the old one
+on the same topic and no clear is sent. Retained messages and clears are keyed by
+geohash, so Kafka keeps them in order.
+
+A deployment that reaches its `expires_at` gets no clear: its MQTT message
+expiry already removes it from the broker. Clears are only known while the
+service runs: a message removed while it was down is removed by its message
+expiry instead.
 
 ## Publish loop
 
@@ -47,7 +55,8 @@ notification. The query leaves out inactive deployments and those past their
 1. drops cached messages whose deployment has reached its `expires_at`, so an
    expired deployment stops at once rather than when the API deactivates it
    (every `GEOFENCE_EXPIRATION_CLEANUP_INTERVAL`, 5 minutes by default);
-2. sends a clear for each geohash left without a retained message;
+2. sends a clear for each retained message removed from the cache (not for
+   expired ones);
 3. sends every message that isn't retained, as before;
 4. sends each retained message only if it is new, has changed (payload or
    `expires_at`), or was last sent at least `KAFKA_PRODUCER_RETAIN_REFRESH_INTERVAL`

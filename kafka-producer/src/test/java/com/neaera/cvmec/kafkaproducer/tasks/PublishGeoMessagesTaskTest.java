@@ -3,7 +3,6 @@ package com.neaera.cvmec.kafkaproducer.tasks;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -54,6 +53,8 @@ class PublishGeoMessagesTaskTest {
 
     private final List<GeoHashRoutedMsg> sent = new ArrayList<>();
     private final List<String> cleared = new ArrayList<>();
+    /** Clears and sends in the order they were handed to Kafka. */
+    private final List<String> events = new java.util.concurrent.CopyOnWriteArrayList<>();
     private boolean failSends;
     private SteppingClock clock;
     private GeohashCacheService cache;
@@ -67,12 +68,18 @@ class PublishGeoMessagesTaskTest {
         cache = new GeohashCacheService(retain);
         KafkaProducerService producer = mock(KafkaProducerService.class);
         when(producer.sendGeoHashRoutedMsgAsProtobuf(any())).thenAnswer(invocation -> {
-            sent.add(invocation.getArgument(0));
+            GeoHashRoutedMsg message = invocation.getArgument(0);
+            synchronized (sent) {
+                sent.add(message);
+            }
+            events.add("send " + describe(message));
             return failSends ? CompletableFuture.failedFuture(new RuntimeException("broker down"))
                     : CompletableFuture.completedFuture(null);
         });
-        when(producer.sendRetainedClear(anyString())).thenAnswer(invocation -> {
-            cleared.add(invocation.getArgument(0));
+        when(producer.sendRetainedClear(any())).thenAnswer(invocation -> {
+            GeoHashRoutedMsg removed = invocation.getArgument(0);
+            cleared.add(describe(removed));
+            events.add("clear " + describe(removed));
             return failSends ? CompletableFuture.failedFuture(new RuntimeException("broker down"))
                     : CompletableFuture.completedFuture(null);
         });
@@ -84,9 +91,14 @@ class PublishGeoMessagesTaskTest {
         task.shutdown();
     }
 
+    private static String describe(GeoHashRoutedMsg message) {
+        return message.getGeohash() + ":" + java.util.HexFormat.of().formatHex(message.getMsgBytes());
+    }
+
     private List<String> tick() {
         sent.clear();
         cleared.clear();
+        events.clear();
         task.publishCachedMessages();
         clock.advance(Duration.ofSeconds(1));
         return sent.stream().map(GeoHashRoutedMsg::getGeohash).sorted().toList();
@@ -108,12 +120,23 @@ class PublishGeoMessagesTaskTest {
     }
 
     @Test
-    void aChangedRetainedMessageIsSentAtOnce() {
+    void aChangedRetainedMessageClearsTheOldOneThenIsSentAtOnce() {
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", null)));
         tick();
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "0020", "TIM", null)));
         assertEquals(List.of("dqcjq"), tick());
-        assertTrue(cleared.isEmpty());
+        assertEquals(List.of("clear dqcjq:001f", "send dqcjq:0020"), events);
+    }
+
+    @Test
+    void deletingOneOfTwoDeploymentsInAGeohashClearsOnlyThatOne() {
+        cache.updateCache(List.of(
+                new GeohashPayloadMessage("dqcjq", "001f", "TIM", null),
+                new GeohashPayloadMessage("dqcjq", "0020", "TIM", null)));
+        tick();
+        cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "0020", "TIM", null)));
+        assertEquals(List.of(), tick());
+        assertEquals(List.of("dqcjq:001f"), cleared);
     }
 
     @Test
@@ -127,7 +150,7 @@ class PublishGeoMessagesTaskTest {
     }
 
     @Test
-    void anExpiredRetainedMessageStopsAndIsClearedWithinATick() {
+    void anExpiredRetainedMessageStopsWithoutAClear() {
         cache.updateCache(List.of(
                 new GeohashPayloadMessage("dqcjq", "001f", "TIM", START.plusSeconds(2)),
                 new GeohashPayloadMessage("dqcjr", "0012", "MAP", START.plusSeconds(2))));
@@ -135,10 +158,11 @@ class PublishGeoMessagesTaskTest {
         assertEquals(List.of("dqcjq", "dqcjr"), tick());
         assertEquals(List.of("dqcjr"), tick());
 
-        // Now at expires_at: nothing is sent, and the retained TIM is cleared.
+        // Now at expires_at: nothing is sent, and nothing is cleared (the
+        // MQTT expiry removes the retained TIM from the broker).
         assertEquals(List.of(), tick());
-        assertEquals(List.of("dqcjq"), cleared);
-        tick();
+        assertTrue(cleared.isEmpty());
+        assertEquals(List.of(), tick());
         assertTrue(cleared.isEmpty());
     }
 
@@ -149,10 +173,10 @@ class PublishGeoMessagesTaskTest {
         cache.updateCache(List.of());
         failSends = true;
         tick();
-        assertEquals(List.of("dqcjq"), cleared);
+        assertEquals(List.of("dqcjq:001f"), cleared);
         failSends = false;
         tick();
-        assertEquals(List.of("dqcjq"), cleared);
+        assertEquals(List.of("dqcjq:001f"), cleared);
         tick();
         assertTrue(cleared.isEmpty());
     }

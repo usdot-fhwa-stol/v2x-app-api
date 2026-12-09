@@ -68,9 +68,10 @@ public class PublishGeoMessagesTask {
     /**
      * Runs at 1 Hz. In order:
      * <ol>
-     * <li>drops cached messages whose deployment has reached its end time;</li>
-     * <li>sends a clear for each geohash whose retained message was removed,
-     * so a removed message can't outlive its clear;</li>
+     * <li>drops cached messages whose deployment has reached its end time
+     * (their MQTT expiry removes them from the broker);</li>
+     * <li>sends a clear for each retained message that was removed, before
+     * any new message for the same geohash;</li>
      * <li>sends every message that isn't retained, and each retained message
      * that is new, changed, or not sent for the refresh interval.</li>
      * </ol>
@@ -85,11 +86,11 @@ public class PublishGeoMessagesTask {
             geohashCacheService.evictExpired(clock.instant());
 
             List<CompletableFuture<?>> publishingTasks = new ArrayList<>();
-            for (String geohash : geohashCacheService.drainPendingRetainedClears()) {
-                publishingTasks.add(kafkaProducerService.sendRetainedClear(geohash)
+            for (GeoHashRoutedMsg removed : geohashCacheService.drainPendingRetainedClears()) {
+                publishingTasks.add(kafkaProducerService.sendRetainedClear(removed)
                         .whenComplete((result, error) -> {
                             if (error != null) {
-                                geohashCacheService.requeueRetainedClear(geohash);
+                                geohashCacheService.requeueRetainedClear(removed);
                             }
                         }));
             }
