@@ -53,7 +53,8 @@ public class PublishGeoMessagesTask {
     }
 
     /**
-     * Publishes cached messages to Kafka at 1Hz frequency
+     * Publishes cached messages to Kafka at 1Hz frequency, after sending a
+     * clear for each geohash whose retained message was removed
      * This runs independently of cache updates to maintain consistent publishing
      * frequency but is still thread-safe due to the underlying cache implementation
      */
@@ -62,6 +63,12 @@ public class PublishGeoMessagesTask {
         log.debug("Publishing cached geohash messages to Kafka");
 
         try {
+            // Clear the retained copies of removed messages before publishing
+            // the cache, so a removed message can't outlive its clear.
+            for (String geohash : geohashCacheService.drainPendingRetainedClears()) {
+                kafkaProducerService.sendRetainedClear(geohash);
+            }
+
             // Fetch messages from cache
             List<GeoHashRoutedMsg> cachedMessages = geohashCacheService.getAllMessages();
 

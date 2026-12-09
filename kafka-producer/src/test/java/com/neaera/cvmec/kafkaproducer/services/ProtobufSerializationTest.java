@@ -53,4 +53,41 @@ public class ProtobufSerializationTest {
             fail("Failed to deserialize protobuf message: " + e.getMessage());
         }
     }
+
+    @Test
+    public void retainAndExpirySecondsRoundTrip() throws Exception {
+        us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg message = us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg
+                .newBuilder()
+                .setMsgBytes(ByteString.copyFrom(new byte[] { 0x00, 0x1f }))
+                .setGeohash("dqcjq")
+                .setRetain(true)
+                .setExpirySeconds(86400)
+                .build();
+
+        us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg parsed = us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg
+                .parseFrom(message.toByteArray());
+
+        assertTrue(parsed.getRetain());
+        assertEquals(86400, parsed.getExpirySeconds());
+        assertEquals("dqcjq", parsed.getGeohash());
+        // Field numbers are shared with jpo-mec-deposit's copy of the proto.
+        assertEquals(4, us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg.RETAIN_FIELD_NUMBER);
+        assertEquals(5, us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg.EXPIRYSECONDS_FIELD_NUMBER);
+    }
+
+    @Test
+    public void messagesWithoutTheNewFieldsDefaultToNotRetainedAndNoExpiry() throws Exception {
+        // What an older producer sends: fields 1-3 only.
+        byte[] old = us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg.newBuilder()
+                .setMsgBytes(ByteString.copyFrom(new byte[] { 0x01 }))
+                .setGeohash("9q8yy")
+                .build()
+                .toByteArray();
+
+        us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg parsed = us.dot.its.jpo.ode.mec.deposit.models.etx.mqtt.GeoHashRoutedMsg
+                .parseFrom(old);
+
+        assertFalse(parsed.getRetain());
+        assertEquals(0, parsed.getExpirySeconds());
+    }
 }

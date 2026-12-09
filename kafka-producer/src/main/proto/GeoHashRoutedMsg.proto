@@ -7,8 +7,14 @@ option java_multiple_files = true;
 import "google/protobuf/timestamp.proto";
 package geohashroutedmsg;
 
+// Duplicated in jpo-mec-deposit: keep the field numbers in step.
 message GeoHashRoutedMsg {
   bytes msgBytes = 1;
   google.protobuf.Timestamp time = 2;
   string geohash = 3;
+  // Publish as an MQTT retained message where the provider topic allows it.
+  // retain = true with empty msgBytes clears the geohash's retained message.
+  bool retain = 4;
+  // MQTT 5 message expiry in seconds; 0 means none.
+  uint32 expirySeconds = 5;
 }

@@ -12,8 +12,30 @@ Sidecar service that reads active geofence payloads from PostgreSQL and publishe
 | `POSTGRES_PASSWORD` | _(empty)_ | Database password |
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka brokers |
 | `SPRING_PROFILES_ACTIVE` | `default` | Set to `local` or `confluent` for profile-specific overrides. In Docker Compose, set via `KAFKA_PRODUCER_SPRING_PROFILES_ACTIVE` in `.env`. |
+| `KAFKA_PRODUCER_RETAIN_MESSAGE_TYPES` | `TIM` | Comma-separated message types (`geofence_deployments.msg_type`) sent with `retain = true` (`kafka-producer.retain.message-types`) |
 
 Topic name is configured under `kafka-producer.kafka.topics.geo-hash-routed-msg` (default: `topic.GeoHashRoutedMsg`).
+
+## Message
+
+`GeoHashRoutedMsg` ([`src/main/proto/GeoHashRoutedMsg.proto`](src/main/proto/GeoHashRoutedMsg.proto),
+duplicated in jpo-mec-deposit with the same field numbers):
+
+| # | Field | Meaning |
+|---|-------|---------|
+| 1 | `msgBytes` | The deployment's payload (UPER bytes) |
+| 2 | `time` | When the message was sent |
+| 3 | `geohash` | The geohash it is routed to |
+| 4 | `retain` | `true` for the message types in `KAFKA_PRODUCER_RETAIN_MESSAGE_TYPES`. jpo-mec-deposit publishes them as MQTT retained messages on provider topics set to `retain` (AV's TIM topic), so the last one per geohash wins |
+| 5 | `expirySeconds` | Seconds until the deployment's `expires_at`, rounded up, for the MQTT 5 message expiry; `0` when it has no end time. A deployment past its end time but not yet deactivated gets `1` |
+
+When a geohash that had a retained message no longer has one (its deployment
+was removed, deactivated or changed type), the next publish cycle first sends
+one message for that geohash with `retain = true` and empty `msgBytes`, which
+tells jpo-mec-deposit to clear the retained copy on the broker. Retained
+messages and these clears are keyed by geohash, so Kafka keeps them in order.
+Clears are only known while the service runs: a geohash removed while it was
+down is cleared by its message expiry instead.
 
 ## Profiles
 

@@ -1,5 +1,6 @@
 package com.neaera.cvmec.kafkaproducer.models;
 
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.Getter;
@@ -14,6 +15,10 @@ import lombok.Setter;
 public class GeoHashRoutedMsg {
     private byte[] msgBytes;
     private String geohash;
+    /** Whether jpo-mec-deposit should publish this as an MQTT retained message. */
+    private boolean retain;
+    /** End time of the deployment, for the MQTT 5 message expiry; {@code null} for none. */
+    private Instant expiresAt;
 
     /**
      * Constructor to create from hex payload string
@@ -21,6 +26,31 @@ public class GeoHashRoutedMsg {
     public GeoHashRoutedMsg(String hexPayload, String geohash) {
         this.msgBytes = hexToBytes(hexPayload);
         this.geohash = geohash;
+    }
+
+    /**
+     * Creates a message from a hex payload with its retain flag and end time.
+     *
+     * @param hexPayload the payload as hex
+     * @param geohash    the geohash it is routed to
+     * @param retain     whether it is published as a retained message
+     * @param expiresAt  the deployment's end time, or {@code null}
+     */
+    public GeoHashRoutedMsg(String hexPayload, String geohash, boolean retain, Instant expiresAt) {
+        this(hexPayload, geohash);
+        this.retain = retain;
+        this.expiresAt = expiresAt;
+    }
+
+    /**
+     * Creates the message that clears a geohash's retained message: retained,
+     * with an empty payload and no expiry.
+     *
+     * @param geohash the geohash whose retained message is cleared
+     * @return the clear message
+     */
+    public static GeoHashRoutedMsg retainedClear(String geohash) {
+        return new GeoHashRoutedMsg(new byte[0], geohash, true, null);
     }
 
     /**

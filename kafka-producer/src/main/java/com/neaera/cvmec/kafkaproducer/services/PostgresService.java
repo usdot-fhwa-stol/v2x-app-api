@@ -14,7 +14,7 @@ public class PostgresService {
     private EntityManager entityManager;
 
     private final String findGeohashPayloads = "SELECT new com.neaera.cvmec.kafkaproducer.models.postgres.derived.GeohashPayloadMessage("
-            + "gg.geohash, gd.hexPayload) "
+            + "gg.geohash, gd.hexPayload, gd.msgType, gd.expiresAt) "
             + "FROM GeofenceGeohashes gg "
             + "JOIN GeofenceDeployments gd ON gg.geofenceDeploymentId = gd.id "
             + "WHERE gd.isActive = true";
