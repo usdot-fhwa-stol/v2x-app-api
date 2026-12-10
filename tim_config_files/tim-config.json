@@ -1,5 +1,5 @@
 {
-    "version": "2.0.1",
+    "version": "2.1.1",
     "tims": [
         {
             "name": "closed-to-traffic, local-traffic, only",
@@ -525,6 +525,16 @@
             "graphic": "road_flooded_ahead.png"
         },
         {
+            "name": "flooding, ahead (ITIS 1301)",
+            "source": "deployment",
+            "type": "advisory",
+            "codes": [
+                "1301",
+                "13569"
+            ],
+            "graphic": "road_flooded_ahead.png"
+        },
+        {
             "name": "flooding, road, closed-ahead",
             "source": "guidance",
             "type": "advisory",
@@ -679,6 +689,18 @@
                 "12295"
             ],
             "graphic": "yield.png"
+        },
+        {
+            "name": "In-Street Pedestrian Crossing (Yield)",
+            "source": "deployment",
+            "type": "advisory",
+            "codes": [
+                "12295",
+                "8025",
+                "9486",
+                "13585"
+            ],
+            "graphic": "yield_to_pedestrians.png"
         },
         {
             "name": "Advice, speed limit, <small number>, mph",
