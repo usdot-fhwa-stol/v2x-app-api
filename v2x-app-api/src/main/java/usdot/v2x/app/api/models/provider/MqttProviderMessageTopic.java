@@ -56,6 +56,24 @@ public class MqttProviderMessageTopic {
     @Column(name = "payload_encoding", nullable = false, length = 16)
     private PayloadEncoding payloadEncoding = PayloadEncoding.BINARY;
 
+    /** MQTT QoS, 0-2 (migration 011). */
+    @Column(name = "qos", nullable = false, columnDefinition = "SMALLINT")
+    private Integer qos = 0;
+
+    /**
+     * Whether the publisher sends the message as an MQTT retained message.
+     * PUBLISH topics of {@link MqttVersion#V5} providers only.
+     */
+    @Column(name = "retain", nullable = false)
+    private Boolean retain = false;
+
+    /**
+     * MQTT 5 message expiry in seconds; {@code null} means none. PUBLISH
+     * topics of {@link MqttVersion#V5} providers only.
+     */
+    @Column(name = "message_expiry_seconds")
+    private Integer messageExpirySeconds;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -75,5 +93,13 @@ public class MqttProviderMessageTopic {
      */
     public PayloadFormat effectivePayloadFormat(MqttProvider provider) {
         return payloadFormat != null ? payloadFormat : provider.getPayloadFormat();
+    }
+
+    /**
+     * @return whether this topic uses a setting only MQTT 5 supports: retain
+     *         or a message expiry
+     */
+    public boolean requiresMqttV5() {
+        return Boolean.TRUE.equals(retain) || messageExpirySeconds != null;
     }
 }
