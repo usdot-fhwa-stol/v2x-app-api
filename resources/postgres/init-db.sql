@@ -437,7 +437,8 @@ CREATE TRIGGER geofence_geohashes_notify
     EXECUTE FUNCTION notify_table_update();
 
 -- ============================================================================
--- MQTT provider configuration (same as migrations/010_add_mqtt_providers.sql)
+-- MQTT provider configuration (same as migrations/010_add_mqtt_providers.sql
+-- and 011_add_mqtt_publish_settings.sql)
 -- ============================================================================
 -- 1) Providers --------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS mqtt_providers (
@@ -462,6 +463,8 @@ CREATE TABLE IF NOT EXISTS mqtt_providers (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_by VARCHAR(255),
     updated_by VARCHAR(255),
+    -- MQTT protocol version the server-side publisher uses (migration 011)
+    mqtt_version VARCHAR(8) NOT NULL DEFAULT 'V3_1_1',
     CONSTRAINT chk_mqtt_providers_provider_key CHECK (provider_key ~ '^[a-z0-9-]+$'),
     CONSTRAINT chk_mqtt_providers_display_name CHECK (LENGTH(TRIM(display_name)) > 0),
     CONSTRAINT chk_mqtt_providers_mqtt_protocol CHECK (mqtt_protocol IS NULL OR mqtt_protocol IN ('tcp', 'ssl', 'ws', 'wss')),
@@ -473,7 +476,10 @@ CREATE TABLE IF NOT EXISTS mqtt_providers (
     CONSTRAINT chk_mqtt_providers_static_connection CHECK (
         connection_source <> 'STATIC' OR enabled = FALSE
         OR (mqtt_host IS NOT NULL AND mqtt_protocol IS NOT NULL AND mqtt_port IS NOT NULL)
-    )
+    ),
+    CONSTRAINT chk_mqtt_providers_mqtt_version CHECK (mqtt_version IN ('V3_1_1', 'V5')),
+    -- ETX brokers are MQTT 3.1.1.
+    CONSTRAINT chk_mqtt_providers_etx_mqtt_version CHECK (connection_source <> 'ETX_CONNECTION' OR mqtt_version = 'V3_1_1')
 );
 
 CREATE INDEX IF NOT EXISTS idx_mqtt_providers_active_enabled ON mqtt_providers(is_active, enabled);
@@ -693,6 +699,11 @@ CREATE TABLE IF NOT EXISTS mqtt_provider_message_topics (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_by VARCHAR(255),
     updated_by VARCHAR(255),
+    -- Publish settings (migration 011). retain and message_expiry_seconds
+    -- apply to PUBLISH rows only; NULL expiry means none.
+    qos SMALLINT NOT NULL DEFAULT 0,
+    retain BOOLEAN NOT NULL DEFAULT FALSE,
+    message_expiry_seconds INTEGER,
     CONSTRAINT uk_mqtt_provider_message_topics_message UNIQUE (provider_id, direction, message_code),
     CONSTRAINT fk_mqtt_provider_message_topics_provider_id FOREIGN KEY (provider_id)
         REFERENCES mqtt_providers(id) ON DELETE CASCADE,
@@ -703,7 +714,12 @@ CREATE TABLE IF NOT EXISTS mqtt_provider_message_topics (
     CONSTRAINT chk_mqtt_provider_message_topics_payload_format CHECK (
         payload_format IS NULL OR payload_format IN ('UNSIGNED_UPER', 'IEEE1609_2_SIGNED_UPER', 'GEO_ROUTED_PROTO_UNSIGNED_UPER')
     ),
-    CONSTRAINT chk_mqtt_provider_message_topics_payload_encoding CHECK (payload_encoding IN ('BINARY', 'HEX'))
+    CONSTRAINT chk_mqtt_provider_message_topics_payload_encoding CHECK (payload_encoding IN ('BINARY', 'HEX')),
+    CONSTRAINT chk_mqtt_provider_message_topics_qos CHECK (qos BETWEEN 0 AND 2),
+    CONSTRAINT chk_mqtt_provider_message_topics_retain CHECK (retain = FALSE OR direction = 'PUBLISH'),
+    CONSTRAINT chk_mqtt_provider_message_topics_message_expiry CHECK (
+        message_expiry_seconds IS NULL OR (message_expiry_seconds > 0 AND direction = 'PUBLISH')
+    )
 );
 
 CREATE OR REPLACE TRIGGER update_mqtt_provider_message_topics_updated_at
@@ -771,10 +787,10 @@ BEGIN
     v_provider_id := NULL;
     INSERT INTO mqtt_providers (provider_key, display_name, provider_type, enabled,
             connection_source, mqtt_host, mqtt_protocol, mqtt_port, tls_enabled, mqtt_auth_type,
-            payload_format, created_by, updated_by)
+            payload_format, mqtt_version, created_by, updated_by)
     VALUES ('av', 'AV', 'AV', FALSE,
             'STATIC', 'v2x.aitoms.net', 'tcp', 1883, FALSE, 'USERNAME_PASSWORD',
-            'UNSIGNED_UPER', 'migration-010', 'migration-010')
+            'UNSIGNED_UPER', 'V5', 'migration-010', 'migration-010')
     ON CONFLICT (provider_key) DO NOTHING
     RETURNING id INTO v_provider_id;
 

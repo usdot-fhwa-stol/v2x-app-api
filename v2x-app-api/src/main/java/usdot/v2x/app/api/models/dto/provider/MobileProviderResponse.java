@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.MqttAuthType;
+import usdot.v2x.app.api.models.provider.MqttVersion;
 import usdot.v2x.app.api.models.provider.PayloadFormat;
 
 /**
@@ -60,6 +61,19 @@ public class MobileProviderResponse {
         private Boolean tls;
         @Schema(description = "Omitted for anonymous brokers")
         private MqttAuthType authType;
+        @Schema(description = "MQTT version for server-side publishers; omitted for V3_1_1", example = "V5")
+        private MqttVersion version;
+
+        /**
+         * Sets {@link #version}, leaving it {@code null} (omitted) for the
+         * default, {@link MqttVersion#V3_1_1}, so clients that don't know the
+         * field see the same response as before.
+         *
+         * @param mqttVersion the provider's stored version
+         */
+        public void applyVersion(MqttVersion mqttVersion) {
+            this.version = mqttVersion == MqttVersion.V5 ? mqttVersion : null;
+        }
     }
 
     /** REST proxy endpoints, keyed by name. */

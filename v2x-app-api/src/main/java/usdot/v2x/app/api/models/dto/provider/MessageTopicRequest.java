@@ -23,4 +23,16 @@ public class MessageTopicRequest {
 
     @Schema(description = "BINARY: the encoded bytes as-is; HEX: the bytes as a hex string", example = "HEX", defaultValue = "BINARY")
     private PayloadEncoding payloadEncoding;
+
+    @Schema(description = "MQTT QoS: 0, 1 or 2", defaultValue = "0", example = "1")
+    private Integer qos;
+
+    @Schema(description = "PUBLISH only: send as an MQTT retained message, so a new subscriber gets the latest "
+            + "message on the topic at once. Requires a V5 provider and messageExpirySeconds; not allowed for "
+            + "ETX_CONNECTION providers", defaultValue = "false", example = "true")
+    private Boolean retain;
+
+    @Schema(description = "PUBLISH only: MQTT 5 message expiry in seconds (above 0); omit for none. Requires a V5 "
+            + "provider", example = "86400")
+    private Integer messageExpirySeconds;
 }
