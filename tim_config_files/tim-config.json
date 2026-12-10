@@ -691,13 +691,14 @@
             "graphic": "yield.png"
         },
         {
-            "name": "yield to pedestrians",
+            "name": "In-Street Pedestrian Crossing (Yield)",
             "source": "deployment",
             "type": "advisory",
             "codes": [
                 "12295",
-                "8014",
-                "9486"
+                "8025",
+                "9486",
+                "13585"
             ],
             "graphic": "yield_to_pedestrians.png"
         },
