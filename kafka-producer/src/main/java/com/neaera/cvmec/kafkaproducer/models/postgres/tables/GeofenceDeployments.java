@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -41,8 +42,9 @@ public class GeofenceDeployments {
     @Column(name = "is_active")
     private Boolean isActive;
 
+    /** Mapped as {@link Instant} and read as UTC ({@code hibernate.jdbc.time_zone}), as the API writes it. */
     @Column(name = "expires_at")
-    private LocalDateTime expiresAt;
+    private Instant expiresAt;
 
     @Column(name = "msg_type")
     private String msgType;

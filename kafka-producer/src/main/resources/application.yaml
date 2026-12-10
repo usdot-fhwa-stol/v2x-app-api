@@ -18,5 +18,9 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+        # expires_at has no time zone and the API writes it in UTC (its
+        # hibernate.jdbc.time_zone and JVM zone are UTC); read it the same way.
+        jdbc:
+          time_zone: UTC
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}

@@ -4,6 +4,7 @@ import com.neaera.cvmec.kafkaproducer.services.GeohashCacheService;
 import com.neaera.cvmec.kafkaproducer.models.GeoHashRoutedMsg;
 import com.neaera.cvmec.kafkaproducer.services.KafkaProducerService;
 import jakarta.annotation.PreDestroy;
+import java.time.Clock;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -20,12 +21,15 @@ import org.springframework.stereotype.Component;
 public class PublishGeoMessagesTask {
     private final GeohashCacheService geohashCacheService;
     private final KafkaProducerService kafkaProducerService;
+    private final Clock clock;
     private final ExecutorService messagePublishingExecutor;
 
     @Autowired
-    public PublishGeoMessagesTask(GeohashCacheService geohashCacheService, KafkaProducerService kafkaProducerService) {
+    public PublishGeoMessagesTask(GeohashCacheService geohashCacheService, KafkaProducerService kafkaProducerService,
+            Clock clock) {
         this.geohashCacheService = geohashCacheService;
         this.kafkaProducerService = kafkaProducerService;
+        this.clock = clock;
         // Create a thread pool with optimal size for message publishing
         this.messagePublishingExecutor = Executors.newFixedThreadPool(
                 Math.min(Runtime.getRuntime().availableProcessors() * 2, 20));
@@ -62,6 +66,8 @@ public class PublishGeoMessagesTask {
         log.debug("Publishing cached geohash messages to Kafka");
 
         try {
+            geohashCacheService.evictExpired(clock.instant());
+
             // Fetch messages from cache
             List<GeoHashRoutedMsg> cachedMessages = geohashCacheService.getAllMessages();
 

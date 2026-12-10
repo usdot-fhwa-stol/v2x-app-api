@@ -1,5 +1,6 @@
 package com.neaera.cvmec.kafkaproducer.models;
 
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.Getter;
@@ -14,6 +15,8 @@ import lombok.Setter;
 public class GeoHashRoutedMsg {
     private byte[] msgBytes;
     private String geohash;
+    /** End time of the deployment; {@code null} for none. Not sent to Kafka. */
+    private Instant expiresAt;
 
     /**
      * Constructor to create from hex payload string
@@ -21,6 +24,18 @@ public class GeoHashRoutedMsg {
     public GeoHashRoutedMsg(String hexPayload, String geohash) {
         this.msgBytes = hexToBytes(hexPayload);
         this.geohash = geohash;
+    }
+
+    /**
+     * Creates a message from a hex payload with its deployment's end time.
+     *
+     * @param hexPayload the payload as hex
+     * @param geohash    the geohash it is routed to
+     * @param expiresAt  the deployment's end time, or {@code null}
+     */
+    public GeoHashRoutedMsg(String hexPayload, String geohash, Instant expiresAt) {
+        this(hexPayload, geohash);
+        this.expiresAt = expiresAt;
     }
 
     /**

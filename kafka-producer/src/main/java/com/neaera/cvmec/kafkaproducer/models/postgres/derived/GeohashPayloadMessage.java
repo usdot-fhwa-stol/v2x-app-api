@@ -1,11 +1,16 @@
 package com.neaera.cvmec.kafkaproducer.models.postgres.derived;
 
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 
+/**
+ * One deployment payload for one geohash, as read from
+ * {@code geofence_geohashes} joined to {@code geofence_deployments}.
+ */
 @Getter
 @Setter
 @EqualsAndHashCode
@@ -14,4 +19,16 @@ import lombok.ToString;
 public class GeohashPayloadMessage {
     private String geohash;
     private String hexPayload;
+    /** {@code geofence_deployments.expires_at}; {@code null} when the deployment has no end time. */
+    private Instant expiresAt;
+
+    /**
+     * Creates a message with no end time.
+     *
+     * @param geohash    the geohash
+     * @param hexPayload the payload as hex
+     */
+    public GeohashPayloadMessage(String geohash, String hexPayload) {
+        this(geohash, hexPayload, null);
+    }
 }

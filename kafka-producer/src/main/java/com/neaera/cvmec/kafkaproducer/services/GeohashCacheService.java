@@ -2,8 +2,10 @@ package com.neaera.cvmec.kafkaproducer.services;
 
 import com.neaera.cvmec.kafkaproducer.models.postgres.derived.GeohashPayloadMessage;
 import com.neaera.cvmec.kafkaproducer.models.GeoHashRoutedMsg;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,7 +38,8 @@ public class GeohashCacheService {
                     // Convert GeohashPayloadMessage to GeoHashRoutedMsg
                     GeoHashRoutedMsg routedMsg = new GeoHashRoutedMsg(
                             message.getHexPayload(),
-                            message.getGeohash());
+                            message.getGeohash(),
+                            message.getExpiresAt());
                     geohashCache.computeIfAbsent(message.getGeohash(), k -> new ArrayList<>()).add(routedMsg);
                 }
             }
@@ -45,6 +48,37 @@ public class GeohashCacheService {
             log.info("Cache updated with {} GeoHashRoutedMsg messages across {} unique geohashes",
                     totalMessages, geohashCache.size());
 
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    /**
+     * Removes cached messages whose deployment has reached its end time, so
+     * they stop being sent at {@code expires_at} rather than when the API next
+     * marks the deployment inactive.
+     *
+     * @param now the current time
+     * @return the number of messages removed
+     */
+    public int evictExpired(Instant now) {
+        lock.writeLock().lock();
+        try {
+            int removed = 0;
+            Iterator<Map.Entry<String, List<GeoHashRoutedMsg>>> entries = geohashCache.entrySet().iterator();
+            while (entries.hasNext()) {
+                List<GeoHashRoutedMsg> messages = entries.next().getValue();
+                int before = messages.size();
+                messages.removeIf(message -> message.getExpiresAt() != null && !message.getExpiresAt().isAfter(now));
+                removed += before - messages.size();
+                if (messages.isEmpty()) {
+                    entries.remove();
+                }
+            }
+            if (removed > 0) {
+                log.info("Removed {} cached messages that reached their end time", removed);
+            }
+            return removed;
         } finally {
             lock.writeLock().unlock();
         }
