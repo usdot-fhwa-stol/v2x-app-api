@@ -695,8 +695,9 @@
             "source": "deployment",
             "type": "advisory",
             "codes": [
-                "[12295]",
-                "to pedestrians"
+                "12295",
+                "8014",
+                "9486"
             ],
             "graphic": "yield_to_pedestrians.png"
         },
