@@ -3,8 +3,11 @@ package usdot.v2x.app.api.models.dto.provider;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import usdot.v2x.app.api.models.provider.MqttProviderMessageTopic;
 import usdot.v2x.app.api.models.provider.PayloadEncoding;
 import usdot.v2x.app.api.models.provider.PayloadFormat;
 
@@ -43,5 +46,29 @@ public class MobileMessageTopicsResponse {
         private PayloadFormat payloadFormat;
         @Schema(description = "BINARY: the encoded bytes as-is; HEX: the bytes as a hex string", example = "HEX")
         private PayloadEncoding payloadEncoding;
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        @Schema(description = "MQTT QoS 1 or 2; omitted for QoS 0", example = "1")
+        private Integer qos;
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        @Schema(description = "Publish only: true to send as an MQTT retained message; omitted when false", example = "true")
+        private Boolean retain;
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        @Schema(description = "Publish only: MQTT 5 message expiry in seconds; omitted when there is none", example = "86400")
+        private Integer messageExpirySeconds;
+
+        /**
+         * Sets {@link #qos}, {@link #retain} and {@link #messageExpirySeconds}
+         * from a stored topic, leaving each {@code null} (omitted) when it has
+         * its default (QoS 0, not retained, no expiry), so clients that don't
+         * know these fields see the same response as before.
+         *
+         * @param topic the stored topic
+         */
+        public void applyPublishSettings(MqttProviderMessageTopic topic) {
+            Integer storedQos = topic.getQos();
+            this.qos = storedQos == null || storedQos == 0 ? null : storedQos;
+            this.retain = Boolean.TRUE.equals(topic.getRetain()) ? Boolean.TRUE : null;
+            this.messageExpirySeconds = topic.getMessageExpirySeconds();
+        }
     }
 }
