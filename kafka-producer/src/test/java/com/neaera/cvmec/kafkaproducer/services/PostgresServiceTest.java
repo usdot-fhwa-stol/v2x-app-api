@@ -25,7 +25,7 @@ class PostgresServiceTest {
         String query = PostgresService.FIND_GEOHASH_PAYLOADS;
         assertTrue(query.contains("gd.isActive = true"), query);
         assertTrue(query.contains("AND (gd.expiresAt IS NULL OR gd.expiresAt > :now)"), query);
-        assertTrue(query.contains("gd.hexPayload, gd.expiresAt"), query);
+        assertTrue(query.contains("gd.msgType, gd.expiresAt"), query);
     }
 
     @Test

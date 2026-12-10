@@ -28,7 +28,7 @@ public class PostgresService {
      * session's zone follows this JVM's.
      */
     static final String FIND_GEOHASH_PAYLOADS = "SELECT new com.neaera.cvmec.kafkaproducer.models.postgres.derived.GeohashPayloadMessage("
-            + "gg.geohash, gd.hexPayload, gd.expiresAt) "
+            + "gg.geohash, gd.hexPayload, gd.msgType, gd.expiresAt) "
             + "FROM GeofenceGeohashes gg "
             + "JOIN GeofenceDeployments gd ON gg.geofenceDeploymentId = gd.id "
             + "WHERE gd.isActive = true "
