@@ -2,11 +2,14 @@ package usdot.v2x.app.api.models.dto.provider;
 
 import java.time.Instant;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.MqttAuthType;
 import usdot.v2x.app.api.models.provider.MqttProvider;
+import usdot.v2x.app.api.models.provider.MqttVersion;
 import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.models.provider.RestAuthType;
 
@@ -27,6 +30,9 @@ public class ProviderResponse {
     private Integer mqttPort;
     private Boolean tlsEnabled;
     private MqttAuthType mqttAuthType;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "MQTT version the server-side publisher uses", example = "V5")
+    private MqttVersion mqttVersion;
     private PayloadFormat payloadFormat;
     private String restBaseUrl;
     private RestAuthType restAuthType;
@@ -47,6 +53,7 @@ public class ProviderResponse {
         response.setMqttPort(provider.getMqttPort());
         response.setTlsEnabled(provider.getTlsEnabled());
         response.setMqttAuthType(provider.getMqttAuthType());
+        response.setMqttVersion(provider.getMqttVersion());
         response.setPayloadFormat(provider.getPayloadFormat());
         response.setRestBaseUrl(provider.getRestBaseUrl());
         response.setRestAuthType(provider.getRestAuthType());

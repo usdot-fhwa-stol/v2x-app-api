@@ -17,7 +17,7 @@ import lombok.Data;
 
 /**
  * An MQTT provider (broker) that the mobile app can connect to. Maps
- * {@code mqtt_providers} from migration 010.
+ * {@code mqtt_providers} from migrations 010 and 011.
  */
 @Entity
 @Table(name = "mqtt_providers")
@@ -59,6 +59,11 @@ public class MqttProvider {
     @Enumerated(EnumType.STRING)
     @Column(name = "mqtt_auth_type", nullable = false, length = 32)
     private MqttAuthType mqttAuthType = MqttAuthType.NONE;
+
+    /** Protocol version for the server-side publisher (migration 011). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "mqtt_version", nullable = false, length = 8)
+    private MqttVersion mqttVersion = MqttVersion.V3_1_1;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payload_format", nullable = false, length = 64)

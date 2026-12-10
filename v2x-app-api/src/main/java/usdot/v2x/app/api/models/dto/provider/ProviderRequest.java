@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.MqttAuthType;
+import usdot.v2x.app.api.models.provider.MqttVersion;
 import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.models.provider.RestAuthType;
 
@@ -44,6 +45,10 @@ public class ProviderRequest {
 
     @Schema(description = "MQTT authentication: NONE (anonymous), USERNAME_PASSWORD or CLIENT_CERT", defaultValue = "NONE", example = "USERNAME_PASSWORD")
     private MqttAuthType mqttAuthType;
+
+    @Schema(description = "MQTT version the server-side publisher uses: V3_1_1 or V5. V5 is required for retained "
+            + "message topics and message expiry; ETX_CONNECTION providers must be V3_1_1", defaultValue = "V3_1_1", example = "V5")
+    private MqttVersion mqttVersion;
 
     @Schema(description = "How messages are packaged: UNSIGNED_UPER (AV), IEEE1609_2_SIGNED_UPER (NMI) or GEO_ROUTED_PROTO_UNSIGNED_UPER (ETX)", example = "UNSIGNED_UPER", requiredMode = Schema.RequiredMode.REQUIRED)
     private PayloadFormat payloadFormat;
