@@ -31,6 +31,7 @@ import usdot.v2x.app.api.models.provider.MqttProviderAclRule;
 import usdot.v2x.app.api.models.provider.MessageTopicDirection;
 import usdot.v2x.app.api.models.provider.MqttAuthType;
 import usdot.v2x.app.api.models.provider.MqttProviderRestEndpoint;
+import usdot.v2x.app.api.models.provider.MqttVersion;
 import usdot.v2x.app.api.models.provider.PayloadEncoding;
 import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.provider.ProviderConfigurationConflictException;
@@ -524,6 +525,153 @@ class ProviderAdminServiceTest {
         assertEquals(PayloadFormat.GEO_ROUTED_PROTO_UNSIGNED_UPER, saved.getEffectivePayloadFormat());
         assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("etx", "PUBLISH", "BSM",
                 messageTopic("vzimp/1/BSM|PSM/@", null), "admin"));
+    }
+
+    // ------------------------------------------------- MQTT version and retain
+
+    @Test
+    void providerVersionDefaultsToV311() {
+        assertEquals(MqttVersion.V3_1_1, service.upsertProvider(avRequest(), "admin").getMqttVersion());
+        assertEquals(MqttVersion.V5, service.upsertProvider(avV5Request(), "admin").getMqttVersion());
+    }
+
+    @Test
+    void etxProvidersCantBeV5() {
+        ProviderRequest etx = etxRequest();
+        etx.setMqttVersion(MqttVersion.V5);
+        assertThrows(IllegalArgumentException.class, () -> service.upsertProvider(etx, "admin"));
+        assertEquals(MqttVersion.V3_1_1, service.upsertProvider(etxRequest(), "admin").getMqttVersion());
+    }
+
+    @Test
+    void savesRetainedTimPublishTopicOnV5Provider() {
+        seedAvWithTimPublishRule();
+
+        MessageTopicResponse saved = service.upsertMessageTopic("av", "PUBLISH", "TIM",
+                retainedTim(1, true, 86400), "admin");
+
+        assertEquals(1, saved.getQos());
+        assertTrue(saved.getRetain());
+        assertEquals(86400, saved.getMessageExpirySeconds());
+        MessageTopicResponse read = service.getMessageTopic("av", "PUBLISH", "TIM");
+        assertEquals(1, read.getQos());
+        assertTrue(read.getRetain());
+        assertEquals(86400, read.getMessageExpirySeconds());
+    }
+
+    @Test
+    void messageTopicSettingsDefaultToQos0NoRetainNoExpiry() {
+        seedAvWithTimPublishRule();
+        MessageTopicResponse saved = service.upsertMessageTopic("av", "PUBLISH", "TIM",
+                messageTopic("TIM/unsigned/J2735/@", null), "admin");
+        assertEquals(0, saved.getQos());
+        assertFalse(saved.getRetain());
+        assertNull(saved.getMessageExpirySeconds());
+    }
+
+    @Test
+    void invalidPublishSettingsAreRejected() {
+        seedAvWithTimPublishRule();
+        for (int qos : new int[] { -1, 3 }) {
+            assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "PUBLISH", "TIM",
+                    retainedTim(qos, false, null), "admin"));
+        }
+        for (int expiry : new int[] { 0, -5 }) {
+            assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "PUBLISH", "TIM",
+                    retainedTim(0, true, expiry), "admin"));
+        }
+        // A retained topic must expire.
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "PUBLISH", "TIM",
+                retainedTim(1, true, null), "admin"));
+        // Retain and expiry are publish settings.
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "SUBSCRIBE", "TIM",
+                retainedTim(1, true, 60), "admin"));
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "SUBSCRIBE", "TIM",
+                retainedTim(1, false, 60), "admin"));
+        // QoS applies to subscriptions too.
+        assertEquals(2, service.upsertMessageTopic("av", "SUBSCRIBE", "TIM", retainedTim(2, false, null), "admin")
+                .getQos());
+    }
+
+    @Test
+    void retainRequiresV5Provider() {
+        service.upsertProvider(avRequest(), "admin");
+        service.upsertRule("av", timPublishRule(), "admin");
+
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "PUBLISH", "TIM",
+                retainedTim(1, true, 3600), "admin"));
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("av", "PUBLISH", "TIM",
+                retainedTim(1, false, 3600), "admin"));
+        // QoS alone works on 3.1.1.
+        assertEquals(1, service.upsertMessageTopic("av", "PUBLISH", "TIM", retainedTim(1, false, null), "admin")
+                .getQos());
+    }
+
+    @Test
+    void etxProvidersCantHaveRetainedTopics() {
+        service.upsertProvider(etxRequest(), "admin");
+        assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("etx", "PUBLISH", "TIM",
+                retainedTim(1, true, 3600, "vzimp/1/TIM/@"), "admin"));
+    }
+
+    @Test
+    void switchingToV311WithRetainedTopicsIsAConflict() {
+        seedAvWithTimPublishRule();
+        service.upsertMessageTopic("av", "PUBLISH", "TIM", retainedTim(1, true, 3600), "admin");
+
+        ProviderConfigurationConflictException conflict = assertThrows(ProviderConfigurationConflictException.class,
+                () -> service.upsertProvider(avRequest(), "admin"));
+        assertTrue(conflict.getReason().contains("PUBLISH TIM"), conflict.getReason());
+        assertEquals(MqttVersion.V5, service.getProvider("av").getMqttVersion());
+
+        // Switching to ETX_CONNECTION forces 3.1.1, so it is a conflict too.
+        ProviderRequest toEtx = avRequest();
+        toEtx.setConnectionSource(ConnectionSource.ETX_CONNECTION);
+        assertThrows(ProviderConfigurationConflictException.class, () -> service.upsertProvider(toEtx, "admin"));
+
+        // Once the topic no longer needs MQTT 5, the switch is allowed.
+        service.upsertMessageTopic("av", "PUBLISH", "TIM", retainedTim(1, false, null), "admin");
+        assertEquals(MqttVersion.V3_1_1, service.upsertProvider(avRequest(), "admin").getMqttVersion());
+    }
+
+    private void seedAvWithTimPublishRule() {
+        service.upsertProvider(avV5Request(), "admin");
+        service.upsertRule("av", timPublishRule(), "admin");
+    }
+
+    private static AclRuleRequest timPublishRule() {
+        AclRuleRequest request = new AclRuleRequest();
+        request.setName("av.depositor");
+        request.setPublish(List.of("TIM/unsigned/J2735/@"));
+        request.setSubscribe(List.of("TIM/unsigned/J2735/@"));
+        return request;
+    }
+
+    private static MessageTopicRequest retainedTim(int qos, boolean retain, Integer expirySeconds) {
+        return retainedTim(qos, retain, expirySeconds, "TIM/unsigned/J2735/@");
+    }
+
+    private static MessageTopicRequest retainedTim(int qos, boolean retain, Integer expirySeconds, String topic) {
+        MessageTopicRequest request = messageTopic(topic, null);
+        request.setQos(qos);
+        request.setRetain(retain);
+        request.setMessageExpirySeconds(expirySeconds);
+        return request;
+    }
+
+    private static ProviderRequest avV5Request() {
+        ProviderRequest request = avRequest();
+        request.setMqttVersion(MqttVersion.V5);
+        return request;
+    }
+
+    private static ProviderRequest etxRequest() {
+        ProviderRequest etx = avRequest();
+        etx.setKey("etx");
+        etx.setConnectionSource(ConnectionSource.ETX_CONNECTION);
+        etx.setMqttHost(null);
+        etx.setPayloadFormat(PayloadFormat.GEO_ROUTED_PROTO_UNSIGNED_UPER);
+        return etx;
     }
 
     // ------------------------------------------------------------------ helpers

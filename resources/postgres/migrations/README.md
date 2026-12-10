@@ -5,13 +5,13 @@ expects.
 
 ## When to apply migrations
 
-Each script is numbered (`001_…` to `010_…`; see the [summary](#summary)), and
+Each script is numbered (`001_…` to `011_…`; see the [summary](#summary)), and
 the numbers below refer to those scripts.
 
 - **New databases** need no migrations. Docker runs
   [`../init-db.sql`](../init-db.sql) only when the PostgreSQL volume is first
   initialized, and that file already creates the full current schema:
-  - everything from migrations 001–008 and 010, plus the `error_logs` table,
+  - everything from migrations 001–008, 010 and 011, plus the `error_logs` table,
     which has no migration;
   - the composite `user_limits` constraint that 009 adds, so 009 has nothing to
     change on a new database.
@@ -49,6 +49,7 @@ docker compose exec -T postgres sh -c \
 | 008 | `008_setup_listen_notify.sql` | `table_updates` notification triggers | Yes |
 | 009 | `009_user_limits_username_vendor_uniqueness.sql` | `(username, vendor_id)` uniqueness on `user_limits` | Yes (transactional) |
 | 010 | `010_add_mqtt_providers.sql` | `mqtt_providers` and child tables, per-role `mqtt_provider_credentials`, `j2735_message_ids`, `mqtt_provider_message_topics`, ETX/NMI/AV seeds | Yes (transactional) |
+| 011 | `011_add_mqtt_publish_settings.sql` | `mqtt_providers.mqtt_version`; `qos`, `retain` and `message_expiry_seconds` on `mqtt_provider_message_topics`; AV set to `V5` | Yes (transactional) |
 
 "No" means that a second run fails on a plain `CREATE TRIGGER`. The tables and
 indexes use `IF NOT EXISTS`, so before you re-run one of these scripts, check
@@ -319,4 +320,52 @@ createdb mqtt_providers_test
 psql -X -v ON_ERROR_STOP=1 --dbname=mqtt_providers_test \
   -f resources/postgres/migrations/tests/010_add_mqtt_providers_test.sql
 dropdb mqtt_providers_test
+```
+
+## 011_add_mqtt_publish_settings.sql
+
+Adds the MQTT client settings that jpo-mec-deposit reads from the
+`/prd/v3/providers` endpoints, replacing its `MQTT_V5_PROVIDERS` and `MQTT_QOS`
+settings, so AV TIMs can be published as retained MQTT 5 messages:
+
+- `mqtt_providers.mqtt_version`: `V3_1_1` (default) or `V5`. `ETX_CONNECTION`
+  providers must be `V3_1_1`.
+- `mqtt_provider_message_topics`:
+  - `qos`: 0 (default), 1 or 2;
+  - `retain`: default `false`; `PUBLISH` rows only;
+  - `message_expiry_seconds`: `NULL` (no expiry) or above 0; `PUBLISH` rows
+    only.
+
+  All three are enforced by CHECK constraints. The admin API also requires a
+  `V5` provider for `retain` (an MQTT 5 message expiry has no effect on 3.1.1).
+
+AV is set to `V5`, but only while its row still has
+`updated_by = 'migration-010'`, so an admin's choice is never overwritten.
+Existing message topics get QoS 0, no retain and no expiry; none are set to
+retain. To publish AV TIMs as retained messages, an admin then adds AV's TIM
+publish topic with `retain: true` (see the
+[AV enablement runbook](../../../docs/AV_ENABLEMENT_RUNBOOK.md)).
+
+Run it before deploying the API version that reads these columns. The script
+manages its own transaction:
+
+```bash
+docker compose exec -T postgres sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'   < resources/postgres/migrations/011_add_mqtt_publish_settings.sql
+```
+
+### Test
+
+[`tests/011_add_mqtt_publish_settings_test.sql`](tests/011_add_mqtt_publish_settings_test.sql)
+applies 010, then 011 twice, and checks:
+
+- the defaults, and that only AV's unedited row becomes `V5`;
+- that a re-run keeps an admin-set version and message-topic settings;
+- the version, ETX, QoS, retain and expiry checks.
+
+Run it against a throwaway database:
+
+```bash
+createdb mqtt_publish_settings_test
+psql -X -v ON_ERROR_STOP=1 --dbname=mqtt_publish_settings_test   -f resources/postgres/migrations/tests/011_add_mqtt_publish_settings_test.sql
+dropdb mqtt_publish_settings_test
 ```
