@@ -41,3 +41,6 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
+
+// Mochi MQTT v2.7.9 with small patches; see third_party/mochi/PATCHES.md.
+replace github.com/mochi-mqtt/server/v2 => ./third_party/mochi
