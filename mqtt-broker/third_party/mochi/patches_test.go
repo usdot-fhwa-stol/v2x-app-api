@@ -121,3 +121,25 @@ func TestPublishRetainedToClientDropsMessagesRemovedByHook(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, buf)
 }
+
+func TestRetainedMessagesReadWhileRetaining(t *testing.T) {
+	// Run with -race: scanning retained messages must not race with
+	// RetainMessage changing a particle's retained path.
+	x := NewTopicsIndex()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 500; i++ {
+			payload := []byte("x")
+			if i%2 == 1 {
+				payload = nil
+			}
+			x.RetainMessage(packets.Packet{TopicName: "a/b/c", Payload: payload, FixedHeader: packets.FixedHeader{Retain: true}})
+		}
+	}()
+	for i := 0; i < 500; i++ {
+		_ = x.Messages("a/+/c")
+		_ = x.Messages("a/b/+")
+	}
+	<-done
+}

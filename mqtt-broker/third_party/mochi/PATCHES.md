@@ -12,7 +12,7 @@ has an equivalent, drop the copy and the `replace` line.
 
 ## Patches
 
-Tests for both are in [`patches_test.go`](patches_test.go).
+Tests for all of them are in [`patches_test.go`](patches_test.go).
 
 ### 1. Call `OnSelectSubscribers` for every publish
 
@@ -40,3 +40,11 @@ their numbers; `HookBase` returns the messages unchanged.
 
 Used by `internal/regional` to send retained wide-area messages to new cell
 subscriptions, and to skip ones the session has already received.
+
+### 3. Read a particle's retained path under its lock
+
+`topics.go`, `scanMessages`: `RetainMessage` sets and clears a particle's
+`retainPath` while holding the particle's lock, but `scanMessages` (used for the
+retained messages sent on subscribe) read it without any lock. A subscribe racing a
+retained publish on the same topic was a data race (`go test -race` reports it). The
+patch reads the field through a small `retained()` method that takes the lock.
