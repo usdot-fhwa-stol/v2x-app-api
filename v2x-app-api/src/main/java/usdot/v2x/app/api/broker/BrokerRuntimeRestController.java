@@ -83,7 +83,7 @@ public class BrokerRuntimeRestController {
             @Parameter(description = "MQTT topic filter", example = "TIM/#") @RequestParam(name = "filter", required = false, defaultValue = "#") String filter,
             @Parameter(description = "Most messages to return (1-10000, default 100)") @RequestParam(name = "limit", required = false) Integer limit,
             @Parameter(description = "Include each payload, base64-encoded") @RequestParam(name = "includePayload", required = false, defaultValue = "false") boolean includePayload) {
-        return runtimeClient.retained(BrokerTopicFilters.validateQueryFilter(filter), limit, includePayload);
+        return runtimeClient.retained(filter, limit, includePayload); // the broker validates the filter
     }
 
     @DeleteMapping("/retained-messages")
@@ -93,7 +93,7 @@ public class BrokerRuntimeRestController {
             @ApiResponse(responseCode = "404", description = "No retained message on that topic") })
     public ResponseEntity<Void> deleteRetainedMessage(
             @Parameter(description = "Topic of the retained message", example = "TIM/unsigned/J2735/1") @RequestParam(name = "topic") String topic) {
-        runtimeClient.deleteRetained(BrokerTopicFilters.validateTopicName(topic));
+        runtimeClient.deleteRetained(topic); // the broker validates the topic
         log.info("Retained message on '{}' deleted by {}", topic, securityContextUtils.getCurrentUsername());
         return ResponseEntity.ok().build();
     }

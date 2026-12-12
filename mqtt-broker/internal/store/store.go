@@ -43,9 +43,6 @@ func Open(ctx context.Context, url string, log *slog.Logger) (*Store, error) {
 // Close closes the pool.
 func (s *Store) Close() { s.pool.Close() }
 
-// Ping checks the database connection.
-func (s *Store) Ping(ctx context.Context) error { return s.pool.Ping(ctx) }
-
 // Load reads every configuration table in one read-only, repeatable-read
 // transaction, so the rows are mutually consistent.
 func (s *Store) Load(ctx context.Context) (snapshot.Rows, error) {

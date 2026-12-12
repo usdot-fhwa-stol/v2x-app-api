@@ -377,13 +377,6 @@ func (h *Hook) Session(cl *mqtt.Client) (*Session, bool) {
 	return v.(*Session), true
 }
 
-// SessionCount returns the number of sessions tracked.
-func (h *Hook) SessionCount() int {
-	n := 0
-	h.sessions.Range(func(_, _ any) bool { n++; return true })
-	return n
-}
-
 // ConfigChanged applies a new snapshot: it disconnects clients whose user was
 // removed or disabled or whose credentials changed, drops stale password cache
 // entries, and forgets sessions of clients that were taken over.

@@ -72,16 +72,7 @@ func (h *Hook) OnRetainMessage(_ *mqtt.Client, pk packets.Packet, r int64) {
 		h.cancel(pk.TopicName)
 		return
 	}
-	ttl, ok := h.policies.Load().TTL(pk.TopicName)
-	if !ok {
-		h.cancel(pk.TopicName)
-		return
-	}
-	created := pk.Created
-	if created == 0 {
-		created = h.now().Unix()
-	}
-	h.schedule(pk.TopicName, h.now().Add(ttl), created)
+	h.track(h.policies.Load(), pk.TopicName, pk.Created)
 }
 
 // SetPolicies replaces the policies and, if they changed, reschedules every
@@ -100,17 +91,23 @@ func (h *Hook) SetPolicies(p *Policies) {
 func (h *Hook) Rescan() {
 	policies := h.policies.Load()
 	for topicName, pk := range h.store.RetainedMessages() {
-		ttl, ok := policies.TTL(topicName)
-		if !ok {
-			h.cancel(topicName)
-			continue
-		}
-		created := pk.Created
-		if created == 0 {
-			created = h.now().Unix()
-		}
-		h.schedule(topicName, time.Unix(created, 0).Add(ttl), created)
+		h.track(policies, topicName, pk.Created)
 	}
+}
+
+// track schedules a retained message to expire its policy's TTL after it was
+// published (created, unix seconds; now if unknown), or cancels its expiry
+// when no policy matches.
+func (h *Hook) track(policies *Policies, topicName string, created int64) {
+	ttl, ok := policies.TTL(topicName)
+	if !ok {
+		h.cancel(topicName)
+		return
+	}
+	if created == 0 {
+		created = h.now().Unix()
+	}
+	h.schedule(topicName, time.Unix(created, 0).Add(ttl), created)
 }
 
 // ExpiresAt returns when the retained message on the topic is due to be deleted.

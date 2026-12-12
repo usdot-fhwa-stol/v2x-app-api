@@ -6,8 +6,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -123,12 +123,15 @@ class BrokerRestControllersTest {
     }
 
     @Test
-    void validatesRetainedMessageTopicsBeforeCallingTheBroker() throws Exception {
+    void passesTheBrokersTopicValidationErrorsOn() throws Exception {
+        // The broker validates retained-message filters and topics; its 400
+        // reaches the client as IllegalArgumentException.
+        when(runtime.retained("a/#/b", null, false)).thenThrow(new IllegalArgumentException("bad filter"));
         mvc.perform(get("/prd/v3/admin/broker/retained-messages").param("filter", "a/#/b"))
                 .andExpect(status().isBadRequest());
+        doThrow(new IllegalArgumentException("wildcards")).when(runtime).deleteRetained("a/+");
         mvc.perform(delete("/prd/v3/admin/broker/retained-messages").param("topic", "a/+"))
                 .andExpect(status().isBadRequest());
-        verify(runtime, never()).deleteRetained(any());
 
         mvc.perform(delete("/prd/v3/admin/broker/retained-messages").param("topic", "TIM/1"))
                 .andExpect(status().isOk());

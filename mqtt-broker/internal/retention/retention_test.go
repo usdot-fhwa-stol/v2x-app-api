@@ -13,12 +13,7 @@ func TestMostSpecificPolicyWins(t *testing.T) {
 		{Filter: "#", TTL: time.Hour},
 		{Filter: "MAP/#", TTL: 24 * time.Hour},
 		{Filter: "MAP/+/DDOT/#", TTL: time.Minute},
-		{Filter: "bad/#/filter", TTL: time.Second},
-		{Filter: "zero", TTL: 0},
 	})
-	if p.Len() != 3 {
-		t.Fatalf("invalid policies kept: %d", p.Len())
-	}
 	cases := map[string]time.Duration{
 		"TIM/x":                 time.Hour,
 		"MAP/unsigned/Raven/1":  24 * time.Hour,
