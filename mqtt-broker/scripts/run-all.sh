@@ -4,7 +4,7 @@
 #   ./mqtt-broker/scripts/run-all.sh --cleanup   # removes it at the end
 cd "$(dirname "$0")" || exit 1
 failed=()
-for s in 01-setup.sh 02-auth-acl.sh 03-certificates.sh 04-retained.sh 05-runtime.sh 06-throughput.sh; do
+for s in 01-setup.sh 02-auth-acl.sh 03-certificates.sh 04-retained.sh 05-runtime.sh 06-throughput.sh 07-regional.sh; do
     printf '\n\033[1;34m### %s\033[0m\n' "$s"
     bash "$s" || failed+=("$s")
 done

@@ -124,6 +124,58 @@ shorter. Retained messages without a policy are kept until replaced or cleared.
 With `MQTT_BROKER_PERSISTENCE=retained` (the default) retained messages survive
 restarts in `/data`; `full` keeps persistent sessions and queued messages too.
 
+## Regional wide-area publishing
+
+ETX-style regional topics carry a geohash as one topic level per character after a
+prefix (`vzimp/1/Regional` by default, 8 geohash levels):
+
+```text
+vzimp/1/Regional/{g1}/{g2}/.../{g8}/{clientType}/{clientSubtype}/{vendorId}/{messageFormat}/{messageType}
+```
+
+A sender reaches a whole area by filling the last geohash levels with `-`:
+`d/n/h/1/d/p/-/-` is the level-6 area `dnh1dp` (about 1.2 × 0.6 km), and
+`d/n/h/1/d/p/x/-` is the level-7 area `dnh1dpx` (about 150 m square). In MQTT `-` is
+only a literal, so the broker adds the clients subscribed to any cell inside the area:
+
+| Subscription | Level-6 publish `p/-/-` | Level-7 publish `p/x/-` |
+| ------------ | ----------------------- | ----------------------- |
+| One cell, `.../p/x/y/...` | yes | yes |
+| A level-7 area, `.../p/x/+/...` (for example a 3×3 grid of them) | yes | yes |
+| `.../p/+/+/...` or `vzimp/1/Regional/#` | yes (MQTT matching) | yes (MQTT matching) |
+| A cell or area outside, `.../q/...` or `.../p/z/+/...` | no | no |
+
+- **One copy per client**, on the topic as published (with its `-` levels), however
+  many of the client's subscriptions are inside the area. The rest of the topic must
+  match the subscription as usual.
+- **Publishing** needs a `PUBLISH` rule matching the topic with its `-` levels, such
+  as `vzimp/1/Regional/d/n/h/1/d/p/#` or `vzimp/1/Regional/#`. Rights to single cells
+  don't let a client publish to a whole area.
+- **Receiving** needs a `SUBSCRIBE` rule that includes any cell of the area; a `DENY`
+  rule refuses the message only if it covers the whole area. A client may also
+  subscribe to the literal `.../p/-/-/...` topics of an area it may read.
+- **Invalid topics** under the prefix are refused: each geohash level must be one
+  geohash character or `-`, `-` may only fill the trailing levels, and at least
+  `MQTT_BROKER_REGIONAL_MIN_WIDE_LEVEL` (6) characters must remain. MQTT 5 clients at
+  QoS 1 or 2 get reason code 0x90 (topic name invalid); other publishes are
+  acknowledged and dropped.
+- **Shared subscriptions** (`$share/...`) to single cells don't receive wide-area
+  messages.
+
+**Retained messages.** A retained wide-area message is sent to a new subscription to
+any cell inside its area. Each session gets it once: a client that moves and
+subscribes to new cells in the same area isn't sent it again, unless the message
+changed. After reconnecting, the client gets it once more. For large-area messages
+such as work-zone TIMs:
+
+- give each message its own topic, with a unique last level such as the TIM's packet
+  ID (`.../j2735/TIM/{packetId}`), since a topic holds one retained message, and
+  subscribe with a filter ending in `#`;
+- add a retained message policy whose TTL removes the messages when they expire, for
+  example `vzimp/1/Regional/+/+/+/+/+/+/+/+/+/+/+/+/TIM/#` (8 geohash levels, then
+  client type, subtype, vendor and format);
+- publish an empty retained message to the same topic to remove one early.
+
 ## Settings
 
 | Variable | Default | Meaning |
@@ -157,6 +209,9 @@ restarts in `/data`; `full` keeps persistent sessions and queued messages too.
 | `MQTT_BROKER_MAX_QOS` | `2` | Highest QoS granted. |
 | `MQTT_BROKER_READ_BUFFER_SIZE`, `MQTT_BROKER_WRITE_BUFFER_SIZE` | `4096` | Per-client buffers, in bytes. |
 | `MQTT_BROKER_SYS_TOPIC_INTERVAL` | `10` | Seconds between `$SYS` updates. |
+| `MQTT_BROKER_REGIONAL_PREFIXES` | `vzimp/1/Regional` | Comma-separated prefixes of regional topics; empty turns wide-area publishing off. |
+| `MQTT_BROKER_REGIONAL_GEOHASH_LEVELS` | `8` | Geohash levels after the prefix. |
+| `MQTT_BROKER_REGIONAL_MIN_WIDE_LEVEL` | `6` | Shortest area a wide-area publish may cover, in geohash characters. |
 | `MQTT_BROKER_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 | `MQTT_BROKER_LOG_FORMAT` | `json` | `json` or `text`. |
 
@@ -169,8 +224,10 @@ Port 8081 serves, without authentication:
   Docker health check);
 - `GET /metrics`: Prometheus metrics, prefixed `mqtt_broker_`: clients, subscriptions,
   retained messages, message, packet and byte counters, `auth_attempts_total{method,result}`,
-  `acl_denied_total{action}`, `retained_expired_total`, `config_reloads_total{result}`
-  and `config_version`.
+  `acl_denied_total{action}`, `retained_expired_total`, `config_reloads_total{result}`,
+  `config_version`, and for regional topics `wide_area_publishes_total`,
+  `wide_area_subscribers_added_total`, `wide_area_retained_total{result}` and
+  `regional_publishes_rejected_total`.
 
 ## Develop
 
@@ -202,7 +259,8 @@ only bash, curl and Docker. Run them from the repository root:
 | `03-certificates.sh` | TLS; pinned-certificate and common-name login; untrusted and mismatched certificates |
 | `04-retained.sh` | Retained delivery, expiry after the policy's TTL, listing and deleting through the API |
 | `05-runtime.sh` | Status, clients, disconnecting a client, rule changes on live connections, disabling a user |
-| `06-throughput.sh` | Runs [`throughput.py`](scripts/throughput.py): J2735 traffic (BSM, SPAT, MAP, TIM and more, as UPER bytes from [`scripts/j2735`](scripts/j2735)) on `v1/g32/{geohash}/{messageId}` topics at a fixed rate. Every message must arrive byte for byte; reports latency and broker counters. Pass `--help` for its options |
+| `06-throughput.sh` | Runs [`throughput.py`](scripts/throughput.py): J2735 traffic (BSM, SPAT, MAP, TIM and more, as UPER bytes from [`scripts/j2735`](scripts/j2735)) on `v1/g32/{geohash}/{messageId}` topics at a fixed rate. Every message must arrive byte for byte; reports latency and broker counters. `--wide-rate` and `--grid` add wide-area TIMs and 3×3 grid subscribers on `vzimp/1/Regional`. Pass `--help` for its options |
+| `07-regional.sh` | Runs [`regional.py`](scripts/regional.py): wide-area publishes reach 3×3 level-7 and single-cell subscribers once each, ACL rules for areas, invalid topics refused, retained wide-area messages sent once per session |
 | `cleanup.sh` | Removes everything the scripts created |
 
 `03-certificates.sh` needs the broker started with a server certificate and common-name
@@ -211,6 +269,8 @@ development certificates in `resources/mqtt-broker/certs` (`ca`, `server`, `clie
 and `rogue`, each a `.pem` and `.key`). Settings such as `API_URL`, `ADMIN_USER` and
 `CERTS_DIR` are listed in [`scripts/lib.sh`](scripts/lib.sh).
 
-The broker needs Go 1.26. Its dependencies are permissively licensed: Mochi MQTT (MIT),
+The broker needs Go 1.26. Mochi is used from a patched copy in
+[`third_party/mochi`](third_party/mochi) (see its [`PATCHES.md`](third_party/mochi/PATCHES.md)).
+Its dependencies are permissively licensed: Mochi MQTT (MIT),
 pgx (MIT), Prometheus client_golang (Apache-2.0), golang.org/x/crypto (BSD-3-Clause) and
 Pebble (BSD-3-Clause).

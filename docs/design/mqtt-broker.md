@@ -133,6 +133,33 @@ Mochi's default 24-hour cap on message expiry would also delete retained message
 the broker sets it from `MQTT_BROKER_MAX_MESSAGE_EXPIRY` (0, no cap, by default). A
 publisher's MQTT 5 message expiry interval still applies.
 
+## Regional wide-area publishing
+
+ETX lets a sender publish to a whole level-6 or level-7 geohash area by filling the
+trailing geohash levels of a `vzimp/1/Regional/...` topic with `-`. The broker routes
+these itself (`internal/regional`):
+
+- **Subscribers.** A hook keeps an index of the subscriptions MQTT matching would
+  miss: filters with a literal geohash character at level 7 or 8, grouped by their
+  level-6 area. For a wide-area publish it adds the indexed subscriptions in the area
+  whose filter intersects the area's cells, after checking each against the client's
+  current subscriptions. Mochi keys subscribers by client ID, so each client gets one
+  copy, on the published topic. With 10,000 clients each subscribed to a 3×3 grid of
+  level-7 cells, selecting the subscribers of a level-6 publish takes about 0.35 ms.
+- **Retained messages.** When a client subscribes to a cell, the hook also looks up
+  retained messages on the `-` topics of the areas around it. A per-session record of
+  the retained wide-area messages sent (topic and payload hash, cleared on disconnect)
+  keeps a moving client from receiving the same message again.
+- **Authorization.** Mochi checks each delivery against the published topic, so for
+  wide-area topics the read check accepts any `SUBSCRIBE` rule that intersects the
+  area's cells, unless a `DENY` rule covers the whole area.
+
+Mochi only offered the subscriber hook for shared subscriptions and had no hook for
+retained messages on subscribe, so the broker uses a patched copy of Mochi v2.7.9 in
+`mqtt-broker/third_party/mochi`, wired in with a `replace` directive. The patches are
+small and listed in its `PATCHES.md` (including a data race fix found while testing);
+they are meant to be offered upstream, after which the copy can go.
+
 ## Throughput and latency
 
 - Authorization reads an immutable snapshot through an atomic pointer: no locks or
