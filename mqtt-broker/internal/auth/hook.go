@@ -40,6 +40,10 @@ type Options struct {
 	// CertRequiredListeners are listener IDs on which clients must log in with
 	// a certificate.
 	CertRequiredListeners map[string]bool
+	// WideArea turns a wide-area topic name into the filter of the cells it
+	// covers (see regional.Layout.Widen). Deliveries on such topics are
+	// checked with acl.RuleSet.CanReceiveWide. Nil turns this off.
+	WideArea func(topic string) (cells string, ok bool)
 }
 
 // Metrics receives authentication and authorization events.
@@ -305,11 +309,25 @@ func (h *Hook) OnACLCheck(cl *mqtt.Client, topicName string, write bool) bool {
 		h.metrics.ACLDenied("publish")
 		return false
 	}
-	if rs.CanRead(topicName) {
+	allowed := false
+	if cells, ok := h.wideArea(topicName); ok {
+		allowed = rs.CanReceiveWide(cells)
+	} else {
+		allowed = rs.CanRead(topicName)
+	}
+	if allowed {
 		return true
 	}
 	h.metrics.ACLDenied("read")
 	return false
+}
+
+// wideArea returns the cells filter of a wide-area topic name.
+func (h *Hook) wideArea(topicName string) (string, bool) {
+	if h.opts.WideArea == nil {
+		return "", false
+	}
+	return h.opts.WideArea(topicName)
 }
 
 // session returns the client's session. A client restored from persistent

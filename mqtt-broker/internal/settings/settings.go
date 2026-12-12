@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/regional"
 )
 
 // ClientAuth says whether the TLS listener asks for client certificates.
@@ -78,6 +80,12 @@ type Settings struct {
 	WriteBufferSize        int    // MQTT_BROKER_WRITE_BUFFER_SIZE per client, default 4096
 	SysTopicInterval       int64  // MQTT_BROKER_SYS_TOPIC_INTERVAL seconds between $SYS updates, default 10
 
+	// Regional wide-area publishing (see internal/regional)
+	//   MQTT_BROKER_REGIONAL_PREFIXES: comma-separated topic prefixes, default "vzimp/1/Regional"; empty turns it off
+	//   MQTT_BROKER_REGIONAL_GEOHASH_LEVELS: geohash levels after the prefix, default 8
+	//   MQTT_BROKER_REGIONAL_MIN_WIDE_LEVEL: shortest area a wide-area publish may cover, default 6
+	Regional regional.Layout
+
 	// Logging
 	LogLevel  string // MQTT_BROKER_LOG_LEVEL: debug, info (default), warn or error
 	LogFormat string // MQTT_BROKER_LOG_FORMAT: json (default) or text
@@ -129,6 +137,12 @@ func LoadFrom(lookup func(string) (string, bool)) (*Settings, error) {
 		WriteBufferSize:        int(r.int64("MQTT_BROKER_WRITE_BUFFER_SIZE", 4096, 512, 1<<20)),
 		SysTopicInterval:       r.int64("MQTT_BROKER_SYS_TOPIC_INTERVAL", 10, 1, 3600),
 
+		Regional: regional.Layout{
+			Prefixes:      splitList(r.str("MQTT_BROKER_REGIONAL_PREFIXES", strings.Join(regional.DefaultLayout().Prefixes, ","))),
+			GeohashLevels: int(r.int64("MQTT_BROKER_REGIONAL_GEOHASH_LEVELS", int64(regional.DefaultLayout().GeohashLevels), 2, 12)),
+			MinWideLevel:  int(r.int64("MQTT_BROKER_REGIONAL_MIN_WIDE_LEVEL", int64(regional.DefaultLayout().MinWideLevel), 1, 11)),
+		},
+
 		LogLevel:  strings.ToLower(r.str("MQTT_BROKER_LOG_LEVEL", "info")),
 		LogFormat: strings.ToLower(r.str("MQTT_BROKER_LOG_FORMAT", "json")),
 	}
@@ -152,6 +166,9 @@ func LoadFrom(lookup func(string) (string, bool)) (*Settings, error) {
 	default:
 		r.errs = append(r.errs, fmt.Errorf("MQTT_BROKER_PERSISTENCE must be none, retained or full, not %q", s.Persistence))
 	}
+	if err := s.Regional.Validate(); err != nil {
+		r.errs = append(r.errs, fmt.Errorf("MQTT_BROKER_REGIONAL_*: %w", err))
+	}
 	if (s.TLSCertFile == "") != (s.TLSKeyFile == "") {
 		r.errs = append(r.errs, errors.New("set both MQTT_BROKER_TLS_CERT_FILE and MQTT_BROKER_TLS_KEY_FILE, or neither"))
 	}
@@ -164,6 +181,17 @@ func LoadFrom(lookup func(string) (string, bool)) (*Settings, error) {
 // TLSEnabled reports whether the TLS listener runs.
 func (s *Settings) TLSEnabled() bool {
 	return s.TLSAddress != "" && s.TLSCertFile != ""
+}
+
+// splitList splits a comma-separated value, dropping empty items.
+func splitList(v string) []string {
+	var out []string
+	for _, item := range strings.Split(v, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 type reader struct {

@@ -104,3 +104,32 @@ func BenchmarkCanRead(b *testing.B) {
 		rs.CanRead("TIM/unsigned/J2735/d/p/3/w/j/z/b")
 	}
 }
+
+func TestCanReceiveWide(t *testing.T) {
+	const area = "R/d/n/h/1/d/p/+/+/TIM"
+	cases := []struct {
+		name  string
+		rules []Rule
+		want  bool
+	}{
+		{"whole namespace", []Rule{{Filter: "R/#", Action: Subscribe, Allow: true}}, true},
+		{"one cell inside the area", []Rule{{Filter: "R/d/n/h/1/d/p/x/y/#", Action: Subscribe, Allow: true}}, true},
+		{"level-7 area inside", []Rule{{Filter: "R/d/n/h/1/d/p/x/+/#", Action: Subscribe, Allow: true}}, true},
+		{"cell outside the area", []Rule{{Filter: "R/d/n/h/1/d/q/x/y/#", Action: Subscribe, Allow: true}}, false},
+		{"other message type", []Rule{{Filter: "R/d/n/h/1/d/p/x/y/MAP", Action: Subscribe, Allow: true}}, false},
+		{"publish rule only", []Rule{{Filter: "R/#", Action: Publish, Allow: true}}, false},
+		{"deny over the whole area", []Rule{
+			{Filter: "R/#", Action: Subscribe, Allow: true},
+			{Filter: "R/d/n/h/1/d/p/#", Action: Subscribe, Allow: false},
+		}, false},
+		{"deny over one cell only", []Rule{
+			{Filter: "R/#", Action: Subscribe, Allow: true},
+			{Filter: "R/d/n/h/1/d/p/x/y/#", Action: Subscribe, Allow: false},
+		}, true},
+	}
+	for _, c := range cases {
+		if got := Compile(c.rules, "u", "c").CanReceiveWide(area); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}

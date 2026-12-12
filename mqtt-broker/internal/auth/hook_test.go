@@ -349,3 +349,29 @@ func TestCertificateAuthentication(t *testing.T) {
 		t.Error("client still connected after its certificate was removed")
 	}
 }
+
+func TestWideAreaDeliveryUsesCellRules(t *testing.T) {
+	rows := baseRows(t)
+	rows.Rules = append(rows.Rules,
+		snapshot.RuleRow{RoleID: 10, TopicFilter: "R/d/n/h/1/d/p/x/+/#", Action: "SUBSCRIBE", Permission: "ALLOW"})
+	wide := func(topicName string) (string, bool) {
+		if topicName == "R/d/n/h/1/d/p/-/-/TIM" {
+			return "R/d/n/h/1/d/p/+/+/TIM", true
+		}
+		return "", false
+	}
+	f := newFixture(t, Options{WideArea: wide}, rows)
+	cl := f.client("car-1", "tcp", 4)
+	if !f.hook.OnConnectAuthenticate(cl, connect("alice", "correct horse")) {
+		t.Fatal("login failed")
+	}
+	if !f.hook.OnACLCheck(cl, "R/d/n/h/1/d/p/-/-/TIM", false) {
+		t.Error("a wide-area message covering the client's cells was refused")
+	}
+	if f.hook.OnACLCheck(cl, "R/d/n/h/1/d/p/-/-/TIM", true) {
+		t.Error("publishing to the area needs a publish rule")
+	}
+	if f.hook.OnACLCheck(cl, "R/d/n/h/1/d/p/y/z/TIM", false) {
+		t.Error("ordinary topics still use the normal read check")
+	}
+}

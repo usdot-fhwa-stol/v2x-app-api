@@ -22,6 +22,7 @@ import (
 
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/auth"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/metrics"
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/regional"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/reload"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/retention"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/settings"
@@ -113,6 +114,7 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 		AnonymousRole:         s.AnonymousRole,
 		CertCNAuth:            s.TLSCNAuth,
 		CertRequiredListeners: certRequired,
+		WideArea:              s.Regional.Widen,
 	}, b.metrics, log)
 	b.auth.SetServer(server)
 	if err := server.AddHook(b.auth, nil); err != nil {
@@ -145,6 +147,16 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 	b.retention = retention.NewHook(b.retained, b.metrics.RetainedExpired)
 	if err := server.AddHook(b.retention, nil); err != nil {
 		return nil, fmt.Errorf("add retention hook: %w", err)
+	}
+
+	if s.Regional.Enabled() {
+		hook := regional.NewHook(s.Regional, b.metrics, log)
+		hook.SetServer(server)
+		if err := server.AddHook(hook, nil); err != nil {
+			return nil, fmt.Errorf("add regional hook: %w", err)
+		}
+		log.Info("regional wide-area publishing enabled", "prefixes", s.Regional.Prefixes,
+			"geohash_levels", s.Regional.GeohashLevels, "min_wide_level", s.Regional.MinWideLevel)
 	}
 
 	b.config.OnChange(func(old, cur *snapshot.Snapshot) {

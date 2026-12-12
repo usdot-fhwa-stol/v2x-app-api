@@ -165,6 +165,28 @@ func (rs *RuleSet) CanRead(filter string) bool {
 	return false
 }
 
+// CanReceiveWide reports whether the client may receive a wide-area message,
+// given the filter of the cells the message covers (its placeholder levels
+// replaced by '+'). The message applies to every cell in the area, so it is
+// allowed when an ALLOW rule includes any of them, and refused when a DENY
+// rule covers the whole area.
+func (rs *RuleSet) CanReceiveWide(cells string) bool {
+	if rs == nil {
+		return false
+	}
+	for _, d := range rs.subDeny {
+		if topic.Covers(d, cells) {
+			return false
+		}
+	}
+	for _, a := range rs.subAllow {
+		if topic.Intersects(a, cells) {
+			return true
+		}
+	}
+	return false
+}
+
 // Empty reports whether the rule set grants nothing.
 func (rs *RuleSet) Empty() bool {
 	return rs == nil || (len(rs.pubAllow) == 0 && len(rs.subAllow) == 0)

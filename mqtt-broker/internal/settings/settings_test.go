@@ -1,9 +1,12 @@
 package settings
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/regional"
 )
 
 func env(m map[string]string) func(string) (string, bool) {
@@ -65,6 +68,39 @@ func TestInvalidValuesAreReported(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q doesn't mention %s", err, want)
 		}
+	}
+}
+
+func TestRegional(t *testing.T) {
+	s, err := LoadFrom(env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(s.Regional, regional.DefaultLayout()) {
+		t.Errorf("default regional layout: %+v", s.Regional)
+	}
+
+	s, err = LoadFrom(env(map[string]string{
+		"MQTT_BROKER_REGIONAL_PREFIXES":       " vzimp/1/Regional , vzimp/1/RegionalStatic ,",
+		"MQTT_BROKER_REGIONAL_GEOHASH_LEVELS": "9",
+		"MQTT_BROKER_REGIONAL_MIN_WIDE_LEVEL": "7",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := regional.Layout{Prefixes: []string{"vzimp/1/Regional", "vzimp/1/RegionalStatic"}, GeohashLevels: 9, MinWideLevel: 7}
+	if !reflect.DeepEqual(s.Regional, want) {
+		t.Errorf("regional overrides: %+v", s.Regional)
+	}
+
+	s, err = LoadFrom(env(map[string]string{"MQTT_BROKER_REGIONAL_PREFIXES": ""}))
+	if err != nil || s.Regional.Enabled() {
+		t.Errorf("an empty prefix list must turn the feature off: %+v, %v", s.Regional, err)
+	}
+
+	_, err = LoadFrom(env(map[string]string{"MQTT_BROKER_REGIONAL_MIN_WIDE_LEVEL": "8"}))
+	if err == nil || !strings.Contains(err.Error(), "MQTT_BROKER_REGIONAL_") {
+		t.Errorf("a minimum level equal to the geohash levels must be refused, got %v", err)
 	}
 }
 

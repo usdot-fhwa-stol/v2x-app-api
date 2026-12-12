@@ -18,6 +18,10 @@ type Metrics struct {
 	aclDenied       *prometheus.CounterVec
 	retainedExpired prometheus.Counter
 	configReloads   *prometheus.CounterVec
+	widePublishes   prometheus.Counter
+	wideAdded       prometheus.Counter
+	wideRejected    prometheus.Counter
+	wideRetained    *prometheus.CounterVec
 	ConfigVersion   prometheus.Gauge
 }
 
@@ -42,12 +46,29 @@ func New(info func() *system.Info) *Metrics {
 			Namespace: namespace, Name: "config_reloads_total",
 			Help: "Configuration reloads from the database by result.",
 		}, []string{"result"}),
+		widePublishes: prometheus.NewCounter(prometheus.CounterOpts{
+			Namespace: namespace, Name: "wide_area_publishes_total",
+			Help: "Regional wide-area publishes routed to the cells in their area.",
+		}),
+		wideAdded: prometheus.NewCounter(prometheus.CounterOpts{
+			Namespace: namespace, Name: "wide_area_subscribers_added_total",
+			Help: "Subscribers added to wide-area publishes because they subscribe to a cell inside the area.",
+		}),
+		wideRejected: prometheus.NewCounter(prometheus.CounterOpts{
+			Namespace: namespace, Name: "regional_publishes_rejected_total",
+			Help: "Publishes to regional topics refused because the geohash levels were invalid.",
+		}),
+		wideRetained: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "wide_area_retained_total",
+			Help: "Retained wide-area messages added to new cell subscriptions, or skipped because the session already had them.",
+		}, []string{"result"}),
 		ConfigVersion: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace, Name: "config_version",
 			Help: "Version number of the loaded configuration (increments on each reload).",
 		}),
 	}
 	reg.MustRegister(m.authResults, m.aclDenied, m.retainedExpired, m.configReloads, m.ConfigVersion,
+		m.widePublishes, m.wideAdded, m.wideRejected, m.wideRetained,
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		&infoCollector{info: info})
 	return m
@@ -63,6 +84,21 @@ func (m *Metrics) ACLDenied(action string) { m.aclDenied.WithLabelValues(action)
 
 // RetainedExpired counts a retained message deleted by policy.
 func (m *Metrics) RetainedExpired(string) { m.retainedExpired.Inc() }
+
+// WideAreaPublish implements regional.Metrics.
+func (m *Metrics) WideAreaPublish(subscribersAdded int) {
+	m.widePublishes.Inc()
+	m.wideAdded.Add(float64(subscribersAdded))
+}
+
+// WideAreaRejected implements regional.Metrics.
+func (m *Metrics) WideAreaRejected() { m.wideRejected.Inc() }
+
+// WideAreaRetained implements regional.Metrics.
+func (m *Metrics) WideAreaRetained(added, skipped int) {
+	m.wideRetained.WithLabelValues("added").Add(float64(added))
+	m.wideRetained.WithLabelValues("skipped").Add(float64(skipped))
+}
 
 // ConfigReload counts a reload attempt.
 func (m *Metrics) ConfigReload(err error) {
