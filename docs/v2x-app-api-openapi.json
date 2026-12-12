@@ -42,8 +42,8 @@
       "description": "MQTT providers for the mobile app"
     },
     {
-      "name": "MQTT Broker Administration",
-      "description": "Manage the built-in MQTT broker\u0027s users, roles, ACL rules, client certificates and retained message policies (Admin only)"
+      "name": "V2X-MB Administration",
+      "description": "Admin-only management of users, roles, ACL rules, client certificates and retained message policies for the Vehicle-to-Everything Message Broker (V2X-MB)"
     },
     {
       "name": "Authentication",
@@ -62,8 +62,8 @@
       "description": "Authentication and authorization for Registration and Configuration endpoints"
     },
     {
-      "name": "MQTT Broker Runtime",
-      "description": "Inspect and act on the running MQTT broker: status, clients and retained messages (Admin only)"
+      "name": "V2X-MB Runtime",
+      "description": "Inspect V2X-MB status and manage connected clients and retained messages (Admin only)"
     },
     {
       "name": "TIM Configuration",
@@ -2695,7 +2695,7 @@
     "/prd/v3/admin/broker/users": {
       "get": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "List broker users",
         "operationId": "listUsers",
@@ -2733,7 +2733,7 @@
       },
       "post": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Create or replace a broker user",
         "description": "Upserts by username. Omitting password keeps the current one. Changing the password, disabling the user or changing its certificates disconnects its clients.",
@@ -2780,7 +2780,7 @@
     "/prd/v3/admin/broker/users/{username}/certificates": {
       "get": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "List a broker user\u0027s client certificates",
         "operationId": "listCertificates",
@@ -2817,7 +2817,7 @@
       },
       "post": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Pin a client certificate to a broker user",
         "description": "A client presenting this certificate on the TLS listener logs in as the user",
@@ -2894,7 +2894,7 @@
     "/prd/v3/admin/broker/trusted-cas": {
       "get": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "List trusted client CAs",
         "operationId": "listTrustedCas",
@@ -2921,7 +2921,7 @@
       },
       "post": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Create or replace a trusted client CA",
         "description": "Upserts by name. With MQTT_BROKER_TLS_CN_AUTH\u003dtrue on the broker, a client certificate this CA issued logs in as the broker user named by its common name.",
@@ -2978,7 +2978,7 @@
     "/prd/v3/admin/broker/roles": {
       "get": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "List broker roles",
         "operationId": "listRoles",
@@ -3005,7 +3005,7 @@
       },
       "post": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Create or replace a broker role",
         "description": "Upserts by name; the rules replace the role\u0027s current rules. A matching DENY rule wins over any ALLOW rule, and topics no rule allows are denied. Connected clients get the new rules on their next publish or delivery.",
@@ -3052,7 +3052,7 @@
     "/prd/v3/admin/broker/retained-policies": {
       "get": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "List retained message policies",
         "operationId": "listRetainedPolicies",
@@ -3079,7 +3079,7 @@
       },
       "post": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Create or replace a retained message policy",
         "description": "Upserts by topic filter. Retained messages on matching topics are deleted ttlSeconds after they were published, including messages already retained. When several filters match a topic, the most specific one applies.",
@@ -3126,7 +3126,7 @@
     "/prd/v3/admin/broker/reload": {
       "post": {
         "tags": [
-          "MQTT Broker Runtime"
+          "V2X-MB Runtime"
         ],
         "summary": "Reload broker configuration",
         "description": "Makes the broker reload its configuration from the database now. Not normally needed: the broker reloads by itself within a second of every change.",
@@ -4607,7 +4607,7 @@
     "/prd/v3/admin/broker/users/{username}": {
       "get": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Get a broker user",
         "operationId": "getUser",
@@ -4642,7 +4642,7 @@
       },
       "delete": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Delete a broker user",
         "description": "Also deletes its client certificates and disconnects its clients",
@@ -4672,7 +4672,7 @@
     "/prd/v3/admin/broker/status": {
       "get": {
         "tags": [
-          "MQTT Broker Runtime"
+          "V2X-MB Runtime"
         ],
         "summary": "Get broker status",
         "description": "Version, uptime, client and message counters, and the loaded configuration version",
@@ -4719,7 +4719,7 @@
     "/prd/v3/admin/broker/roles/{name}": {
       "get": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Get a broker role",
         "operationId": "getRole",
@@ -4754,7 +4754,7 @@
       },
       "delete": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Delete a broker role",
         "operationId": "deleteRole",
@@ -4786,7 +4786,7 @@
     "/prd/v3/admin/broker/retained-messages": {
       "get": {
         "tags": [
-          "MQTT Broker Runtime"
+          "V2X-MB Runtime"
         ],
         "summary": "List retained messages",
         "description": "Retained messages on topics matching the filter, sorted by topic, with when a retained message policy will delete them",
@@ -4874,7 +4874,7 @@
       },
       "delete": {
         "tags": [
-          "MQTT Broker Runtime"
+          "V2X-MB Runtime"
         ],
         "summary": "Delete a retained message",
         "operationId": "deleteRetainedMessage",
@@ -4917,7 +4917,7 @@
     "/prd/v3/admin/broker/clients": {
       "get": {
         "tags": [
-          "MQTT Broker Runtime"
+          "V2X-MB Runtime"
         ],
         "summary": "List broker clients",
         "description": "Connected clients and persistent sessions whose client is disconnected, sorted by client ID",
@@ -4995,7 +4995,7 @@
     "/prd/v3/admin/broker/clients/{clientId}": {
       "get": {
         "tags": [
-          "MQTT Broker Runtime"
+          "V2X-MB Runtime"
         ],
         "summary": "Get a broker client",
         "description": "Includes the client\u0027s subscriptions",
@@ -5060,7 +5060,7 @@
       },
       "delete": {
         "tags": [
-          "MQTT Broker Runtime"
+          "V2X-MB Runtime"
         ],
         "summary": "Disconnect a broker client",
         "description": "Disconnects the client and discards its session. The client may reconnect if its credentials still allow it.",
@@ -6461,7 +6461,7 @@
     "/prd/v3/admin/broker/users/{username}/password": {
       "delete": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Remove a broker user\u0027s password",
         "description": "The user can then log in only with a client certificate",
@@ -6498,7 +6498,7 @@
     "/prd/v3/admin/broker/users/{username}/certificates/{fingerprint}": {
       "delete": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Unpin a client certificate",
         "description": "Disconnects clients that logged in with it",
@@ -6537,7 +6537,7 @@
     "/prd/v3/admin/broker/trusted-cas/{name}": {
       "delete": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Delete a trusted client CA",
         "operationId": "deleteTrustedCa",
@@ -6566,7 +6566,7 @@
     "/prd/v3/admin/broker/retained-policies/{id}": {
       "delete": {
         "tags": [
-          "MQTT Broker Administration"
+          "V2X-MB Administration"
         ],
         "summary": "Delete a retained message policy",
         "description": "Retained messages it covered are kept until another policy applies or they are replaced",

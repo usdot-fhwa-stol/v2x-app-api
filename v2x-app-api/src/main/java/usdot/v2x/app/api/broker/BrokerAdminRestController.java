@@ -34,7 +34,7 @@ import usdot.v2x.app.api.models.dto.broker.BrokerUserResponse;
 import usdot.v2x.app.api.utils.SecurityContextUtils;
 
 /**
- * Admin endpoints for the built-in MQTT broker's configuration: roles and ACL
+ * Admin endpoints for V2X-MB configuration: roles and ACL
  * rules, users, client certificates, trusted client CAs and retained message
  * policies. POST upserts a record. Changes reach the running broker within a
  * second, through Postgres notifications.
@@ -43,7 +43,7 @@ import usdot.v2x.app.api.utils.SecurityContextUtils;
 @RequestMapping(path = "/prd/v3/admin/broker", produces = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasRole('ROLE_ADMIN')")
 @RequiredArgsConstructor
-@Tag(name = "MQTT Broker Administration", description = "Manage the built-in MQTT broker's users, roles, ACL rules, client certificates and retained message policies (Admin only)")
+@Tag(name = "V2X-MB Administration", description = "Admin-only management of users, roles, ACL rules, client certificates and retained message policies for the Vehicle-to-Everything Message Broker (V2X-MB)")
 public class BrokerAdminRestController {
 
     private final BrokerAdminService adminService;

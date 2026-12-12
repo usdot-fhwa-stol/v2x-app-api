@@ -373,7 +373,7 @@ dropdb mqtt_publish_settings_test
 
 ## 012_add_mqtt_broker.sql
 
-Creates the configuration tables of the built-in MQTT broker
+Creates the V2X-MB configuration tables
 ([`mqtt-broker/`](../../../mqtt-broker/README.md)). The admin API
 (`/prd/v3/admin/broker/**`) writes them; the broker reads them.
 

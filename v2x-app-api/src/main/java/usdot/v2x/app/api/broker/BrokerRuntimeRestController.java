@@ -27,7 +27,7 @@ import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerStatus;
 import usdot.v2x.app.api.utils.SecurityContextUtils;
 
 /**
- * Admin endpoints for the running MQTT broker: status, connected clients and
+ * Admin endpoints for V2X-MB status, connected clients and
  * retained messages. Passed through to the broker's internal admin API.
  */
 @Slf4j
@@ -35,7 +35,7 @@ import usdot.v2x.app.api.utils.SecurityContextUtils;
 @RequestMapping(path = "/prd/v3/admin/broker", produces = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasRole('ROLE_ADMIN')")
 @RequiredArgsConstructor
-@Tag(name = "MQTT Broker Runtime", description = "Inspect and act on the running MQTT broker: status, clients and retained messages (Admin only)")
+@Tag(name = "V2X-MB Runtime", description = "Inspect V2X-MB status and manage connected clients and retained messages (Admin only)")
 @ApiResponses({
         @ApiResponse(responseCode = "502", description = "The broker answered with an error"),
         @ApiResponse(responseCode = "503", description = "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"),

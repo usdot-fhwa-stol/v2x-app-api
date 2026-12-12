@@ -169,7 +169,7 @@ provider:
   rest-proxy:
     timeout: ${PROVIDER_REST_PROXY_TIMEOUT:30s}
 
-# Built-in MQTT broker (mqtt-broker/). Its configuration lives in the mqtt_broker_*
+# V2X-MB (mqtt-broker/). Its configuration lives in the mqtt_broker_*
 # tables; runtime actions (clients, retained messages, status) go to its internal admin API.
 mqtt-broker:
   admin-url: ${MQTT_BROKER_ADMIN_URL:http://mqtt-broker:8081}
