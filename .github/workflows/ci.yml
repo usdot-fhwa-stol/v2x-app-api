@@ -41,3 +41,31 @@ jobs:
           cache: 'gradle'
           cache-dependency-path: kafka-producer/**/build.gradle
       - run: cd ./kafka-producer && ./gradlew build --no-daemon
+
+  mqtt-broker-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./mqtt-broker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: mqtt-broker/go.mod
+          cache-dependency-path: mqtt-broker/go.sum
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  mqtt-broker-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: "{{defaultContext}}:mqtt-broker"
+          cache-from: type=gha,scope=mqtt-broker
+          cache-to: type=gha,mode=max,scope=mqtt-broker

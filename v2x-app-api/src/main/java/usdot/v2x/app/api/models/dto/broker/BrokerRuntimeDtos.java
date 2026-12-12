@@ -1,0 +1,93 @@
+package usdot.v2x.app.api.models.dto.broker;
+
+import java.time.Instant;
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+/**
+ * Runtime views of the MQTT broker, as returned by its internal admin API and
+ * passed through by v2x-app-api.
+ */
+public final class BrokerRuntimeDtos {
+
+    private BrokerRuntimeDtos() {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "MQTT broker status and counters since it started")
+    public record BrokerStatus(
+            String version,
+            Instant startedAt,
+            long uptimeSeconds,
+            long clientsConnected,
+            @Schema(description = "Persistent sessions whose client is disconnected") long clientsDisconnected,
+            @Schema(description = "Most clients connected at once since start") long clientsMaximum,
+            long subscriptions,
+            long retainedMessages,
+            @Schema(description = "Retained messages a retained message policy will delete") long retainedMessagesWithExpiry,
+            long inflightMessages,
+            long messagesReceived,
+            long messagesSent,
+            @Schema(description = "Messages dropped because a subscriber was too slow") long messagesDropped,
+            long bytesReceived,
+            long bytesSent,
+            @Schema(description = "Increments every time the broker reloads its configuration") long configVersion,
+            Instant configLoadedAt,
+            List<String> listeners) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "A subscription of a broker client")
+    public record BrokerSubscription(String filter, int qos) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "A broker client: connected, or a persistent session whose client is disconnected")
+    public record BrokerClient(
+            String clientId,
+            String username,
+            @Schema(description = "password, certificate, anonymous, or restored (a persistent session restored after a broker restart)") String authMethod,
+            boolean connected,
+            Instant connectedAt,
+            Instant disconnectedAt,
+            String remoteAddress,
+            @Schema(description = "tcp, tls or ws") String listener,
+            @Schema(description = "3 (MQTT 3.1), 4 (MQTT 3.1.1) or 5 (MQTT 5)") int protocolVersion,
+            boolean cleanSession,
+            int subscriptionCount,
+            int inflightMessages,
+            @Schema(description = "Only when fetching a single client") List<BrokerSubscription> subscriptions) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "Broker clients, sorted by client ID")
+    public record BrokerClientList(List<BrokerClient> clients, int total, boolean truncated) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "A retained message")
+    public record BrokerRetainedMessage(
+            String topic,
+            int payloadSize,
+            int qos,
+            Instant publishedAt,
+            @Schema(description = "When a retained message policy deletes it; absent when no policy applies") Instant expiresAt,
+            @Schema(description = "Base64 payload, only with includePayload=true") String payloadBase64) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "Retained messages, sorted by topic")
+    public record BrokerRetainedMessageList(List<BrokerRetainedMessage> messages, int total, boolean truncated) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "Result of a configuration reload")
+    public record BrokerReloadResult(long configVersion) {
+    }
+}

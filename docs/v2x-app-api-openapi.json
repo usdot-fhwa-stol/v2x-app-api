@@ -42,6 +42,10 @@
       "description": "MQTT providers for the mobile app"
     },
     {
+      "name": "MQTT Broker Administration",
+      "description": "Manage the built-in MQTT broker\u0027s users, roles, ACL rules, client certificates and retained message policies (Admin only)"
+    },
+    {
       "name": "Authentication",
       "description": "Authentication and authorization for Registration and Deposit endpoints"
     },
@@ -56,6 +60,10 @@
     {
       "name": "Authentication",
       "description": "Authentication and authorization for Registration and Configuration endpoints"
+    },
+    {
+      "name": "MQTT Broker Runtime",
+      "description": "Inspect and act on the running MQTT broker: status, clients and retained messages (Admin only)"
     },
     {
       "name": "TIM Configuration",
@@ -85,7 +93,7 @@
           "Providers"
         ],
         "summary": "Call a provider REST endpoint",
-        "description": "Forwards the request to the provider's configured REST endpoint with the server-held credentials for the caller's role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
+        "description": "Forwards the request to the provider\u0027s configured REST endpoint with the server-held credentials for the caller\u0027s role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
         "operationId": "proxy",
         "parameters": [
           {
@@ -141,7 +149,7 @@
             }
           },
           "403": {
-            "description": "Endpoint not available to the caller's role",
+            "description": "Endpoint not available to the caller\u0027s role",
             "content": {
               "*/*": {
                 "schema": {
@@ -174,7 +182,7 @@
             }
           },
           "502": {
-            "description": "Upstream unreachable, or it rejected the server's credentials",
+            "description": "Upstream unreachable, or it rejected the server\u0027s credentials",
             "content": {
               "*/*": {
                 "schema": {
@@ -185,7 +193,7 @@
             }
           },
           "503": {
-            "description": "The credential encryption key is missing or doesn't match",
+            "description": "The credential encryption key is missing or doesn\u0027t match",
             "content": {
               "*/*": {
                 "schema": {
@@ -218,7 +226,7 @@
           "Providers"
         ],
         "summary": "Call a provider REST endpoint",
-        "description": "Forwards the request to the provider's configured REST endpoint with the server-held credentials for the caller's role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
+        "description": "Forwards the request to the provider\u0027s configured REST endpoint with the server-held credentials for the caller\u0027s role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
         "operationId": "proxy_2",
         "parameters": [
           {
@@ -274,7 +282,7 @@
             }
           },
           "403": {
-            "description": "Endpoint not available to the caller's role",
+            "description": "Endpoint not available to the caller\u0027s role",
             "content": {
               "*/*": {
                 "schema": {
@@ -307,7 +315,7 @@
             }
           },
           "502": {
-            "description": "Upstream unreachable, or it rejected the server's credentials",
+            "description": "Upstream unreachable, or it rejected the server\u0027s credentials",
             "content": {
               "*/*": {
                 "schema": {
@@ -318,7 +326,7 @@
             }
           },
           "503": {
-            "description": "The credential encryption key is missing or doesn't match",
+            "description": "The credential encryption key is missing or doesn\u0027t match",
             "content": {
               "*/*": {
                 "schema": {
@@ -351,7 +359,7 @@
           "Providers"
         ],
         "summary": "Call a provider REST endpoint",
-        "description": "Forwards the request to the provider's configured REST endpoint with the server-held credentials for the caller's role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
+        "description": "Forwards the request to the provider\u0027s configured REST endpoint with the server-held credentials for the caller\u0027s role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
         "operationId": "proxy_1",
         "parameters": [
           {
@@ -407,7 +415,7 @@
             }
           },
           "403": {
-            "description": "Endpoint not available to the caller's role",
+            "description": "Endpoint not available to the caller\u0027s role",
             "content": {
               "*/*": {
                 "schema": {
@@ -440,7 +448,7 @@
             }
           },
           "502": {
-            "description": "Upstream unreachable, or it rejected the server's credentials",
+            "description": "Upstream unreachable, or it rejected the server\u0027s credentials",
             "content": {
               "*/*": {
                 "schema": {
@@ -451,7 +459,7 @@
             }
           },
           "503": {
-            "description": "The credential encryption key is missing or doesn't match",
+            "description": "The credential encryption key is missing or doesn\u0027t match",
             "content": {
               "*/*": {
                 "schema": {
@@ -484,7 +492,7 @@
           "Providers"
         ],
         "summary": "Call a provider REST endpoint",
-        "description": "Forwards the request to the provider's configured REST endpoint with the server-held credentials for the caller's role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
+        "description": "Forwards the request to the provider\u0027s configured REST endpoint with the server-held credentials for the caller\u0027s role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
         "operationId": "proxy_3",
         "parameters": [
           {
@@ -540,7 +548,7 @@
             }
           },
           "403": {
-            "description": "Endpoint not available to the caller's role",
+            "description": "Endpoint not available to the caller\u0027s role",
             "content": {
               "*/*": {
                 "schema": {
@@ -573,7 +581,7 @@
             }
           },
           "502": {
-            "description": "Upstream unreachable, or it rejected the server's credentials",
+            "description": "Upstream unreachable, or it rejected the server\u0027s credentials",
             "content": {
               "*/*": {
                 "schema": {
@@ -584,7 +592,7 @@
             }
           },
           "503": {
-            "description": "The credential encryption key is missing or doesn't match",
+            "description": "The credential encryption key is missing or doesn\u0027t match",
             "content": {
               "*/*": {
                 "schema": {
@@ -617,7 +625,7 @@
           "Providers"
         ],
         "summary": "Call a provider REST endpoint",
-        "description": "Forwards the request to the provider's configured REST endpoint with the server-held credentials for the caller's role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
+        "description": "Forwards the request to the provider\u0027s configured REST endpoint with the server-held credentials for the caller\u0027s role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
         "operationId": "proxy_5",
         "parameters": [
           {
@@ -673,7 +681,7 @@
             }
           },
           "403": {
-            "description": "Endpoint not available to the caller's role",
+            "description": "Endpoint not available to the caller\u0027s role",
             "content": {
               "*/*": {
                 "schema": {
@@ -706,7 +714,7 @@
             }
           },
           "502": {
-            "description": "Upstream unreachable, or it rejected the server's credentials",
+            "description": "Upstream unreachable, or it rejected the server\u0027s credentials",
             "content": {
               "*/*": {
                 "schema": {
@@ -717,7 +725,7 @@
             }
           },
           "503": {
-            "description": "The credential encryption key is missing or doesn't match",
+            "description": "The credential encryption key is missing or doesn\u0027t match",
             "content": {
               "*/*": {
                 "schema": {
@@ -750,7 +758,7 @@
           "Providers"
         ],
         "summary": "Call a provider REST endpoint",
-        "description": "Forwards the request to the provider's configured REST endpoint with the server-held credentials for the caller's role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
+        "description": "Forwards the request to the provider\u0027s configured REST endpoint with the server-held credentials for the caller\u0027s role. Only endpoints listed for the provider in GET /prd/v3/providers can be called, with their listed methods. Any path after the endpoint name and the query string are appended to the upstream path.",
         "operationId": "proxy_4",
         "parameters": [
           {
@@ -806,7 +814,7 @@
             }
           },
           "403": {
-            "description": "Endpoint not available to the caller's role",
+            "description": "Endpoint not available to the caller\u0027s role",
             "content": {
               "*/*": {
                 "schema": {
@@ -839,7 +847,7 @@
             }
           },
           "502": {
-            "description": "Upstream unreachable, or it rejected the server's credentials",
+            "description": "Upstream unreachable, or it rejected the server\u0027s credentials",
             "content": {
               "*/*": {
                 "schema": {
@@ -850,7 +858,7 @@
             }
           },
           "503": {
-            "description": "The credential encryption key is missing or doesn't match",
+            "description": "The credential encryption key is missing or doesn\u0027t match",
             "content": {
               "*/*": {
                 "schema": {
@@ -1181,7 +1189,7 @@
             }
           },
           "400": {
-            "description": "Empty list, duplicate value, or a value that isn't a literal topic level",
+            "description": "Empty list, duplicate value, or a value that isn\u0027t a literal topic level",
             "content": {
               "application/json": {
                 "schema": {
@@ -1328,7 +1336,7 @@
           "Provider Administration"
         ],
         "summary": "Create or replace the topic for one message type and direction",
-        "description": "Sets the topic template, payload format (omit for the provider's) and payload encoding (BINARY or HEX, default BINARY). The topic must resolve with the provider's topic variables, a publish topic must be a single topic, and the topic must be allowed by an active ACL rule (not checked for ETX).",
+        "description": "Sets the topic template, payload format (omit for the provider\u0027s) and payload encoding (BINARY or HEX, default BINARY). The topic must resolve with the provider\u0027s topic variables, a publish topic must be a single topic, and the topic must be allowed by an active ACL rule (not checked for ETX).",
         "operationId": "upsertMessageTopic",
         "parameters": [
           {
@@ -1383,7 +1391,7 @@
             }
           },
           "400": {
-            "description": "Invalid direction, message type, topic, payload format or encoding, or the topic isn't allowed by any ACL rule",
+            "description": "Invalid direction, message type, topic, payload format or encoding, or the topic isn\u0027t allowed by any ACL rule",
             "content": {
               "application/json": {
                 "schema": {
@@ -1462,8 +1470,8 @@
         "tags": [
           "Provider Administration"
         ],
-        "summary": "Get one role's credential set",
-        "description": "Secrets are masked unless reveal=true, which returns plaintext and writes an audit log entry (admin, provider, role, time; never the value).",
+        "summary": "Get one role\u0027s credential set",
+        "description": "Secrets are masked unless reveal\u003dtrue, which returns plaintext and writes an audit log entry (admin, provider, role, time; never the value).",
         "operationId": "get",
         "parameters": [
           {
@@ -1515,7 +1523,7 @@
             }
           },
           "503": {
-            "description": "Reveal requested but the encryption key is missing or doesn't match",
+            "description": "Reveal requested but the encryption key is missing or doesn\u0027t match",
             "content": {
               "application/json": {
                 "schema": {
@@ -1535,7 +1543,7 @@
         "tags": [
           "Provider Administration"
         ],
-        "summary": "Set or rotate one role's credential set",
+        "summary": "Set or rotate one role\u0027s credential set",
         "description": "Replaces the whole set; omitted fields are cleared. Secrets are stored encrypted.",
         "operationId": "set",
         "parameters": [
@@ -1618,7 +1626,7 @@
         "tags": [
           "Provider Administration"
         ],
-        "summary": "Delete one role's credential set",
+        "summary": "Delete one role\u0027s credential set",
         "operationId": "delete",
         "parameters": [
           {
@@ -2276,7 +2284,7 @@
           "Providers"
         ],
         "summary": "Connect an ETX device",
-        "description": "Reports the device's location and network and returns the MQTT URL to connect to. Same body and behavior as POST /prd/v2/connection.",
+        "description": "Reports the device\u0027s location and network and returns the MQTT URL to connect to. Same body and behavior as POST /prd/v2/connection.",
         "operationId": "connectEtxDevice",
         "parameters": [
           {
@@ -2435,7 +2443,7 @@
           "Provider Administration"
         ],
         "summary": "Create or replace a REST proxy endpoint",
-        "description": "Upserts by name. The path is relative to the provider's REST base URL.",
+        "description": "Upserts by name. The path is relative to the provider\u0027s REST base URL.",
         "operationId": "upsertRestEndpoint",
         "parameters": [
           {
@@ -2584,7 +2592,7 @@
         "tags": [
           "Provider Administration"
         ],
-        "summary": "List a provider's ACL rules",
+        "summary": "List a provider\u0027s ACL rules",
         "description": "Topic templates are shown as stored, with variables unresolved",
         "operationId": "listRules",
         "parameters": [
@@ -2623,7 +2631,7 @@
           "Provider Administration"
         ],
         "summary": "Create or replace an ACL rule",
-        "description": "Upserts by name. Templates, geohash settings and the subscribe limit are validated against the provider's effective topic variables.",
+        "description": "Upserts by name. Templates, geohash settings and the subscribe limit are validated against the provider\u0027s effective topic variables.",
         "operationId": "upsertRule",
         "parameters": [
           {
@@ -2672,6 +2680,484 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AclRuleResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/users": {
+      "get": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "List broker users",
+        "operationId": "listUsers",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "description": "Only users with this role",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerUserResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Create or replace a broker user",
+        "description": "Upserts by username. Omitting password keeps the current one. Changing the password, disabling the user or changing its certificates disconnects its clients.",
+        "operationId": "upsertUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "User saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerUserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid username or password, or unknown role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerUserResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/users/{username}/certificates": {
+      "get": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "List a broker user\u0027s client certificates",
+        "operationId": "listCertificates",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerCertificateResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Pin a client certificate to a broker user",
+        "description": "A client presenting this certificate on the TLS listener logs in as the user",
+        "operationId": "addCertificate",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerCertificateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Certificate pinned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerCertificateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a single valid, unexpired PEM certificate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerCertificateResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerCertificateResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Certificate already pinned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerCertificateResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/trusted-cas": {
+      "get": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "List trusted client CAs",
+        "operationId": "listTrustedCas",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerTrustedCaResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Create or replace a trusted client CA",
+        "description": "Upserts by name. With MQTT_BROKER_TLS_CN_AUTH\u003dtrue on the broker, a client certificate this CA issued logs in as the broker user named by its common name.",
+        "operationId": "upsertTrustedCa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerTrustedCaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "CA saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerTrustedCaResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a single valid, unexpired CA certificate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerTrustedCaResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Certificate already trusted under another name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerTrustedCaResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/roles": {
+      "get": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "List broker roles",
+        "operationId": "listRoles",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerRoleResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Create or replace a broker role",
+        "description": "Upserts by name; the rules replace the role\u0027s current rules. A matching DENY rule wins over any ALLOW rule, and topics no rule allows are denied. Connected clients get the new rules on their next publish or delivery.",
+        "operationId": "upsertRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Role saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRoleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name or rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRoleResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/retained-policies": {
+      "get": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "List retained message policies",
+        "operationId": "listRetainedPolicies",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerRetainedPolicyResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Create or replace a retained message policy",
+        "description": "Upserts by topic filter. Retained messages on matching topics are deleted ttlSeconds after they were published, including messages already retained. When several filters match a topic, the most specific one applies.",
+        "operationId": "upsertRetainedPolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerRetainedPolicyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Policy saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedPolicyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid topic filter or ttlSeconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedPolicyResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/reload": {
+      "post": {
+        "tags": [
+          "MQTT Broker Runtime"
+        ],
+        "summary": "Reload broker configuration",
+        "description": "Makes the broker reload its configuration from the database now. Not normally needed: the broker reloads by itself within a second of every change.",
+        "operationId": "reload",
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerReloadResult"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn\u0027t set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerReloadResult"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn\u0027t answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerReloadResult"
                 }
               }
             }
@@ -2889,7 +3375,7 @@
           "Deposit"
         ],
         "summary": "Deposit V2X Message",
-        "description": "Deposits V2X message data to the database. This endpoint is used to deploy V2X messages (TIM, MAP, etc.) with geospatial information. The configuration must include geofence overrides to define the deployment area. Vendor ID is automatically determined from the user's JWT token based on their role.",
+        "description": "Deposits V2X message data to the database. This endpoint is used to deploy V2X messages (TIM, MAP, etc.) with geospatial information. The configuration must include geofence overrides to define the deployment area. Vendor ID is automatically determined from the user\u0027s JWT token based on their role.",
         "operationId": "deposit",
         "requestBody": {
           "description": "Configuration data to deposit",
@@ -3068,7 +3554,7 @@
           "Deposit"
         ],
         "summary": "Preview geohashes for a V2X message",
-        "description": "Returns the geohashes that would be selected if the provided message were deposited, without creating a deployment. Useful for validating coverage before committing a deposit. By default the response is computed without a database round-trip (fastest path). Pass `check_conflicts=true` to apply the same collision-avoidance logic used during deposit.",
+        "description": "Returns the geohashes that would be selected if the provided message were deposited, without creating a deployment. Useful for validating coverage before committing a deposit. By default the response is computed without a database round-trip (fastest path). Pass `check_conflicts\u003dtrue` to apply the same collision-avoidance logic used during deposit.",
         "operationId": "previewGeofenceGeohashes",
         "parameters": [
           {
@@ -3763,8 +4249,8 @@
         "tags": [
           "Providers"
         ],
-        "summary": "Get a provider's message topics",
-        "description": "For each J2735 message type the caller may publish or subscribe to: the topic with {name} variables resolved, the payload format, and the payload encoding (BINARY bytes or a HEX string). The app replaces '@' with the geohash path and, for subscriptions, expands '|' alternatives. For providers other than ETX, only topics allowed by the caller's ACL rules are listed.",
+        "summary": "Get a provider\u0027s message topics",
+        "description": "For each J2735 message type the caller may publish or subscribe to: the topic with {name} variables resolved, the payload format, and the payload encoding (BINARY bytes or a HEX string). The app replaces \u0027@\u0027 with the geohash path and, for subscriptions, expands \u0027|\u0027 alternatives. For providers other than ETX, only topics allowed by the caller\u0027s ACL rules are listed.",
         "operationId": "getMessageTopics",
         "parameters": [
           {
@@ -3799,7 +4285,7 @@
             }
           },
           "503": {
-            "description": "A stored rule or message topic can't be resolved; an administrator must fix it",
+            "description": "A stored rule or message topic can\u0027t be resolved; an administrator must fix it",
             "content": {
               "application/json": {
                 "schema": {
@@ -3822,7 +4308,7 @@
           "Providers"
         ],
         "summary": "Get MQTT credentials",
-        "description": "Returns the MQTT credentials for the caller's role, chosen in the order ADMIN -> DEPOSITOR -> USER starting from the caller's highest role. REST credentials are never returned. Sent with Cache-Control: no-store.",
+        "description": "Returns the MQTT credentials for the caller\u0027s role, chosen in the order ADMIN -\u003e DEPOSITOR -\u003e USER starting from the caller\u0027s highest role. REST credentials are never returned. Sent with Cache-Control: no-store.",
         "operationId": "getCredentials",
         "parameters": [
           {
@@ -3857,7 +4343,7 @@
             }
           },
           "503": {
-            "description": "The encryption key is missing or doesn't match",
+            "description": "The encryption key is missing or doesn\u0027t match",
             "content": {
               "application/json": {
                 "schema": {
@@ -3879,8 +4365,8 @@
         "tags": [
           "Providers"
         ],
-        "summary": "Get a provider's ACL rules",
-        "description": "For ETX, the same result as GET /prd/v2/acl-rules. For other providers, the rules that apply to the caller's role in the ETX format plus geohash settings, with {name} variables resolved; the app expands '@'.",
+        "summary": "Get a provider\u0027s ACL rules",
+        "description": "For ETX, the same result as GET /prd/v2/acl-rules. For other providers, the rules that apply to the caller\u0027s role in the ETX format plus geohash settings, with {name} variables resolved; the app expands \u0027@\u0027.",
         "operationId": "getAclRules",
         "parameters": [
           {
@@ -3915,7 +4401,7 @@
             }
           },
           "503": {
-            "description": "A stored rule can't be resolved; an administrator must fix it",
+            "description": "A stored rule can\u0027t be resolved; an administrator must fix it",
             "content": {
               "application/json": {
                 "schema": {
@@ -4083,7 +4569,7 @@
         "tags": [
           "Provider Administration"
         ],
-        "summary": "List a provider's credential sets",
+        "summary": "List a provider\u0027s credential sets",
         "description": "One entry per role that has a set. Secrets are masked.",
         "operationId": "list",
         "parameters": [
@@ -4109,6 +4595,498 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/users/{username}": {
+      "get": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Get a broker user",
+        "operationId": "getUser",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "obu-1234"
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerUserResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Delete a broker user",
+        "description": "Also deletes its client certificates and disconnects its clients",
+        "operationId": "deleteUser",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "User not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/status": {
+      "get": {
+        "tags": [
+          "MQTT Broker Runtime"
+        ],
+        "summary": "Get broker status",
+        "description": "Version, uptime, client and message counters, and the loaded configuration version",
+        "operationId": "status",
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerStatus"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn\u0027t set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerStatus"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn\u0027t answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/roles/{name}": {
+      "get": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Get a broker role",
+        "operationId": "getRole",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "vehicle"
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Role not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRoleResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Delete a broker role",
+        "operationId": "deleteRole",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Role not found"
+          },
+          "409": {
+            "description": "Users still have the role"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/retained-messages": {
+      "get": {
+        "tags": [
+          "MQTT Broker Runtime"
+        ],
+        "summary": "List retained messages",
+        "description": "Retained messages on topics matching the filter, sorted by topic, with when a retained message policy will delete them",
+        "operationId": "retainedMessages",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "MQTT topic filter",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "#"
+            },
+            "example": "TIM/#"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Most messages to return (1-10000, default 100)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "includePayload",
+            "in": "query",
+            "description": "Include each payload, base64-encoded",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn\u0027t set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn\u0027t answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "MQTT Broker Runtime"
+        ],
+        "summary": "Delete a retained message",
+        "operationId": "deleteRetainedMessage",
+        "parameters": [
+          {
+            "name": "topic",
+            "in": "query",
+            "description": "Topic of the retained message",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "TIM/unsigned/J2735/1"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Missing topic, or topic has wildcards"
+          },
+          "404": {
+            "description": "No retained message on that topic"
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn\u0027t set"
+          },
+          "504": {
+            "description": "The broker didn\u0027t answer in time"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/clients": {
+      "get": {
+        "tags": [
+          "MQTT Broker Runtime"
+        ],
+        "summary": "List broker clients",
+        "description": "Connected clients and persistent sessions whose client is disconnected, sorted by client ID",
+        "operationId": "clients",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "description": "Only clients logged in as this broker user",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Most clients to return (1-10000, default 100)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClientList"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn\u0027t set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClientList"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn\u0027t answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClientList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClientList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/clients/{clientId}": {
+      "get": {
+        "tags": [
+          "MQTT Broker Runtime"
+        ],
+        "summary": "Get a broker client",
+        "description": "Includes the client\u0027s subscriptions",
+        "operationId": "client",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn\u0027t set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn\u0027t answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "MQTT Broker Runtime"
+        ],
+        "summary": "Disconnect a broker client",
+        "description": "Disconnects the client and discards its session. The client may reconnect if its credentials still allow it.",
+        "operationId": "disconnect",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn\u0027t set"
+          },
+          "504": {
+            "description": "The broker didn\u0027t answer in time"
+          },
+          "404": {
+            "description": "Client not found"
           }
         },
         "security": [
@@ -5480,6 +6458,142 @@
         ]
       }
     },
+    "/prd/v3/admin/broker/users/{username}/password": {
+      "delete": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Remove a broker user\u0027s password",
+        "description": "The user can then log in only with a client certificate",
+        "operationId": "clearPassword",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerUserResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/users/{username}/certificates/{fingerprint}": {
+      "delete": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Unpin a client certificate",
+        "description": "Disconnects clients that logged in with it",
+        "operationId": "deleteCertificate",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fingerprint",
+            "in": "path",
+            "description": "SHA-256 fingerprint in hex",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "User not found, or certificate not pinned to it"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/trusted-cas/{name}": {
+      "delete": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Delete a trusted client CA",
+        "operationId": "deleteTrustedCa",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "CA not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/retained-policies/{id}": {
+      "delete": {
+        "tags": [
+          "MQTT Broker Administration"
+        ],
+        "summary": "Delete a retained message policy",
+        "description": "Retained messages it covered are kept until another policy applies or they are replaced",
+        "operationId": "deleteRetainedPolicy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Policy not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v2/admin/user-limits/user/{username}/vendor/{vendorId}": {
       "delete": {
         "tags": [
@@ -5587,7 +6701,7 @@
           },
           "values": {
             "type": "array",
-            "description": "Values the API substitutes, joined with '|' when there are several",
+            "description": "Values the API substitutes, joined with \u0027|\u0027 when there are several",
             "example": [
               "DDOT",
               "Raven"
@@ -5619,12 +6733,12 @@
         "properties": {
           "topic": {
             "type": "string",
-            "description": "Topic template, same syntax as ACL topics: '@' for the geohash, {name} for a topic variable. Publish topics must resolve to a single topic (no '|' or wildcards). Must be allowed by an ACL rule of the provider (not checked for ETX)",
+            "description": "Topic template, same syntax as ACL topics: \u0027@\u0027 for the geohash, {name} for a topic variable. Publish topics must resolve to a single topic (no \u0027|\u0027 or wildcards). Must be allowed by an ACL rule of the provider (not checked for ETX)",
             "example": "MAP/unsigned/J2735/{subscribeAgency}/+"
           },
           "payloadFormat": {
             "type": "string",
-            "description": "Payload format for this message (UNSIGNED_UPER, IEEE1609_2_SIGNED_UPER or GEO_ROUTED_PROTO_UNSIGNED_UPER); omit to use the provider's",
+            "description": "Payload format for this message (UNSIGNED_UPER, IEEE1609_2_SIGNED_UPER or GEO_ROUTED_PROTO_UNSIGNED_UPER); omit to use the provider\u0027s",
             "enum": [
               "UNSIGNED_UPER",
               "IEEE1609_2_SIGNED_UPER",
@@ -5693,7 +6807,7 @@
           },
           "payloadFormat": {
             "type": "string",
-            "description": "Stored payload format; null means the provider's",
+            "description": "Stored payload format; null means the provider\u0027s",
             "enum": [
               "UNSIGNED_UPER",
               "IEEE1609_2_SIGNED_UPER",
@@ -5802,7 +6916,7 @@
           },
           "mqttPassword": {
             "type": "string",
-            "description": "'********' when set, plaintext only when revealed"
+            "description": "\u0027********\u0027 when set, plaintext only when revealed"
           },
           "restUsername": {
             "type": "string"
@@ -5812,7 +6926,7 @@
           },
           "restSecret": {
             "type": "string",
-            "description": "'********' when set, plaintext only when revealed"
+            "description": "\u0027********\u0027 when set, plaintext only when revealed"
           },
           "restApiKeyHeader": {
             "type": "string"
@@ -5908,7 +7022,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "GeoJSON type, must be 'Feature'",
+            "description": "GeoJSON type, must be \u0027Feature\u0027",
             "example": "Feature"
           },
           "geometry": {
@@ -5944,7 +7058,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "GeoJSON type, must be 'FeatureCollection'",
+            "description": "GeoJSON type, must be \u0027FeatureCollection\u0027",
             "example": "FeatureCollection"
           },
           "features": {
@@ -6305,7 +7419,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "Unique key: lower-case letters, digits and '-'",
+            "description": "Unique key: lower-case letters, digits and \u0027-\u0027",
             "example": "av"
           },
           "displayName": {
@@ -6315,7 +7429,7 @@
           },
           "type": {
             "type": "string",
-            "description": "Provider type: upper-case letters, digits and '_'",
+            "description": "Provider type: upper-case letters, digits and \u0027_\u0027",
             "example": "AV"
           },
           "enabled": {
@@ -6503,12 +7617,12 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Endpoint name used in /prd/v3/providers/{key}/rest/{name}: lower-case letters, digits and '-'",
+            "description": "Endpoint name used in /prd/v3/providers/{key}/rest/{name}: lower-case letters, digits and \u0027-\u0027",
             "example": "tim"
           },
           "path": {
             "type": "string",
-            "description": "Upstream path relative to the provider's REST base URL",
+            "description": "Upstream path relative to the provider\u0027s REST base URL",
             "example": "/tims"
           },
           "allowedMethods": {
@@ -6583,7 +7697,7 @@
           },
           "geohash": {
             "$ref": "#/components/schemas/GeohashTopicSpec",
-            "description": "Geohash expansion settings for the '@' token; omitted fields take their defaults"
+            "description": "Geohash expansion settings for the \u0027@\u0027 token; omitted fields take their defaults"
           },
           "roles": {
             "type": "array",
@@ -6619,11 +7733,11 @@
       },
       "GeohashTopicSpec": {
         "type": "object",
-        "description": "Geohash topic expansion rules for the '@' token in ACL topic templates",
+        "description": "Geohash topic expansion rules for the \u0027@\u0027 token in ACL topic templates",
         "properties": {
           "symbol": {
             "type": "string",
-            "description": "Token that stands for the '/'-delimited geohash path",
+            "description": "Token that stands for the \u0027/\u0027-delimited geohash path",
             "example": "@"
           },
           "levels": {
@@ -6647,7 +7761,7 @@
           "subscribeGridRadius": {
             "type": "integer",
             "format": "int32",
-            "description": "Rings of neighbouring cells to subscribe to around the current cell; 1 = 3x3 grid",
+            "description": "Rings of neighbouring cells to subscribe to around the current cell; 1 \u003d 3x3 grid",
             "example": 1
           }
         }
@@ -6702,6 +7816,372 @@
           },
           "updatedBy": {
             "type": "string"
+          }
+        }
+      },
+      "BrokerUserRequest": {
+        "type": "object",
+        "description": "Create or replace a broker user. Omitted fields take their defaults, except password: omitting it keeps the current password (or none, for a new user).",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "Username: letters, digits, \u0027_\u0027, \u0027.\u0027, \u0027@\u0027, \u0027:\u0027 or \u0027-\u0027 (at most 128)",
+            "example": "obu-1234"
+          },
+          "password": {
+            "type": "string",
+            "description": "New password; stored as a bcrypt hash. Omit to keep the current one. A user without a password logs in with a client certificate only."
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether the user can log in. Disabling a user disconnects its clients."
+          },
+          "description": {
+            "type": "string",
+            "description": "What the user is for"
+          },
+          "roles": {
+            "type": "array",
+            "description": "Names of the roles whose ACL rules apply to the user",
+            "example": [
+              "vehicle"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "username"
+        ]
+      },
+      "BrokerUserResponse": {
+        "type": "object",
+        "description": "A broker user",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "Whether the user can log in with a password"
+          },
+          "certificateCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number of client certificates pinned to the user"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerCertificateRequest": {
+        "type": "object",
+        "description": "Pin a client certificate to a broker user",
+        "properties": {
+          "certificatePem": {
+            "type": "string",
+            "description": "The client certificate in PEM format (just the certificate, never the private key)"
+          },
+          "description": {
+            "type": "string",
+            "description": "What the certificate is for, e.g. the device it is installed on"
+          }
+        },
+        "required": [
+          "certificatePem"
+        ]
+      },
+      "BrokerCertificateResponse": {
+        "type": "object",
+        "description": "A client certificate pinned to a broker user",
+        "properties": {
+          "fingerprintSha256": {
+            "type": "string",
+            "description": "Lower-case hex SHA-256 of the DER certificate"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": "string",
+            "description": "Serial number in hex"
+          },
+          "notBefore": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notAfter": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerTrustedCaRequest": {
+        "type": "object",
+        "description": "Create or replace a CA trusted to issue broker client certificates. Used when the broker runs with MQTT_BROKER_TLS_CN_AUTH\u003dtrue: a certificate it issued logs in as the user named by its common name.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "CA name: letters, digits, \u0027_\u0027, \u0027.\u0027 or \u0027-\u0027",
+            "example": "fleet-ca"
+          },
+          "certificatePem": {
+            "type": "string",
+            "description": "The CA certificate in PEM format"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether certificates the CA issued are accepted"
+          },
+          "description": {
+            "type": "string",
+            "description": "What the CA is for"
+          }
+        },
+        "required": [
+          "certificatePem",
+          "name"
+        ]
+      },
+      "BrokerTrustedCaResponse": {
+        "type": "object",
+        "description": "A CA trusted to issue broker client certificates",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "fingerprintSha256": {
+            "type": "string",
+            "description": "Lower-case hex SHA-256 of the DER certificate"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "notAfter": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerAclRuleDto": {
+        "type": "object",
+        "description": "A broker ACL rule. Any matching DENY wins over any matching ALLOW; topics no rule matches are denied.",
+        "properties": {
+          "topicFilter": {
+            "type": "string",
+            "description": "MQTT topic filter. ${username} and ${clientid} are replaced with the client\u0027s values.",
+            "example": "vehicles/${username}/#"
+          },
+          "action": {
+            "type": "string",
+            "description": "PUBLISH, SUBSCRIBE (subscribing and receiving) or ALL",
+            "enum": [
+              "PUBLISH",
+              "SUBSCRIBE",
+              "ALL"
+            ],
+            "example": "PUBLISH"
+          },
+          "permission": {
+            "type": "string",
+            "default": "ALLOW",
+            "description": "ALLOW or DENY",
+            "enum": [
+              "ALLOW",
+              "DENY"
+            ],
+            "example": "ALLOW"
+          }
+        },
+        "required": [
+          "action",
+          "topicFilter"
+        ]
+      },
+      "BrokerRoleRequest": {
+        "type": "object",
+        "description": "Create or replace a broker role. The rules replace the role\u0027s current rules.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Role name: letters, digits, \u0027_\u0027, \u0027.\u0027 or \u0027-\u0027",
+            "example": "vehicle"
+          },
+          "description": {
+            "type": "string",
+            "description": "What the role is for"
+          },
+          "rules": {
+            "type": "array",
+            "description": "The role\u0027s ACL rules; omit or leave empty for a role that grants nothing",
+            "items": {
+              "$ref": "#/components/schemas/BrokerAclRuleDto"
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "BrokerRoleResponse": {
+        "type": "object",
+        "description": "A broker role and its ACL rules",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrokerAclRuleDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerRetainedPolicyRequest": {
+        "type": "object",
+        "description": "Create or replace a retained message policy, by topic filter. Retained messages on matching topics are deleted ttlSeconds after they were published; when several filters match a topic, the most specific one applies. A change also applies to retained messages already stored.",
+        "properties": {
+          "topicFilter": {
+            "type": "string",
+            "description": "MQTT topic filter",
+            "example": "TIM/unsigned/J2735/#"
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds after publishing that a retained message is deleted (1 to 315360000, i.e. 10 years)",
+            "example": 3600
+          },
+          "description": {
+            "type": "string",
+            "description": "What the policy is for"
+          }
+        },
+        "required": [
+          "topicFilter",
+          "ttlSeconds"
+        ]
+      },
+      "BrokerRetainedPolicyResponse": {
+        "type": "object",
+        "description": "A retained message expiry policy",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Policy ID, used to delete it"
+          },
+          "topicFilter": {
+            "type": "string"
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerReloadResult": {
+        "type": "object",
+        "description": "Result of a configuration reload",
+        "properties": {
+          "configVersion": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -7330,7 +8810,7 @@
           },
           "credentialsPath": {
             "type": "string",
-            "description": "Present only when MQTT credentials exist for the caller's role",
+            "description": "Present only when MQTT credentials exist for the caller\u0027s role",
             "example": "/prd/v3/providers/av/credentials"
           },
           "registrationPath": {
@@ -7465,7 +8945,7 @@
           },
           "topic": {
             "type": "string",
-            "description": "Topic with variables resolved; the app replaces '@' with the geohash path and, for subscriptions, expands '|' alternatives",
+            "description": "Topic with variables resolved; the app replaces \u0027@\u0027 with the geohash path and, for subscriptions, expands \u0027|\u0027 alternatives",
             "example": "MAP/unsigned/J2735/DDOT|Raven/+"
           },
           "payloadFormat": {
@@ -7531,7 +9011,7 @@
       },
       "MobileCredentialsResponse": {
         "type": "object",
-        "description": "MQTT credentials for the caller's role",
+        "description": "MQTT credentials for the caller\u0027s role",
         "properties": {
           "provider": {
             "type": "string",
@@ -7548,6 +9028,228 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "BrokerStatus": {
+        "type": "object",
+        "description": "MQTT broker status and counters since it started",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uptimeSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clientsConnected": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clientsDisconnected": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Persistent sessions whose client is disconnected"
+          },
+          "clientsMaximum": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Most clients connected at once since start"
+          },
+          "subscriptions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "retainedMessages": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "retainedMessagesWithExpiry": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Retained messages a retained message policy will delete"
+          },
+          "inflightMessages": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "messagesReceived": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "messagesSent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "messagesDropped": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Messages dropped because a subscriber was too slow"
+          },
+          "bytesReceived": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bytesSent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "configVersion": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Increments every time the broker reloads its configuration"
+          },
+          "configLoadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "listeners": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BrokerRetainedMessage": {
+        "type": "object",
+        "description": "A retained message",
+        "properties": {
+          "topic": {
+            "type": "string"
+          },
+          "payloadSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "qos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When a retained message policy deletes it; absent when no policy applies"
+          },
+          "payloadBase64": {
+            "type": "string",
+            "description": "Base64 payload, only with includePayload\u003dtrue"
+          }
+        }
+      },
+      "BrokerRetainedMessageList": {
+        "type": "object",
+        "description": "Retained messages, sorted by topic",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrokerRetainedMessage"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BrokerClient": {
+        "type": "object",
+        "description": "A broker client: connected, or a persistent session whose client is disconnected",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "authMethod": {
+            "type": "string",
+            "description": "password, certificate, anonymous, or restored (a persistent session restored after a broker restart)"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "disconnectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "remoteAddress": {
+            "type": "string"
+          },
+          "listener": {
+            "type": "string",
+            "description": "tcp, tls or ws"
+          },
+          "protocolVersion": {
+            "type": "integer",
+            "format": "int32",
+            "description": "3 (MQTT 3.1), 4 (MQTT 3.1.1) or 5 (MQTT 5)"
+          },
+          "cleanSession": {
+            "type": "boolean"
+          },
+          "subscriptionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inflightMessages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "subscriptions": {
+            "type": "array",
+            "description": "Only when fetching a single client",
+            "items": {
+              "$ref": "#/components/schemas/BrokerSubscription"
+            }
+          }
+        }
+      },
+      "BrokerClientList": {
+        "type": "object",
+        "description": "Broker clients, sorted by client ID",
+        "properties": {
+          "clients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrokerClient"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BrokerSubscription": {
+        "type": "object",
+        "description": "A subscription of a broker client",
+        "properties": {
+          "filter": {
+            "type": "string"
+          },
+          "qos": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

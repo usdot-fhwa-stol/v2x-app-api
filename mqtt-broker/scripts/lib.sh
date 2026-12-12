@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2034 # variables here are used by the scripts that source this file
+# Shared helpers for the MQTT broker test scripts. Sourced by the other scripts.
+#
+# The scripts talk to a running Docker Compose stack (postgres, keycloak,
+# v2x-app-api, mqtt-broker):
+# - configuration goes through v2x-app-api's admin endpoints (/prd/v3/admin/broker/**),
+#   with a Keycloak token for an admin user;
+# - MQTT clients are mosquitto_pub/mosquitto_sub from the eclipse-mosquitto image,
+#   run on the compose network, so nothing needs installing.
+#
+# Settings (environment variables):
+#   API_URL        v2x-app-api base URL            (default http://localhost:8080)
+#   ADMIN_USER     Keycloak user with ROLE_ADMIN   (default admin, the local dev user)
+#   ADMIN_PASS     its password                    (default 12345, the local dev password)
+#   CERTS_DIR      dev certificates and keys       (default resources/mqtt-broker/certs)
+#   BROKER_HOST    broker host on the compose network (default mqtt-broker)
+
+set -uo pipefail
+
+SCRIPTS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd "$SCRIPTS_DIR/../.." && pwd)
+
+API_URL=${API_URL:-http://localhost:8080}
+ADMIN_USER=${ADMIN_USER:-admin}
+ADMIN_PASS=${ADMIN_PASS:-12345}
+CERTS_DIR=${CERTS_DIR:-$REPO_ROOT/resources/mqtt-broker/certs}
+BROKER_HOST=${BROKER_HOST:-mqtt-broker}
+MOSQUITTO_IMAGE=${MOSQUITTO_IMAGE:-eclipse-mosquitto:2}
+BROKER_API="$API_URL/prd/v3/admin/broker"
+
+# Test identities, used by the scripts that source this file. Passwords are
+# throwaway values for a local stack only.
+OBU_USER=test-obu-1
+OBU_PASS=test-obu-password-1
+RSU_USER=test-rsu-1
+RSU_PASS=test-rsu-password-1
+MON_USER=test-monitor
+MON_PASS=test-monitor-password-1
+CN_USER=cn-user # the common name in certs/cn.pem
+
+PASSES=0
+FAILS=0
+TMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TMP_DIR"; docker rm -f $(docker ps -aq --filter label=mqtt-broker-test) >/dev/null 2>&1' EXIT
+
+# ---------------------------------------------------------------- reporting
+
+section() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+pass() { printf '  \033[32mPASS\033[0m %s\n' "$1"; PASSES=$((PASSES + 1)); }
+fail() { printf '  \033[31mFAIL\033[0m %s\n' "$1"; [ -n "${2:-}" ] && printf '       %s\n' "$2"; FAILS=$((FAILS + 1)); }
+
+# expect_contains NAME PATTERN TEXT: passes when TEXT matches the grep pattern
+expect_contains() {
+    if grep -q -- "$2" <<<"$3"; then pass "$1"; else fail "$1" "wanted '$2', got: $(tr '\n' ' ' <<<"$3" | cut -c1-240)"; fi
+}
+# expect_absent NAME PATTERN TEXT: passes when TEXT doesn't match
+expect_absent() {
+    if grep -q -- "$2" <<<"$3"; then fail "$1" "did not want '$2'"; else pass "$1"; fi
+}
+expect_status() { # NAME EXPECTED
+    if [ "$HTTP_STATUS" = "$2" ]; then pass "$1"; else fail "$1" "HTTP $HTTP_STATUS (wanted $2): $(cut -c1-240 <<<"$HTTP_BODY")"; fi
+}
+
+summary() {
+    printf '\n\033[1m%s passed, %s failed\033[0m\n' "$PASSES" "$FAILS"
+    [ "$FAILS" -eq 0 ]
+}
+
+# ---------------------------------------------------------------- REST API
+
+TOKEN=""
+# ensure_token: fetches an admin token once (call it outside $(...) so it sticks)
+ensure_token() {
+    if [ -z "$TOKEN" ]; then
+        local body
+        body=$(curl -s -X POST "$API_URL/auth/token" -H 'Content-Type: application/json' \
+            -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}")
+        TOKEN=$(sed -n 's/.*"access_token" *: *"\([^"]*\)".*/\1/p' <<<"$body")
+        if [ -z "$TOKEN" ]; then
+            echo "Could not get a token from $API_URL/auth/token: $(cut -c1-200 <<<"$body")" >&2
+            exit 1
+        fi
+    fi
+}
+
+# api METHOD PATH [JSON]: calls the broker admin API; sets HTTP_STATUS and HTTP_BODY
+api() {
+    local method=$1 path=$2 data=${3:-}
+    ensure_token
+    local args=(-s -o "$TMP_DIR/body" -w '%{http_code}' -X "$method" -H "Authorization: Bearer $TOKEN")
+    if [ -n "$data" ]; then
+        args+=(-H 'Content-Type: application/json' --data-binary "$data")
+    fi
+    HTTP_STATUS=$(curl "${args[@]}" "$BROKER_API$path")
+    HTTP_BODY=$(cat "$TMP_DIR/body")
+}
+
+# json_pem FILE: a PEM file as a JSON string body (newlines escaped)
+json_pem() { awk '{printf "%s\\n", $0}' "$1"; }
+
+# ---------------------------------------------------------------- MQTT clients
+
+NETWORK=""
+# ensure_network: finds the compose network the broker is on (once)
+ensure_network() {
+    if [ -z "$NETWORK" ]; then
+        local id
+        id=$(docker ps -q --filter label=com.docker.compose.service=mqtt-broker | head -1)
+        if [ -z "$id" ]; then
+            echo "The mqtt-broker container isn't running. Start the stack with: docker compose up -d" >&2
+            exit 1
+        fi
+        NETWORK=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$id" | awk '{print $1}')
+    fi
+}
+
+# mqtt CMD ARGS...: runs mosquitto_pub or mosquitto_sub against the broker (TCP 1883
+# unless the arguments say otherwise) and prints its output
+mqtt() {
+    local cmd=$1
+    shift
+    ensure_network
+    docker run --rm -i --network "$NETWORK" -v "$CERTS_DIR:/certs:ro" "$MOSQUITTO_IMAGE" \
+        "$cmd" -h "$BROKER_HOST" "$@" 2>&1
+}
+
+# sub_start NAME ARGS...: starts a background mosquitto_sub (prints with -v)
+sub_start() {
+    local name=$1
+    shift
+    ensure_network
+    docker rm -f "$name" >/dev/null 2>&1
+    docker run -d --name "$name" --label mqtt-broker-test --network "$NETWORK" -v "$CERTS_DIR:/certs:ro" \
+        "$MOSQUITTO_IMAGE" mosquitto_sub -h "$BROKER_HOST" -v "$@" >/dev/null
+    sleep 1.5
+}
+sub_output() { docker logs "$1" 2>&1; }
+sub_running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
+sub_stop() { docker rm -f "$1" >/dev/null 2>&1; }
+
+# Configuration changes reach the broker within a second (Postgres NOTIFY + 250 ms debounce)
+wait_for_reload() { sleep 1.5; }

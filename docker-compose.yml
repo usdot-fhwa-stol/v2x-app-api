@@ -146,9 +146,60 @@ services:
       PROVIDER_CREDENTIALS_KEY_VERSION: ${PROVIDER_CREDENTIALS_KEY_VERSION:-1}
       PROVIDER_REST_PROXY_TIMEOUT: ${PROVIDER_REST_PROXY_TIMEOUT:-30s}
 
+      # Built-in MQTT broker (mqtt-broker service): runtime admin endpoints
+      MQTT_BROKER_ADMIN_URL: ${MQTT_BROKER_ADMIN_URL:-http://mqtt-broker:8081}
+      MQTT_BROKER_ADMIN_TOKEN: ${MQTT_BROKER_ADMIN_TOKEN:-}
+      MQTT_BROKER_MIN_PASSWORD_LENGTH: ${MQTT_BROKER_MIN_PASSWORD_LENGTH:-12}
+
       API_LOGGING_LEVEL: ${API_LOGGING_LEVEL:-DEBUG}
     ports:
       - "8080:8080"
+    logging:
+      options:
+        max-size: "10m"
+    networks:
+      - v2x-api-network
+    depends_on:
+      - postgres
+
+  mqtt-broker:
+    profiles:
+      - mqtt-broker
+      - all
+    image: v2x-mqtt-broker:${IMAGE_TAG:-latest}
+    build:
+      context: ./mqtt-broker
+    restart: ${RESTART_POLICY:-no}
+    environment:
+      # Configuration (users, roles, certificates, retained policies) is read from
+      # the mqtt_broker_* tables and managed through /prd/v3/admin/broker/**.
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-v2x_app_db}
+      PGUSER: ${POSTGRES_USER:-admin_user}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      # Shared with v2x-app-api; the internal admin API is off when empty.
+      MQTT_BROKER_ADMIN_TOKEN: ${MQTT_BROKER_ADMIN_TOKEN:-}
+      # TLS listener (port 8883) starts when a certificate and key are set.
+      # Paths are inside the container; ${MQTT_BROKER_CERTS_DIR} is mounted at /certs.
+      MQTT_BROKER_TLS_CERT_FILE: ${MQTT_BROKER_TLS_CERT_FILE:-}
+      MQTT_BROKER_TLS_KEY_FILE: ${MQTT_BROKER_TLS_KEY_FILE:-}
+      MQTT_BROKER_TLS_CLIENT_CA_FILE: ${MQTT_BROKER_TLS_CLIENT_CA_FILE:-}
+      MQTT_BROKER_TLS_CLIENT_AUTH: ${MQTT_BROKER_TLS_CLIENT_AUTH:-optional}
+      MQTT_BROKER_TLS_CN_AUTH: ${MQTT_BROKER_TLS_CN_AUTH:-false}
+      MQTT_BROKER_WS_ADDRESS: ${MQTT_BROKER_WS_ADDRESS:-}
+      MQTT_BROKER_ALLOW_ANONYMOUS: ${MQTT_BROKER_ALLOW_ANONYMOUS:-false}
+      MQTT_BROKER_PERSISTENCE: ${MQTT_BROKER_PERSISTENCE:-retained}
+      MQTT_BROKER_MAX_CLIENTS: ${MQTT_BROKER_MAX_CLIENTS:-0}
+      MQTT_BROKER_MAX_PACKET_SIZE: ${MQTT_BROKER_MAX_PACKET_SIZE:-1048576}
+      MQTT_BROKER_LOG_LEVEL: ${MQTT_BROKER_LOG_LEVEL:-info}
+    ports:
+      - "${MQTT_BROKER_PORT:-1883}:1883"
+      - "${MQTT_BROKER_TLS_PORT:-8883}:8883"
+      # 8081 (health, metrics, internal admin API) is reachable only on v2x-api-network.
+    volumes:
+      - mqtt_broker_data:/data
+      - ${MQTT_BROKER_CERTS_DIR:-./resources/mqtt-broker/certs}:/certs:ro
     logging:
       options:
         max-size: "10m"
@@ -188,6 +239,7 @@ services:
 
 volumes:
   postgres_data:
+  mqtt_broker_data:
 
 
 networks:

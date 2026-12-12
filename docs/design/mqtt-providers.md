@@ -95,7 +95,7 @@ flowchart LR
 
 ## 4. Topic templates
 
-**Each provider defines its own topic structure on its own broker.** v2x-app-api does not run or proxy an MQTT broker. Topic templates are how the API describes each provider's real topics to the app:
+**Each provider defines its own topic structure on its own broker.** v2x-app-api does not proxy MQTT traffic to providers' brokers. (The repository's own broker, [`mqtt-broker/`](mqtt-broker.md), is separate.) Topic templates are how the API describes each provider's real topics to the app:
 - `@` and `{name}` are notation used only in API responses.
 - They are replaced before anything is sent to a broker: the API substitutes `{name}`, and the app expands `@`.
 - Brokers only ever see the provider's real topic names.

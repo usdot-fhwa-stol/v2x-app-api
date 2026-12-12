@@ -1,0 +1,120 @@
+// Package metrics exposes broker metrics in the Prometheus format.
+package metrics
+
+import (
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+
+	"github.com/mochi-mqtt/server/v2/system"
+)
+
+const namespace = "mqtt_broker"
+
+// Metrics holds the broker's own counters and a registry to serve.
+type Metrics struct {
+	Registry *prometheus.Registry
+
+	authResults     *prometheus.CounterVec
+	aclDenied       *prometheus.CounterVec
+	retainedExpired prometheus.Counter
+	configReloads   *prometheus.CounterVec
+	ConfigVersion   prometheus.Gauge
+}
+
+// New registers the metrics. info returns the broker's current counters.
+func New(info func() *system.Info) *Metrics {
+	reg := prometheus.NewRegistry()
+	m := &Metrics{
+		Registry: reg,
+		authResults: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "auth_attempts_total",
+			Help: "Client authentication attempts by method and result.",
+		}, []string{"method", "result"}),
+		aclDenied: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "acl_denied_total",
+			Help: "Publishes, subscriptions and deliveries refused by ACL rules.",
+		}, []string{"action"}),
+		retainedExpired: prometheus.NewCounter(prometheus.CounterOpts{
+			Namespace: namespace, Name: "retained_expired_total",
+			Help: "Retained messages deleted by a retained message policy.",
+		}),
+		configReloads: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "config_reloads_total",
+			Help: "Configuration reloads from the database by result.",
+		}, []string{"result"}),
+		ConfigVersion: prometheus.NewGauge(prometheus.GaugeOpts{
+			Namespace: namespace, Name: "config_version",
+			Help: "Version number of the loaded configuration (increments on each reload).",
+		}),
+	}
+	reg.MustRegister(m.authResults, m.aclDenied, m.retainedExpired, m.configReloads, m.ConfigVersion,
+		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
+		&infoCollector{info: info})
+	return m
+}
+
+// AuthResult implements auth.Metrics.
+func (m *Metrics) AuthResult(method, result string) {
+	m.authResults.WithLabelValues(method, result).Inc()
+}
+
+// ACLDenied implements auth.Metrics.
+func (m *Metrics) ACLDenied(action string) { m.aclDenied.WithLabelValues(action).Inc() }
+
+// RetainedExpired counts a retained message deleted by policy.
+func (m *Metrics) RetainedExpired(string) { m.retainedExpired.Inc() }
+
+// ConfigReload counts a reload attempt.
+func (m *Metrics) ConfigReload(err error) {
+	if err != nil {
+		m.configReloads.WithLabelValues("error").Inc()
+		return
+	}
+	m.configReloads.WithLabelValues("success").Inc()
+}
+
+// infoCollector reports the broker's own counters at scrape time.
+type infoCollector struct {
+	info func() *system.Info
+}
+
+type infoMetric struct {
+	desc  *prometheus.Desc
+	kind  prometheus.ValueType
+	value func(*system.Info) int64
+}
+
+var infoMetrics = []infoMetric{
+	{desc("clients_connected", "Connected clients."), prometheus.GaugeValue, func(i *system.Info) int64 { return i.ClientsConnected }},
+	{desc("clients_disconnected", "Persistent sessions whose client is disconnected."), prometheus.GaugeValue, func(i *system.Info) int64 { return i.ClientsDisconnected }},
+	{desc("clients_maximum", "Most clients connected at once since start."), prometheus.GaugeValue, func(i *system.Info) int64 { return i.ClientsMaximum }},
+	{desc("subscriptions", "Active subscriptions."), prometheus.GaugeValue, func(i *system.Info) int64 { return i.Subscriptions }},
+	{desc("retained_messages", "Retained messages stored."), prometheus.GaugeValue, func(i *system.Info) int64 { return i.Retained }},
+	{desc("inflight_messages", "QoS 1 and 2 messages in flight."), prometheus.GaugeValue, func(i *system.Info) int64 { return i.Inflight }},
+	{desc("messages_received_total", "PUBLISH packets received."), prometheus.CounterValue, func(i *system.Info) int64 { return i.MessagesReceived }},
+	{desc("messages_sent_total", "PUBLISH packets sent."), prometheus.CounterValue, func(i *system.Info) int64 { return i.MessagesSent }},
+	{desc("messages_dropped_total", "Messages dropped because a subscriber was too slow."), prometheus.CounterValue, func(i *system.Info) int64 { return i.MessagesDropped }},
+	{desc("inflight_dropped_total", "In-flight messages dropped."), prometheus.CounterValue, func(i *system.Info) int64 { return i.InflightDropped }},
+	{desc("packets_received_total", "Packets of any type received."), prometheus.CounterValue, func(i *system.Info) int64 { return i.PacketsReceived }},
+	{desc("packets_sent_total", "Packets of any type sent."), prometheus.CounterValue, func(i *system.Info) int64 { return i.PacketsSent }},
+	{desc("bytes_received_total", "Bytes received."), prometheus.CounterValue, func(i *system.Info) int64 { return i.BytesReceived }},
+	{desc("bytes_sent_total", "Bytes sent."), prometheus.CounterValue, func(i *system.Info) int64 { return i.BytesSent }},
+	{desc("uptime_seconds", "Seconds since the broker started."), prometheus.GaugeValue, func(i *system.Info) int64 { return i.Uptime }},
+}
+
+func desc(name, help string) *prometheus.Desc {
+	return prometheus.NewDesc(prometheus.BuildFQName(namespace, "", name), help, nil, nil)
+}
+
+func (c *infoCollector) Describe(ch chan<- *prometheus.Desc) {
+	for _, m := range infoMetrics {
+		ch <- m.desc
+	}
+}
+
+func (c *infoCollector) Collect(ch chan<- prometheus.Metric) {
+	info := c.info()
+	for _, m := range infoMetrics {
+		ch <- prometheus.MustNewConstMetric(m.desc, m.kind, float64(m.value(info)))
+	}
+}

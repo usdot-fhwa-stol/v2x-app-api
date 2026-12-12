@@ -169,6 +169,14 @@ provider:
   rest-proxy:
     timeout: ${PROVIDER_REST_PROXY_TIMEOUT:30s}
 
+# Built-in MQTT broker (mqtt-broker/). Its configuration lives in the mqtt_broker_*
+# tables; runtime actions (clients, retained messages, status) go to its internal admin API.
+mqtt-broker:
+  admin-url: ${MQTT_BROKER_ADMIN_URL:http://mqtt-broker:8081}
+  admin-token: ${MQTT_BROKER_ADMIN_TOKEN:}
+  timeout: ${MQTT_BROKER_ADMIN_TIMEOUT:10s}
+  min-password-length: ${MQTT_BROKER_MIN_PASSWORD_LENGTH:12}
+
 # Spring Boot Actuator Configuration for Request Monitoring
 management:
   endpoints:

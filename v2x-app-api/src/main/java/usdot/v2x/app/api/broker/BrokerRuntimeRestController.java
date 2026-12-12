@@ -1,0 +1,109 @@
+package usdot.v2x.app.api.broker;
+
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClient;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClientList;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerReloadResult;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRetainedMessageList;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerStatus;
+import usdot.v2x.app.api.utils.SecurityContextUtils;
+
+/**
+ * Admin endpoints for the running MQTT broker: status, connected clients and
+ * retained messages. Passed through to the broker's internal admin API.
+ */
+@Slf4j
+@RestController
+@RequestMapping(path = "/prd/v3/admin/broker", produces = MediaType.APPLICATION_JSON_VALUE)
+@PreAuthorize("hasRole('ROLE_ADMIN')")
+@RequiredArgsConstructor
+@Tag(name = "MQTT Broker Runtime", description = "Inspect and act on the running MQTT broker: status, clients and retained messages (Admin only)")
+@ApiResponses({
+        @ApiResponse(responseCode = "502", description = "The broker answered with an error"),
+        @ApiResponse(responseCode = "503", description = "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"),
+        @ApiResponse(responseCode = "504", description = "The broker didn't answer in time") })
+public class BrokerRuntimeRestController {
+
+    private final BrokerRuntimeClient runtimeClient;
+    private final SecurityContextUtils securityContextUtils;
+
+    @GetMapping("/status")
+    @Operation(summary = "Get broker status", description = "Version, uptime, client and message counters, and the loaded configuration version", security = @SecurityRequirement(name = "BearerAuth"))
+    public BrokerStatus status() {
+        return runtimeClient.status();
+    }
+
+    @GetMapping("/clients")
+    @Operation(summary = "List broker clients", description = "Connected clients and persistent sessions whose client is disconnected, sorted by client ID", security = @SecurityRequirement(name = "BearerAuth"))
+    @ApiResponse(responseCode = "400", description = "Invalid limit")
+    public BrokerClientList clients(
+            @Parameter(description = "Only clients logged in as this broker user") @RequestParam(name = "username", required = false) String username,
+            @Parameter(description = "Most clients to return (1-10000, default 100)") @RequestParam(name = "limit", required = false) Integer limit) {
+        return runtimeClient.clients(username, limit);
+    }
+
+    @GetMapping("/clients/{clientId}")
+    @Operation(summary = "Get a broker client", description = "Includes the client's subscriptions", security = @SecurityRequirement(name = "BearerAuth"))
+    @ApiResponse(responseCode = "404", description = "Client not found")
+    public BrokerClient client(@PathVariable("clientId") String clientId) {
+        return runtimeClient.client(clientId);
+    }
+
+    @DeleteMapping("/clients/{clientId}")
+    @Operation(summary = "Disconnect a broker client", description = "Disconnects the client and discards its session. The client may reconnect if its credentials still allow it.", security = @SecurityRequirement(name = "BearerAuth"))
+    @ApiResponse(responseCode = "404", description = "Client not found")
+    public ResponseEntity<Void> disconnect(@PathVariable("clientId") String clientId) {
+        runtimeClient.disconnect(clientId);
+        log.info("Broker client '{}' disconnected by {}", clientId, securityContextUtils.getCurrentUsername());
+        return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/retained-messages")
+    @Operation(summary = "List retained messages", description = "Retained messages on topics matching the filter, sorted by topic, with when a retained message policy will delete them", security = @SecurityRequirement(name = "BearerAuth"))
+    @ApiResponse(responseCode = "400", description = "Invalid filter or limit")
+    public BrokerRetainedMessageList retainedMessages(
+            @Parameter(description = "MQTT topic filter", example = "TIM/#") @RequestParam(name = "filter", required = false, defaultValue = "#") String filter,
+            @Parameter(description = "Most messages to return (1-10000, default 100)") @RequestParam(name = "limit", required = false) Integer limit,
+            @Parameter(description = "Include each payload, base64-encoded") @RequestParam(name = "includePayload", required = false, defaultValue = "false") boolean includePayload) {
+        return runtimeClient.retained(BrokerTopicFilters.validateQueryFilter(filter), limit, includePayload);
+    }
+
+    @DeleteMapping("/retained-messages")
+    @Operation(summary = "Delete a retained message", security = @SecurityRequirement(name = "BearerAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "400", description = "Missing topic, or topic has wildcards"),
+            @ApiResponse(responseCode = "404", description = "No retained message on that topic") })
+    public ResponseEntity<Void> deleteRetainedMessage(
+            @Parameter(description = "Topic of the retained message", example = "TIM/unsigned/J2735/1") @RequestParam(name = "topic") String topic) {
+        runtimeClient.deleteRetained(BrokerTopicFilters.validateTopicName(topic));
+        log.info("Retained message on '{}' deleted by {}", topic, securityContextUtils.getCurrentUsername());
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/reload")
+    @Operation(summary = "Reload broker configuration", description = "Makes the broker reload its configuration from the database now. "
+            + "Not normally needed: the broker reloads by itself within a second of every change.", security = @SecurityRequirement(name = "BearerAuth"))
+    public BrokerReloadResult reload() {
+        BrokerReloadResult result = runtimeClient.reload();
+        log.info("Broker configuration reload requested by {}", securityContextUtils.getCurrentUsername());
+        return result;
+    }
+}

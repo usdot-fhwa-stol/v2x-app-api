@@ -5,13 +5,13 @@ expects.
 
 ## When to apply migrations
 
-Each script is numbered (`001_…` to `011_…`; see the [summary](#summary)), and
+Each script is numbered (`001_…` to `012_…`; see the [summary](#summary)), and
 the numbers below refer to those scripts.
 
 - **New databases** need no migrations. Docker runs
   [`../init-db.sql`](../init-db.sql) only when the PostgreSQL volume is first
   initialized, and that file already creates the full current schema:
-  - everything from migrations 001–008, 010 and 011, plus the `error_logs` table,
+  - everything from migrations 001–008 and 010–012, plus the `error_logs` table,
     which has no migration;
   - the composite `user_limits` constraint that 009 adds, so 009 has nothing to
     change on a new database.
@@ -50,6 +50,7 @@ docker compose exec -T postgres sh -c \
 | 009 | `009_user_limits_username_vendor_uniqueness.sql` | `(username, vendor_id)` uniqueness on `user_limits` | Yes (transactional) |
 | 010 | `010_add_mqtt_providers.sql` | `mqtt_providers` and child tables, per-role `mqtt_provider_credentials`, `j2735_message_ids`, `mqtt_provider_message_topics`, ETX/NMI/AV seeds | Yes (transactional) |
 | 011 | `011_add_mqtt_publish_settings.sql` | `mqtt_providers.mqtt_version`; `qos`, `retain` and `message_expiry_seconds` on `mqtt_provider_message_topics`; AV set to `V5` | Yes (transactional) |
+| 012 | `012_add_mqtt_broker.sql` | `mqtt_broker_*` tables (users, roles, ACL rules, client certificates, trusted CAs, retained message policies) and `mqtt_broker_config` notification triggers | Yes (transactional) |
 
 "No" means that a second run fails on a plain `CREATE TRIGGER`. The tables and
 indexes use `IF NOT EXISTS`, so before you re-run one of these scripts, check
@@ -368,4 +369,62 @@ Run it against a throwaway database:
 createdb mqtt_publish_settings_test
 psql -X -v ON_ERROR_STOP=1 --dbname=mqtt_publish_settings_test   -f resources/postgres/migrations/tests/011_add_mqtt_publish_settings_test.sql
 dropdb mqtt_publish_settings_test
+```
+
+## 012_add_mqtt_broker.sql
+
+Creates the configuration tables of the built-in MQTT broker
+([`mqtt-broker/`](../../../mqtt-broker/README.md)). The admin API
+(`/prd/v3/admin/broker/**`) writes them; the broker reads them.
+
+- `mqtt_broker_roles` and `mqtt_broker_acl_rules`: named sets of topic-filter
+  rules. Each rule covers `PUBLISH`, `SUBSCRIBE` (subscribing and receiving) or
+  `ALL`, and is an `ALLOW` or a `DENY`. A matching `DENY` wins; a topic no rule
+  allows is denied. Filters may use `${username}` and `${clientid}`.
+- `mqtt_broker_users` and `mqtt_broker_user_roles`: users, their bcrypt
+  password hash (`NULL` for certificate-only users) and their roles. Usernames
+  are limited to characters that are safe in a topic level.
+- `mqtt_broker_client_certificates`: client certificates pinned to a user by
+  the SHA-256 fingerprint of the DER certificate.
+- `mqtt_broker_trusted_cas`: CAs whose certificates log in by common name when
+  the broker runs with `MQTT_BROKER_TLS_CN_AUTH=true`.
+- `mqtt_broker_retained_policies`: retained messages on matching topics are
+  deleted `ttl_seconds` after they were published.
+
+Statement-level triggers on every table call `notify_mqtt_broker_config()`,
+which sends a notification on the `mqtt_broker_config` channel. The broker
+listens on it and reloads its configuration within a second of a change.
+Without the triggers (for example, if only Hibernate's `ddl-auto=update`
+created the tables) the broker still reloads every
+`MQTT_BROKER_CONFIG_REFRESH_INTERVAL` (5 minutes by default).
+
+Nothing is seeded. The script uses `IF NOT EXISTS` and `CREATE OR REPLACE`,
+recreates its notify triggers, and manages its own transaction:
+
+```bash
+docker compose exec -T postgres sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < resources/postgres/migrations/012_add_mqtt_broker.sql
+```
+
+### Test
+
+[`tests/012_add_mqtt_broker_test.sql`](tests/012_add_mqtt_broker_test.sql)
+applies the migration twice and checks:
+
+- that each table has exactly one notify trigger;
+- that valid rows are accepted and `permission` defaults to `ALLOW`;
+- that the `updated_at` triggers fire;
+- the name, username, password hash, fingerprint, action, permission and TTL
+  checks, and the unique and foreign key constraints;
+- that deleting a role or user cascades to its rules, memberships and
+  certificates;
+- that a third run keeps existing rows.
+
+Run it against a throwaway database:
+
+```bash
+createdb mqtt_broker_test
+psql -X -v ON_ERROR_STOP=1 --dbname=mqtt_broker_test \
+  -f resources/postgres/migrations/tests/012_add_mqtt_broker_test.sql
+dropdb mqtt_broker_test
 ```

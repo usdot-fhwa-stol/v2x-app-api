@@ -1,0 +1,427 @@
+// Package auth authenticates MQTT clients and enforces ACL rules, using the
+// configuration snapshot loaded from the database.
+package auth
+
+import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"log/slog"
+	"runtime"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	mqtt "github.com/mochi-mqtt/server/v2"
+	"github.com/mochi-mqtt/server/v2/packets"
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/acl"
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/snapshot"
+)
+
+// Authentication methods, as reported in metrics and the admin API.
+const (
+	MethodPassword    = "password"
+	MethodCertificate = "certificate"
+	MethodAnonymous   = "anonymous"
+	MethodRestored    = "restored" // a persistent session restored from storage after a restart
+)
+
+// Options configures authentication.
+type Options struct {
+	AllowAnonymous bool
+	AnonymousRole  string
+	// CertCNAuth lets a client certificate that chains to a trusted CA log in
+	// as the user named by its subject common name.
+	CertCNAuth bool
+	// CertRequiredListeners are listener IDs on which clients must log in with
+	// a certificate.
+	CertRequiredListeners map[string]bool
+}
+
+// Metrics receives authentication and authorization events.
+type Metrics interface {
+	AuthResult(method, result string)
+	ACLDenied(action string)
+}
+
+type noMetrics struct{}
+
+func (noMetrics) AuthResult(string, string) {}
+func (noMetrics) ACLDenied(string)          {}
+
+// Hook is the Mochi hook that authenticates clients and checks every
+// publish, subscribe and delivery against the client's ACL rules.
+type Hook struct {
+	mqtt.HookBase
+
+	snapshot func() *snapshot.Snapshot
+	opts     Options
+	log      *slog.Logger
+	metrics  Metrics
+	now      func() time.Time
+
+	server   atomic.Pointer[mqtt.Server]
+	sessions sync.Map // *mqtt.Client -> *Session
+
+	// Successful password checks are cached, keyed by username, as an HMAC of
+	// the password under a per-process random key, so reconnect storms don't
+	// pay for bcrypt again. An entry is valid only while the stored hash is
+	// unchanged.
+	pwCache   sync.Map // username -> pwEntry
+	cacheKey  []byte
+	bcryptSem chan struct{}
+	dummyHash []byte
+}
+
+type pwEntry struct {
+	hash string
+	mac  []byte
+}
+
+// Session is what the broker knows about an authenticated client.
+type Session struct {
+	Username      string // empty for anonymous clients
+	ClientID      string
+	Method        string
+	ConnectedAt   time.Time
+	credentialTag string // the user's CredentialTag at login; empty if unknown
+	rules         atomic.Pointer[compiledRules]
+}
+
+type compiledRules struct {
+	version uint64
+	set     *acl.RuleSet
+}
+
+// NewHook returns the hook. snapshot returns the current configuration.
+func NewHook(snapshotFn func() *snapshot.Snapshot, opts Options, metrics Metrics, log *slog.Logger) *Hook {
+	if metrics == nil {
+		metrics = noMetrics{}
+	}
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		panic(err)
+	}
+	dummy, err := bcrypt.GenerateFromPassword(key[:16], bcrypt.DefaultCost)
+	if err != nil {
+		panic(err)
+	}
+	return &Hook{
+		snapshot:  snapshotFn,
+		opts:      opts,
+		log:       log,
+		metrics:   metrics,
+		now:       time.Now,
+		cacheKey:  key,
+		bcryptSem: make(chan struct{}, runtime.GOMAXPROCS(0)),
+		dummyHash: dummy,
+	}
+}
+
+// SetServer gives the hook the server, used to disconnect clients whose
+// credentials are revoked.
+func (h *Hook) SetServer(s *mqtt.Server) { h.server.Store(s) }
+
+// ID implements mqtt.Hook.
+func (h *Hook) ID() string { return "v2x-auth" }
+
+// Provides implements mqtt.Hook.
+func (h *Hook) Provides(b byte) bool {
+	switch b {
+	case mqtt.OnConnectAuthenticate, mqtt.OnACLCheck, mqtt.OnDisconnect, mqtt.OnClientExpired:
+		return true
+	}
+	return false
+}
+
+// OnConnectAuthenticate authenticates a connecting client: first by client
+// certificate (pinned fingerprint, or a CA-signed certificate's common name),
+// then by username and password, then anonymously if allowed.
+func (h *Hook) OnConnectAuthenticate(cl *mqtt.Client, pk packets.Packet) bool {
+	snap := h.snapshot()
+	if snap == nil {
+		h.metrics.AuthResult("none", "unavailable")
+		return false
+	}
+	username := string(pk.Connect.Username)
+	certRequired := h.opts.CertRequiredListeners[cl.Net.Listener]
+
+	if chain := peerCertificates(cl); len(chain) > 0 {
+		user := h.userForCertificate(snap, chain)
+		switch {
+		case user == nil && certRequired:
+			h.reject(cl, MethodCertificate, "unknown_certificate")
+			return false
+		case user == nil:
+			// An unrecognised certificate doesn't block password login.
+		case username != "" && username != user.Username:
+			h.reject(cl, MethodCertificate, "username_mismatch")
+			return false
+		case !user.Enabled:
+			h.reject(cl, MethodCertificate, "disabled")
+			return false
+		default:
+			cl.Properties.Username = []byte(user.Username)
+			h.accept(cl, user.Username, MethodCertificate, user.CredentialTag)
+			return true
+		}
+	} else if certRequired {
+		h.reject(cl, MethodCertificate, "no_certificate")
+		return false
+	}
+
+	if username != "" {
+		user := snap.Users[username]
+		if user == nil || user.PasswordHash == "" {
+			h.burnTime(pk.Connect.Password)
+			h.reject(cl, MethodPassword, "unknown_user")
+			return false
+		}
+		if !h.checkPassword(user, pk.Connect.Password) {
+			h.reject(cl, MethodPassword, "bad_password")
+			return false
+		}
+		if !user.Enabled {
+			h.reject(cl, MethodPassword, "disabled")
+			return false
+		}
+		h.accept(cl, user.Username, MethodPassword, user.CredentialTag)
+		return true
+	}
+
+	if h.opts.AllowAnonymous && len(pk.Connect.Password) == 0 {
+		h.accept(cl, "", MethodAnonymous, "")
+		return true
+	}
+	h.reject(cl, MethodAnonymous, "anonymous_not_allowed")
+	return false
+}
+
+func (h *Hook) accept(cl *mqtt.Client, username, method, tag string) {
+	h.sessions.Store(cl, &Session{
+		Username:      username,
+		ClientID:      cl.ID,
+		Method:        method,
+		ConnectedAt:   h.now(),
+		credentialTag: tag,
+	})
+	h.metrics.AuthResult(method, "success")
+	h.log.Debug("client authenticated", "client", cl.ID, "username", username, "method", method, "remote", cl.Net.Remote)
+}
+
+func (h *Hook) reject(cl *mqtt.Client, method, reason string) {
+	h.metrics.AuthResult(method, reason)
+	h.log.Info("client authentication failed", "client", cl.ID, "method", method, "reason", reason,
+		"remote", cl.Net.Remote, "listener", cl.Net.Listener)
+}
+
+// peerCertificates returns the client's certificate chain on a TLS listener.
+// The handshake has completed by the time the CONNECT packet is read.
+func peerCertificates(cl *mqtt.Client) []*x509.Certificate {
+	if c, ok := cl.Net.Conn.(*tls.Conn); ok {
+		return c.ConnectionState().PeerCertificates
+	}
+	return nil
+}
+
+// userForCertificate maps a client certificate to a user: a pinned
+// fingerprint first, then (if enabled) the common name of a certificate that
+// chains to a trusted CA. The certificate must be within its validity period.
+func (h *Hook) userForCertificate(snap *snapshot.Snapshot, chain []*x509.Certificate) *snapshot.User {
+	leaf := chain[0]
+	now := h.now()
+	if now.Before(leaf.NotBefore) || now.After(leaf.NotAfter) {
+		return nil
+	}
+	if user := snap.CertUsers[sha256.Sum256(leaf.Raw)]; user != nil {
+		return user
+	}
+	if !h.opts.CertCNAuth || snap.ClientCAs == nil || leaf.Subject.CommonName == "" {
+		return nil
+	}
+	intermediates := x509.NewCertPool()
+	for _, c := range chain[1:] {
+		intermediates.AddCert(c)
+	}
+	if _, err := leaf.Verify(x509.VerifyOptions{
+		Roots:         snap.ClientCAs,
+		Intermediates: intermediates,
+		CurrentTime:   now,
+		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}); err != nil {
+		return nil
+	}
+	return snap.Users[leaf.Subject.CommonName]
+}
+
+func (h *Hook) mac(password []byte) []byte {
+	m := hmac.New(sha256.New, h.cacheKey)
+	m.Write(password)
+	return m.Sum(nil)
+}
+
+func (h *Hook) checkPassword(user *snapshot.User, password []byte) bool {
+	mac := h.mac(password)
+	if v, ok := h.pwCache.Load(user.Username); ok {
+		e := v.(pwEntry)
+		if e.hash == user.PasswordHash && hmac.Equal(e.mac, mac) {
+			return true
+		}
+	}
+	h.bcryptSem <- struct{}{}
+	err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), password)
+	<-h.bcryptSem
+	if err != nil {
+		return false
+	}
+	h.pwCache.Store(user.Username, pwEntry{hash: user.PasswordHash, mac: mac})
+	return true
+}
+
+// burnTime spends as long as a real password check, so failures don't reveal
+// whether a username exists.
+func (h *Hook) burnTime(password []byte) {
+	h.bcryptSem <- struct{}{}
+	_ = bcrypt.CompareHashAndPassword(h.dummyHash, password)
+	<-h.bcryptSem
+}
+
+// OnACLCheck checks a publish (write) or a subscription or delivery (read).
+func (h *Hook) OnACLCheck(cl *mqtt.Client, topicName string, write bool) bool {
+	snap := h.snapshot()
+	s := h.session(cl, snap)
+	if s == nil || snap == nil {
+		return false
+	}
+	rs := h.rules(s, snap)
+	if write {
+		if rs.CanPublish(topicName) {
+			return true
+		}
+		h.metrics.ACLDenied("publish")
+		return false
+	}
+	if rs.CanRead(topicName) {
+		return true
+	}
+	h.metrics.ACLDenied("read")
+	return false
+}
+
+// session returns the client's session. A client restored from persistent
+// storage after a restart has none until it reconnects; its stored username
+// stands in, so messages for its offline session are still authorised.
+func (h *Hook) session(cl *mqtt.Client, snap *snapshot.Snapshot) *Session {
+	if v, ok := h.sessions.Load(cl); ok {
+		return v.(*Session)
+	}
+	if snap == nil || cl.Net.Inline {
+		return nil
+	}
+	username := string(cl.Properties.Username)
+	if username == "" && !h.opts.AllowAnonymous {
+		return nil
+	}
+	if username != "" {
+		if u := snap.Users[username]; u == nil || !u.Enabled {
+			return nil
+		}
+	}
+	s := &Session{Username: username, ClientID: cl.ID, Method: MethodRestored, ConnectedAt: h.now()}
+	v, _ := h.sessions.LoadOrStore(cl, s)
+	return v.(*Session)
+}
+
+// rules returns the session's compiled rules for the snapshot, compiling them
+// once per configuration version. ACL changes therefore apply to connected
+// clients at once, including their existing subscriptions.
+func (h *Hook) rules(s *Session, snap *snapshot.Snapshot) *acl.RuleSet {
+	if c := s.rules.Load(); c != nil && c.version == snap.Version {
+		return c.set
+	}
+	var rules []acl.Rule
+	if s.Username == "" {
+		if h.opts.AllowAnonymous {
+			rules = snap.RoleRules[h.opts.AnonymousRole]
+		}
+	} else if u := snap.Users[s.Username]; u != nil && u.Enabled {
+		rules = u.Rules
+	}
+	set := acl.Compile(rules, s.Username, s.ClientID)
+	s.rules.Store(&compiledRules{version: snap.Version, set: set})
+	return set
+}
+
+// OnDisconnect forgets the client unless its session persists.
+func (h *Hook) OnDisconnect(cl *mqtt.Client, _ error, expire bool) {
+	if expire || cl.IsTakenOver() {
+		h.sessions.Delete(cl)
+	}
+}
+
+// OnClientExpired forgets an expired persistent session.
+func (h *Hook) OnClientExpired(cl *mqtt.Client) {
+	h.sessions.Delete(cl)
+}
+
+// Session returns the session of a client, if it has one.
+func (h *Hook) Session(cl *mqtt.Client) (*Session, bool) {
+	v, ok := h.sessions.Load(cl)
+	if !ok {
+		return nil, false
+	}
+	return v.(*Session), true
+}
+
+// SessionCount returns the number of sessions tracked.
+func (h *Hook) SessionCount() int {
+	n := 0
+	h.sessions.Range(func(_, _ any) bool { n++; return true })
+	return n
+}
+
+// ConfigChanged applies a new snapshot: it disconnects clients whose user was
+// removed or disabled or whose credentials changed, drops stale password cache
+// entries, and forgets sessions of clients that were taken over.
+func (h *Hook) ConfigChanged(_, cur *snapshot.Snapshot) {
+	h.pwCache.Range(func(k, v any) bool {
+		if u := cur.Users[k.(string)]; u == nil || u.PasswordHash != v.(pwEntry).hash {
+			h.pwCache.Delete(k)
+		}
+		return true
+	})
+
+	server := h.server.Load()
+	h.sessions.Range(func(k, v any) bool {
+		cl, s := k.(*mqtt.Client), v.(*Session)
+		if server != nil {
+			if current, ok := server.Clients.Get(cl.ID); cl.IsTakenOver() || (cl.Closed() && (!ok || current != cl)) {
+				h.sessions.Delete(cl)
+				return true
+			}
+		}
+		if s.Username == "" || cl.Closed() {
+			return true
+		}
+		u := cur.Users[s.Username]
+		revoked := u == nil || !u.Enabled || (s.credentialTag != "" && s.credentialTag != u.CredentialTag)
+		if !revoked {
+			return true
+		}
+		h.log.Info("disconnecting client: user removed, disabled or credentials changed",
+			"client", cl.ID, "username", s.Username)
+		h.sessions.Delete(cl)
+		if server != nil {
+			if cl.Properties.ProtocolVersion >= 5 {
+				_ = server.DisconnectClient(cl, packets.ErrNotAuthorized)
+			} else {
+				cl.Stop(packets.ErrNotAuthorized)
+			}
+		}
+		return true
+	})
+}
