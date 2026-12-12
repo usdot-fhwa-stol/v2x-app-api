@@ -21,18 +21,11 @@ done
 pass "regional.py and throughput.py users and roles removed"
 api DELETE /trusted-cas/test-ca
 [ "$HTTP_STATUS" = 200 ] || [ "$HTTP_STATUS" = 404 ] && pass "trusted CA test-ca removed" || fail "delete test-ca" "HTTP $HTTP_STATUS"
-api GET /retained-policies
-for id in $(grep -o '"id":[0-9]*,"topicFilter":"test/[^"]*"' <<<"$HTTP_BODY" | sed 's/"id":\([0-9]*\).*/\1/'); do
+for id in $(policy_ids 'test/[^"]*'); do
     api DELETE "/retained-policies/$id"
     expect_status "retained policy $id removed" 200
 done
-api GET "/retained-messages?filter=test%2F%23&limit=10000"
-for t in $(grep -o '"topic":"[^"]*"' <<<"$HTTP_BODY" | sed 's/"topic":"\(.*\)"/\1/'); do
-    api DELETE "/retained-messages?topic=$(sed 's|/|%2F|g' <<<"$t")"
-done
-api GET "/retained-messages?filter=vzimp%2F1%2FRegional%2Fd%2Fq%2Fc%2Fj%2F9%2F%23&limit=10000"
-for t in $(grep -o '"topic":"[^"]*"' <<<"$HTTP_BODY" | sed 's/"topic":"\(.*\)"/\1/'); do
-    api DELETE "/retained-messages?topic=$(sed 's|/|%2F|g' <<<"$t")"
-done
+delete_retained 'test/#'
+delete_retained 'vzimp/1/Regional/d/q/c/j/9/#'
 pass "retained test messages removed"
 summary

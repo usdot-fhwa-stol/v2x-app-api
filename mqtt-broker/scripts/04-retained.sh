@@ -42,8 +42,7 @@ expect_status "add a 1 h policy for test/tim/kept/#" 200
 wait_for_reload
 api GET "/retained-messages?filter=test%2Ftim%2Fkept%2F%23"
 expect_contains "existing message now has an expiry" '"expiresAt"' "$HTTP_BODY"
-api GET /retained-policies
-id=$(grep -o '"id":[0-9]*,"topicFilter":"test/tim/kept/#"' <<<"$HTTP_BODY" | sed 's/"id":\([0-9]*\).*/\1/')
+id=$(policy_ids 'test/tim/kept/#')
 api DELETE "/retained-policies/$id"
 expect_status "delete that policy" 200
 

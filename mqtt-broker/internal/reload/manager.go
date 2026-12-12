@@ -36,9 +36,7 @@ type Manager struct {
 	trigger   chan struct{}
 	mu        sync.Mutex // serialises reloads
 	listeners []Listener
-
-	// OnResult, if set, is called after every reload attempt.
-	OnResult func(err error)
+	onResult  func(err error)
 }
 
 // NewManager returns a manager. fileCAs are added to the trusted client CAs
@@ -60,14 +58,18 @@ func (m *Manager) Current() *snapshot.Snapshot { return m.current.Load() }
 // OnChange registers a listener. Register listeners before the first load.
 func (m *Manager) OnChange(l Listener) { m.listeners = append(m.listeners, l) }
 
+// OnResult sets a function called after every reload attempt, with its error.
+// Set it before the first load.
+func (m *Manager) OnResult(fn func(err error)) { m.onResult = fn }
+
 // Reload loads a new snapshot now and tells the listeners.
 func (m *Manager) Reload(ctx context.Context) (*snapshot.Snapshot, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	rows, err := m.loader.Load(ctx)
-	if m.OnResult != nil {
-		m.OnResult(err)
+	if m.onResult != nil {
+		m.onResult(err)
 	}
 	if err != nil {
 		return nil, err
