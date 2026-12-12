@@ -1,6 +1,6 @@
-# MQTT broker
+# Vehicle-to-Everything Message Broker (V2X-MB)
 
-An MQTT broker for v2x-app-api, built on [Mochi MQTT](https://github.com/mochi-mqtt/server)
+V2X-MB is the MQTT broker for v2x-app-api. It uses [Mochi MQTT](https://github.com/mochi-mqtt/server)
 (MIT). It supports:
 
 - MQTT 3.1, 3.1.1 and 5, over TCP, TLS and (optionally) WebSocket;

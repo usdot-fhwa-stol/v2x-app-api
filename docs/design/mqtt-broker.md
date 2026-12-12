@@ -1,8 +1,8 @@
-# MQTT broker design
+# Vehicle-to-Everything Message Broker (V2X-MB) design
 
 ## Goal
 
-v2x-app-api gets its own MQTT broker, released as open source with the rest of the
+V2X-MB is the MQTT broker for v2x-app-api, released as open source with the rest of the
 repository. It must support:
 
 - username and password authentication;
@@ -48,9 +48,9 @@ retained messages, status) go from the API to the broker's internal admin API.
 flowchart LR
     Admin[Admin / Bruno] -- "HTTPS, Keycloak JWT" --> API[v2x-app-api<br/>/prd/v3/admin/broker/**]
     API -- "JPA writes" --> PG[(Postgres<br/>mqtt_broker_* tables)]
-    PG -- "NOTIFY mqtt_broker_config" --> Broker[mqtt-broker<br/>Mochi MQTT]
+    PG -- "NOTIFY mqtt_broker_config" --> Broker[V2X-MB<br/>Mochi MQTT]
     Broker -- "SELECT (snapshot)" --> PG
-    API -- "HTTP + bearer token<br/>(internal network)" --> BrokerAdmin[mqtt-broker :8081<br/>admin API, health, metrics]
+    API -- "HTTP + bearer token<br/>(internal network)" --> BrokerAdmin[V2X-MB :8081<br/>admin API, health, metrics]
     Clients[MQTT clients] -- "MQTT 3/5 over TCP, TLS, WS" --> Broker
     Broker --- Data[(/data<br/>retained messages)]
 ```

@@ -9,7 +9,7 @@ import lombok.Data;
 import lombok.ToString;
 
 /**
- * Settings for managing the built-in MQTT broker ({@code mqtt-broker.*}).
+ * Settings for managing V2X-MB ({@code mqtt-broker.*}).
  */
 @Data
 @Component

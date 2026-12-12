@@ -33,7 +33,7 @@ The repository consists of five main services:
    - Java 23; reads active geofence payloads from PostgreSQL and publishes `GeoHashRoutedMsg` protobuf to Kafka at 1 Hz
    - Reacts to Postgres `table_updates` notifications; see [`kafka-producer/README.md`](kafka-producer/README.md)
 
-5. **mqtt-broker** (Ports 1883, 8883): MQTT broker ([`mqtt-broker/`](mqtt-broker/README.md))
+5. **mqtt-broker** (Ports 1883, 8883): Vehicle-to-Everything Message Broker (V2X-MB) ([`mqtt-broker/`](mqtt-broker/README.md))
    - Go, built on Mochi MQTT; MQTT 3.1, 3.1.1 and 5 over TCP, TLS and WebSocket
    - Password and client certificate login, role-based ACL rules, retained messages with per-topic expiry
    - Configuration in Postgres, managed through `/prd/v3/admin/broker/**`; reloads on `mqtt_broker_config` notifications
@@ -163,7 +163,7 @@ for result meanings and the full recovery procedure.
    - `AV_SUBSCRIBE_AGENCIES`: Comma-separated agencies the app subscribes to (default: `DDOT,Raven`). Fills `{subscribeAgency}`; several values become `DDOT|Raven`. Values set through the admin API take precedence over both agency variables.
    - `PROVIDER_REST_PROXY_TIMEOUT`: Upstream timeout for the provider REST proxy (default: `30s`); a slower response returns `504`.
 
-   **MQTT Broker Configuration** (see [`mqtt-broker/README.md`](mqtt-broker/README.md) for all broker settings):
+   **V2X-MB Configuration** (see [`mqtt-broker/README.md`](mqtt-broker/README.md) for all broker settings):
    - `MQTT_BROKER_ADMIN_TOKEN`: Shared secret between the API and the broker's internal admin API. Generate with `openssl rand -hex 32`. Without it the broker's runtime endpoints (`/prd/v3/admin/broker/status`, `clients`, `retained-messages`, `reload`) return `503`; configuration endpoints still work.
    - `MQTT_BROKER_ADMIN_URL`: The broker's internal admin API (default: `http://mqtt-broker:8081`).
    - `MQTT_BROKER_MIN_PASSWORD_LENGTH`: Shortest broker user password the API accepts (default: `12`).
@@ -194,7 +194,7 @@ Control which services start using profiles:
 - `keycloak`: Keycloak + PostgreSQL
 - `v2x-app-api`: API + PostgreSQL
 - `kafka-producer`: Kafka producer sidecar + PostgreSQL (requires external or host-reachable Kafka)
-- `mqtt-broker`: MQTT broker + PostgreSQL
+- `mqtt-broker`: V2X-MB + PostgreSQL
 - `all`: All services (default)
 
 Example:
@@ -358,7 +358,7 @@ Open to `ROLE_USER`, `ROLE_DEPOSITOR` and `ROLE_ADMIN`. See the [design](docs/de
 - `GET|POST /prd/v3/admin/providers/{key}/rest-endpoints`, `DELETE .../rest-endpoints/{name}` - REST proxy allowlist
 - `GET /prd/v3/admin/providers/{key}/credentials[/{role}][?reveal=true]`, `PUT|DELETE .../credentials/{role}` - Per-role credentials, masked unless revealed (reveals are audit-logged)
 
-### MQTT Broker Administration (v3, Admin only)
+### V2X-MB Administration (v3, Admin only)
 - `GET|POST /prd/v3/admin/broker/roles`, `GET|DELETE .../roles/{name}` - Roles and their publish/subscribe ACL rules
 - `GET|POST /prd/v3/admin/broker/users`, `GET|DELETE .../users/{username}`, `DELETE .../users/{username}/password` - Broker users (bcrypt passwords) and their roles
 - `GET|POST /prd/v3/admin/broker/users/{username}/certificates`, `DELETE .../certificates/{fingerprint}` - Pinned client certificates
@@ -465,8 +465,8 @@ The native library (`libasnapplication.so` / `asnapplication.dll`) is required a
 - REST proxy that keeps provider API credentials on the server
 - Rollout steps: [AV enablement runbook](docs/AV_ENABLEMENT_RUNBOOK.md)
 
-### MQTT Broker
-- Built-in broker for MQTT 3 and 5 clients: [`mqtt-broker/README.md`](mqtt-broker/README.md)
+### V2X-MB
+- Supports MQTT 3 and 5 clients. See [`mqtt-broker/README.md`](mqtt-broker/README.md)
 - Username/password and client certificate login, role-based ACL rules with `${username}` and `${clientid}`
 - Retained messages that expire per topic filter
 - Design: [docs/design/mqtt-broker.md](docs/design/mqtt-broker.md)
@@ -485,14 +485,14 @@ kafka-producer/          # Geohash → Kafka protobuf publisher (Java 23, Spring
 ├── src/main/java/...    # Cache, Postgres LISTEN/NOTIFY, scheduled publish
 └── README.md            # Module-specific configuration and run instructions
 
-mqtt-broker/             # MQTT broker (Go, Mochi MQTT)
+mqtt-broker/             # V2X-MB (Go, Mochi MQTT)
 ├── cmd/mqtt-broker/     # Entry point
 ├── internal/            # Auth, ACL, retention, config reload, admin API
 └── README.md            # Settings, access rules and operations
 
 v2x-app-api/
 ├── src/main/java/usdot/v2x/app/api/
-│   ├── broker/          # MQTT broker administration
+│   ├── broker/          # V2X-MB administration
 │   ├── config/          # Configuration classes
 │   ├── decode/          # J2735 decode endpoints
 │   ├── deposit/         # V2X message deposit
