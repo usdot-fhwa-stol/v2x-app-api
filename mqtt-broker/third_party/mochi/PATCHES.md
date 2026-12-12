@@ -12,4 +12,31 @@ has an equivalent, drop the copy and the `replace` line.
 
 ## Patches
 
-_None yet._
+Tests for both are in [`patches_test.go`](patches_test.go).
+
+### 1. Call `OnSelectSubscribers` for every publish
+
+`server.go`, `publishToSubscribers`: upstream calls the hook only when the topic has
+shared subscriptions, although its comment says hooks may add or remove subscribers.
+The patch calls it for every publish; selecting and merging shared subscribers is
+unchanged. Delivery still goes through `publishToClient`, so QoS, inflight limits,
+No Local, message expiry and the per-delivery ACL check apply to added subscribers.
+
+Used by `internal/regional` to deliver ETX-style wide-area publishes (geohash levels
+filled with `-`) to subscribers of the cells inside the area.
+
+### 2. New hook `OnSelectRetained`
+
+`hooks.go` and `server.go`, `publishRetainedToClient`:
+
+```go
+OnSelectRetained(cl *Client, sub packets.Subscription, pks []packets.Packet) []packets.Packet
+```
+
+Called with the retained messages that match a new subscription, after the
+retain-handling rules and before anything is sent. Hooks may add messages or remove
+them. The constant is added at the end of the hook list so existing values keep
+their numbers; `HookBase` returns the messages unchanged.
+
+Used by `internal/regional` to send retained wide-area messages to new cell
+subscriptions, and to skip ones the session has already received.
