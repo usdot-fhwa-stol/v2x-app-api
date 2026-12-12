@@ -15,6 +15,8 @@
 #   ADMIN_PASS     its password                    (default 12345, the local dev password)
 #   CERTS_DIR      dev certificates and keys       (default resources/mqtt-broker/certs)
 #   BROKER_HOST    broker host on the compose network (default mqtt-broker)
+#   PYTHON_IMAGE   image for throughput.py and regional.py (default python:3.12-slim)
+#   PYTHON_API_URL v2x-app-api URL on the compose network, for those scripts (default http://v2x-app-api:8080)
 
 set -uo pipefail
 
@@ -106,7 +108,7 @@ NETWORK=""
 ensure_network() {
     if [ -z "$NETWORK" ]; then
         local id
-        id=$(docker ps -q --filter label=com.docker.compose.service=mqtt-broker | head -1)
+        id=$(broker_container)
         if [ -z "$id" ]; then
             echo "The mqtt-broker container isn't running. Start the stack with: docker compose up -d" >&2
             exit 1
@@ -138,6 +140,39 @@ sub_start() {
 sub_output() { docker logs "$1" 2>&1; }
 sub_running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
 sub_stop() { docker rm -f "$1" >/dev/null 2>&1; }
+
+# ---------------------------------------------------------------- Python scripts
+
+PYTHON_IMAGE=${PYTHON_IMAGE:-python:3.12-slim}
+PAHO_VERSION=${PAHO_VERSION:-2.1.0}
+PYTHON_API_URL=${PYTHON_API_URL:-http://v2x-app-api:8080}
+
+# run_python SCRIPT ARGS...: runs scripts/SCRIPT with paho-mqtt in a Python
+# container on the compose network, against the broker and v2x-app-api there,
+# and records a pass or fail
+run_python() {
+    local script=$1
+    shift
+    ensure_network
+    docker run --rm --label mqtt-broker-test --network "$NETWORK" \
+        -v "$SCRIPTS_DIR:/scripts:ro" -v "$CERTS_DIR:/certs:ro" \
+        -e ADMIN_USER="$ADMIN_USER" -e ADMIN_PASS="$ADMIN_PASS" \
+        -e PIP_ROOT_USER_ACTION=ignore -e PIP_DISABLE_PIP_VERSION_CHECK=1 -e PYTHONUNBUFFERED=1 \
+        "$PYTHON_IMAGE" sh -c 'pip install -q "paho-mqtt==$0" && script=$1 && shift && exec python "/scripts/$script" "$@"' \
+        "$PAHO_VERSION" "$script" --broker-host "$BROKER_HOST" --api-url "$PYTHON_API_URL" "$@"
+    local status=$?
+    [ "$status" -eq 0 ] && pass "$script $*" || fail "$script $*" "exit $status"
+    return "$status"
+}
+
+# broker_container: the running mqtt-broker container's ID
+broker_container() { docker ps -q --filter label=com.docker.compose.service=mqtt-broker | head -1; }
+
+# broker_env NAME: a setting from the broker container's environment
+broker_env() {
+    docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(broker_container)" | sed -n "s/^$1=//p"
+}
+
 
 # Configuration changes reach the broker within a second (Postgres NOTIFY + 250 ms debounce)
 wait_for_reload() { sleep 1.5; }

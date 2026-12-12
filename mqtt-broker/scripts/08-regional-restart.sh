@@ -10,7 +10,7 @@
 # restarts the broker, so other clients are disconnected for a few seconds.
 source "$(dirname "$0")/lib.sh"
 
-container=$(docker ps -q --filter label=com.docker.compose.service=mqtt-broker | head -1)
+container=$(broker_container)
 if [ -z "$container" ]; then
     echo "The mqtt-broker container isn't running. Start the stack with: docker compose up -d" >&2
     exit 1
@@ -18,8 +18,7 @@ fi
 project=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$container")
 workdir=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$container")
 compose() { (cd "$workdir" && docker compose -p "$project" "$@"); }
-persistence=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$container" |
-    sed -n 's/^MQTT_BROKER_PERSISTENCE=//p')
+persistence=$(broker_env MQTT_BROKER_PERSISTENCE)
 
 # wait_healthy NAME: waits up to 60 s for the broker container to report healthy
 wait_healthy() {
@@ -47,17 +46,15 @@ else
     pass "broker already runs with MQTT_BROKER_PERSISTENCE=full"
 fi
 
-STATE_DIR=$TMP_DIR
-export REGIONAL_STATE_DIR=$STATE_DIR
-bash "$SCRIPTS_DIR/07-regional.sh" --versions 5 --no-tls --phase before-restart && before=ok || before=failed
-[ "$before" = ok ] && pass "before the restart" || fail "before the restart"
+section "Before the restart"
+run_python regional.py --versions 5 --no-tls --phase before-restart
 
 section "Restarting the broker"
 compose restart mqtt-broker >/dev/null 2>&1
 wait_healthy "broker restarted"
 
-bash "$SCRIPTS_DIR/07-regional.sh" --versions 5 --no-tls --phase after-restart && after=ok || after=failed
-[ "$after" = ok ] && pass "after the restart" || fail "after the restart"
+section "After the restart"
+run_python regional.py --versions 5 --no-tls --phase after-restart
 
 if [ "$persistence" != full ]; then
     section "Putting the broker's persistence setting back"

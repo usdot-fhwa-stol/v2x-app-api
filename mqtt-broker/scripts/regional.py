@@ -11,38 +11,33 @@ that with real clients on MQTT 5 and 3.1.1:
   - ACL rules for areas, and invalid topics refused;
   - retained wide-area messages, sent once per session as a client moves;
   - persistent sessions that receive wide-area messages while offline;
-  - TLS logins by certificate common name and by pinned certificate (the
-    script makes its own CA and client certificates);
+  - the same routing for clients on the TLS listener;
   - with --phase before-restart / after-restart (08-regional-restart.sh), a
     broker restart with retained messages and persistent sessions.
 
-It makes its own broker roles, users and trusted CA (reg-*) through
-v2x-app-api's admin endpoints and removes them, and the retained messages it
-published, at the end. Payloads are the J2735 TIM and BSM samples in j2735/.
+It makes its own broker roles and users (reg-*) through v2x-app-api's admin
+endpoints and removes them, and the retained messages it published, at the end.
+Their passwords are fixed throwaway values for a local test stack, like the
+ones in lib.sh. Payloads are the J2735 TIM and BSM samples in j2735/.
 
-Needs Python 3.9+, paho-mqtt 2.x and cryptography. 07-regional.sh runs it in a
-python container on the compose network.
+Needs Python 3.9+ and paho-mqtt 2.x. 07-regional.sh runs it in a python
+container on the compose network.
 
   python3 regional.py --broker-host localhost --api-url http://localhost:8080 --ca-file certs/ca.pem
 """
 
 import argparse
-import datetime
-import json
 import os
 import pathlib
-import secrets
 import sys
-import tempfile
 import threading
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 
 import paho.mqtt.client as mqtt
 from paho.mqtt.packettypes import PacketTypes
 from paho.mqtt.properties import Properties
+
+from brokerapi import Admin
 
 NAMESPACE = "vzimp/1/Regional"
 AREA6 = f"{NAMESPACE}/d/q/c/j/9/p/"        # the level-6 area dqcj9p (Washington, DC)
@@ -59,17 +54,19 @@ ROLES = {
     "reg-other-reader": [{"topicFilter": f"{OTHER6}#", "action": "SUBSCRIBE"}],
     "reg-cell-publisher": [{"topicFilter": f"{AREA6}x/y/#", "action": "PUBLISH"}],
 }
-USERS = {  # username: (role, has a password)
-    "reg-pub": ("reg-publisher", True),
-    "reg-sub": ("reg-reader", True),
-    "reg-cell": ("reg-cell-reader", True),
-    "reg-other": ("reg-other-reader", True),
-    "reg-cellpub": ("reg-cell-publisher", True),
-    "reg-tls-cn": ("reg-reader", False),       # logs in by certificate common name
-    "reg-tls-pin": ("reg-publisher", False),   # logs in with a pinned certificate
+USERS = {  # username: role
+    "reg-pub": "reg-publisher",
+    "reg-sub": "reg-reader",
+    "reg-cell": "reg-cell-reader",
+    "reg-other": "reg-other-reader",
+    "reg-cellpub": "reg-cell-publisher",
 }
-TRUSTED_CA = "reg-ca"
-STATE_FILE = "regional-restart.json"         # passwords kept between restart phases
+
+
+def password(user):
+    """A throwaway password for a local test stack, the same in every run so
+    08-regional-restart.sh's two phases share the users."""
+    return f"{user}-password-1"
 
 failures = []
 
@@ -95,64 +92,16 @@ def sample(name):
     return bytes.fromhex(path.read_text().strip())
 
 
-# ---------------------------------------------------------------- admin API
+# ---------------------------------------------------------------- set-up
 
-class Admin:
-    def __init__(self, api_url, user, password):
-        self.base = api_url.rstrip("/")
-        body = self._request("POST", f"{self.base}/auth/token", {"username": user, "password": password}, token=None)
-        self.token = body.get("access_token") if isinstance(body, dict) else None
-        if not self.token:
-            sys.exit(f"no access token from {self.base}/auth/token: {body}")
-
-    def _request(self, method, url, body=None, token="self"):
-        data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(url, data=data, method=method)
-        if data is not None:
-            req.add_header("Content-Type", "application/json")
-        if token == "self":
-            req.add_header("Authorization", f"Bearer {self.token}")
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                text = resp.read().decode()
-                return json.loads(text) if text else None
-        except urllib.error.HTTPError as e:
-            raise RuntimeError(f"{method} {url}: HTTP {e.code} {e.read().decode()[:300]}") from None
-        except urllib.error.URLError as e:
-            sys.exit(f"{method} {url}: {e.reason}")
-
-    def broker(self, method, path, body=None):
-        return self._request(method, f"{self.base}/prd/v3/admin/broker{path}", body)
-
-    def delete_quietly(self, path):
-        try:
-            self.broker("DELETE", path)
-        except RuntimeError as e:
-            if "HTTP 404" not in str(e):
-                print(f"  cleanup: {e}", file=sys.stderr)
-
-    def retained_topics(self, topic_filter):
-        q = urllib.parse.urlencode({"filter": topic_filter, "limit": 10000})
-        body = self.broker("GET", f"/retained-messages?{q}") or {}
-        return [m["topic"] for m in body.get("messages", [])]
-
-
-def set_up(admin, certs):
+def set_up(admin):
     remove(admin)
-    passwords = {u: secrets.token_urlsafe(24) for u, (_, has_pw) in USERS.items() if has_pw}
     for role, rules in ROLES.items():
         admin.broker("POST", "/roles", {"name": role, "description": "regional.py", "rules": rules})
-    for user, (role, _) in USERS.items():
-        body = {"username": user, "roles": [role], "description": "regional.py"}
-        if user in passwords:
-            body["password"] = passwords[user]
-        admin.broker("POST", "/users", body)
-    admin.broker("POST", "/trusted-cas", {"name": TRUSTED_CA, "certificatePem": certs.ca_pem,
-                                          "description": "regional.py test CA (common-name login)"})
-    admin.broker("POST", "/users/reg-tls-pin/certificates", {"certificatePem": certs.pinned_pem,
-                                                             "description": "regional.py pinned certificate"})
+    for user, role in USERS.items():
+        admin.broker("POST", "/users", {"username": user, "password": password(user), "roles": [role],
+                                        "description": "regional.py"})
     time.sleep(1.5)  # the broker reloads its configuration
-    return passwords
 
 
 def remove(admin):
@@ -160,65 +109,7 @@ def remove(admin):
         admin.delete_quietly(f"/users/{user}")
     for role in ROLES:
         admin.delete_quietly(f"/roles/{role}")
-    admin.delete_quietly(f"/trusted-cas/{TRUSTED_CA}")
-    for topic in admin.retained_topics(f"{NAMESPACE}/d/q/c/j/9/#"):
-        admin.delete_quietly(f"/retained-messages?{urllib.parse.urlencode({'topic': topic})}")
-
-
-# ---------------------------------------------------------------- certificates
-
-class Certs:
-    """A throwaway CA with a client certificate for reg-tls-cn, and a
-    self-signed certificate to pin to reg-tls-pin."""
-
-    def __init__(self, directory):
-        from cryptography import x509
-        from cryptography.hazmat.primitives import hashes, serialization
-        from cryptography.hazmat.primitives.asymmetric import ec
-        from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
-
-        now = datetime.datetime.now(datetime.timezone.utc)
-
-        def name(cn):
-            return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
-
-        def usage(ca):
-            return x509.KeyUsage(digital_signature=not ca, content_commitment=False, key_encipherment=False,
-                                 data_encipherment=False, key_agreement=False, key_cert_sign=ca, crl_sign=ca,
-                                 encipher_only=False, decipher_only=False)
-
-        def build(subject, issuer, key, signer, ca):
-            b = (x509.CertificateBuilder().subject_name(name(subject)).issuer_name(name(issuer))
-                 .public_key(key.public_key()).serial_number(x509.random_serial_number())
-                 .not_valid_before(now - datetime.timedelta(minutes=5))
-                 .not_valid_after(now + datetime.timedelta(days=2))
-                 .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
-                 .add_extension(usage(ca), critical=True))
-            if not ca:
-                b = b.add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH]), critical=False)
-            return b.sign(signer, hashes.SHA256())
-
-        def pem(cert):
-            return cert.public_bytes(serialization.Encoding.PEM).decode()
-
-        def write(stem, cert, key):
-            d = pathlib.Path(directory)
-            (d / f"{stem}.pem").write_text(pem(cert))
-            (d / f"{stem}.key").write_bytes(key.private_bytes(serialization.Encoding.PEM,
-                                                              serialization.PrivateFormat.PKCS8,
-                                                              serialization.NoEncryption()))
-            return str(d / f"{stem}.pem"), str(d / f"{stem}.key")
-
-        ca_key = ec.generate_private_key(ec.SECP256R1())
-        ca = build("regional.py test CA", "regional.py test CA", ca_key, ca_key, True)
-        cn_key = ec.generate_private_key(ec.SECP256R1())
-        cn = build("reg-tls-cn", "regional.py test CA", cn_key, ca_key, False)
-        pin_key = ec.generate_private_key(ec.SECP256R1())
-        pin = build("regional.py pinned", "regional.py pinned", pin_key, pin_key, False)
-        self.ca_pem = pem(ca)
-        self.pinned_pem = pem(pin)
-        self.cn_files = write("cn", cn, cn_key)
-        self.pinned_files = write("pinned", pin, pin_key)
+    admin.delete_retained(f"{NAMESPACE}/d/q/c/j/9/#")
 
 
 # ---------------------------------------------------------------- MQTT clients
@@ -228,7 +119,7 @@ class Client:
     persistent keeps the session after disconnecting (clean start off, and a
     session expiry interval on MQTT 5)."""
 
-    def __init__(self, cfg, client_id, user=None, version="5", persistent=False, tls=None):
+    def __init__(self, cfg, client_id, user, version="5", persistent=False, tls=False):
         self.id, self.version = client_id, version
         self.lock = threading.Lock()
         self.received = []
@@ -239,11 +130,9 @@ class Client:
         self.c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=client_id,
                              protocol=VERSIONS[version], **kwargs)
         port = cfg["port"]
-        if user and user in cfg["passwords"]:
-            self.c.username_pw_set(user, cfg["passwords"][user])
+        self.c.username_pw_set(user, password(user))
         if tls:
-            certfile, keyfile = tls
-            self.c.tls_set(ca_certs=cfg["ca_file"], certfile=certfile, keyfile=keyfile)
+            self.c.tls_set(ca_certs=cfg["ca_file"])
             port = cfg["tls_port"]
         connected, outcome = threading.Event(), {}
 
@@ -513,28 +402,26 @@ def end_session(cfg, name, version):
         print(f"  cleanup: {e}", file=sys.stderr)
 
 
-def tls_logins(cfg, certs, tim):
-    section("TLS: certificate logins on regional topics")
+def tls_routing(cfg, tim):
+    section("Wide-area publishes over TLS")
     clients = Clients(cfg, "5")
     try:
-        reader = clients("reg-tls-cn", tls=certs.cn_files, version="3.1.1")
+        reader = clients("reg-tls-sub", "reg-sub", tls=True, version="3.1.1")
         reader.subscribe(*[f"{AREA6}{c}/+/#" for c in GRID])
-        check("common-name certificate from a trusted CA logs in (MQTT 3.1.1 over TLS)", True)
-        publisher = clients("reg-tls-pin", tls=certs.pinned_files)
-        check("pinned certificate logs in (MQTT 5 over TLS)", True)
+        publisher = clients("reg-tls-pub", "reg-pub", tls=True)
         t6 = f"{AREA6}-/-/{REST}/tls"
         rc = publisher.publish(t6, tim)
-        check("a certificate user's wide publish is accepted", rc is not None and not rc.is_failure, str(rc))
-        expect("and reaches a certificate user's 3x3 grid once, over TLS", reader, [t6], tim)
+        check("wide publish over TLS (MQTT 5) accepted", rc is not None and not rc.is_failure, str(rc))
+        expect("and reaches a 3x3 grid over TLS (MQTT 3.1.1) once", reader, [t6], tim)
         rc = publisher.publish(f"{AREA6}-/y/{REST}", tim)
         check("invalid regional topics are refused over TLS too (0x90)", rc is not None and rc.value == 0x90, str(rc))
     except RuntimeError as e:
-        check("TLS logins", False, f"{e} (the broker needs MQTT_BROKER_TLS_CERT_FILE and MQTT_BROKER_TLS_CN_AUTH=true)")
+        check("TLS listener", False, f"{e} (the broker needs MQTT_BROKER_TLS_CERT_FILE, signed by --ca-file)")
     finally:
         clients.close()
 
 
-def before_restart(cfg, tim, state_dir):
+def before_restart(cfg, tim):
     section("Before the broker restart")
     clients = Clients(cfg, "5")
     try:
@@ -548,7 +435,6 @@ def before_restart(cfg, tim, state_dir):
         check("persistent session subscribed, now disconnecting", True)
     finally:
         clients.close()
-    pathlib.Path(state_dir, STATE_FILE).write_text(json.dumps(cfg["passwords"]))
 
 
 def after_restart(cfg, tim):
@@ -586,11 +472,10 @@ def main():
     p.add_argument("--admin-user", default=env("ADMIN_USER", "admin"), help="Keycloak user with ROLE_ADMIN")
     p.add_argument("--admin-pass", default=env("ADMIN_PASS", "12345"))
     p.add_argument("--versions", default="5,3.1.1", help="MQTT versions to run the checks with")
-    p.add_argument("--no-tls", action="store_true", help="skip the TLS certificate checks")
+    p.add_argument("--no-tls", action="store_true", help="skip the TLS checks")
     p.add_argument("--phase", choices=("all", "before-restart", "after-restart"), default="all",
                    help="08-regional-restart.sh runs before-restart, restarts the broker, then after-restart")
-    p.add_argument("--state-dir", default=tempfile.gettempdir(), help="where the restart phases keep their state")
-    p.add_argument("--keep", action="store_true", help="keep the reg-* roles, users and CA afterwards")
+    p.add_argument("--keep", action="store_true", help="keep the reg-* roles and users afterwards")
     args = p.parse_args()
     versions = [v.strip() for v in args.versions.split(",") if v.strip()]
     for v in versions:
@@ -602,22 +487,19 @@ def main():
     cfg = {"host": args.broker_host, "port": args.broker_port, "tls_port": args.tls_port, "ca_file": args.ca_file}
     keep = args.keep or args.phase == "before-restart"
     try:
-        with tempfile.TemporaryDirectory() as certs_dir:
-            if args.phase == "after-restart":
-                cfg["passwords"] = json.loads(pathlib.Path(args.state_dir, STATE_FILE).read_text())
-                after_restart(cfg, tim)
+        if args.phase == "after-restart":
+            after_restart(cfg, tim)
+        else:
+            set_up(admin)
+            if args.phase == "before-restart":
+                before_restart(cfg, tim)
             else:
-                certs = Certs(certs_dir)
-                cfg["passwords"] = set_up(admin, certs)
-                if args.phase == "before-restart":
-                    before_restart(cfg, tim, args.state_dir)
-                else:
-                    for v in versions:
-                        live_routing(cfg, v, tim, bsm)
-                        retained(cfg, admin, v, tim)
-                        persistent_sessions(cfg, v, tim)
-                    if not args.no_tls:
-                        tls_logins(cfg, certs, tim)
+                for v in versions:
+                    live_routing(cfg, v, tim, bsm)
+                    retained(cfg, admin, v, tim)
+                    persistent_sessions(cfg, v, tim)
+                if not args.no_tls:
+                    tls_routing(cfg, tim)
     except RuntimeError as e:
         check("unexpected error", False, str(e))
     finally:

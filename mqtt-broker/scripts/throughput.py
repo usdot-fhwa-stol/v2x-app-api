@@ -28,7 +28,6 @@ Needs Python 3.9+ and paho-mqtt 2.x (pip install 'paho-mqtt>=2,<3').
 
 import argparse
 import collections
-import json
 import multiprocessing as mp
 import os
 import pathlib
@@ -38,8 +37,8 @@ import secrets
 import sys
 import threading
 import time
-import urllib.error
-import urllib.request
+
+from brokerapi import Admin
 
 try:
     import paho.mqtt.client as mqtt
@@ -212,41 +211,6 @@ def build_wide_plan(args, samples, wide_areas):
 
 
 # ---------------------------------------------------------------- admin API
-
-class Admin:
-    def __init__(self, api_url, user, password):
-        self.base = api_url.rstrip("/")
-        body = self._request("POST", f"{self.base}/auth/token", {"username": user, "password": password}, token=None)
-        self.token = body.get("access_token") if isinstance(body, dict) else None
-        if not self.token:
-            sys.exit(f"no access token from {self.base}/auth/token: {body}")
-
-    def _request(self, method, url, body=None, token="self"):
-        data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(url, data=data, method=method)
-        if data is not None:
-            req.add_header("Content-Type", "application/json")
-        if token == "self":
-            req.add_header("Authorization", f"Bearer {self.token}")
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                text = resp.read().decode()
-                return json.loads(text) if text else None
-        except urllib.error.HTTPError as e:
-            raise RuntimeError(f"{method} {url}: HTTP {e.code} {e.read().decode()[:300]}") from None
-        except urllib.error.URLError as e:
-            sys.exit(f"{method} {url}: {e.reason}")
-
-    def broker(self, method, path, body=None):
-        return self._request(method, f"{self.base}/prd/v3/admin/broker{path}", body)
-
-    def delete_quietly(self, path):
-        try:
-            self.broker("DELETE", path)
-        except RuntimeError as e:
-            if "HTTP 404" not in str(e):
-                print(f"  cleanup: {e}", file=sys.stderr)
-
 
 def set_up_bench_users(admin):
     creds = {PUBLISHER_USER: secrets.token_urlsafe(24), SUBSCRIBER_USER: secrets.token_urlsafe(24)}

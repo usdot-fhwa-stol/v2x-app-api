@@ -156,7 +156,7 @@ only a literal, so the broker adds the clients subscribed to any cell inside the
   subscribe to the literal `.../p/-/-/...` topics of an area it may read.
 - **Invalid topics** under the prefix are refused: each geohash level must be one
   geohash character or `-`, `-` may only fill the trailing levels, and at least
-  `MQTT_BROKER_REGIONAL_MIN_WIDE_LEVEL` (6) characters must remain. MQTT 5 clients at
+  6 geohash characters must remain. MQTT 5 clients at
   QoS 1 or 2 get reason code 0x90 (topic name invalid); other publishes are
   acknowledged and dropped.
 - **Shared subscriptions** (`$share/...`) to single cells don't receive wide-area
@@ -209,9 +209,7 @@ such as work-zone TIMs:
 | `MQTT_BROKER_MAX_QOS` | `2` | Highest QoS granted. |
 | `MQTT_BROKER_READ_BUFFER_SIZE`, `MQTT_BROKER_WRITE_BUFFER_SIZE` | `4096` | Per-client buffers, in bytes. |
 | `MQTT_BROKER_SYS_TOPIC_INTERVAL` | `10` | Seconds between `$SYS` updates. |
-| `MQTT_BROKER_REGIONAL_PREFIXES` | `vzimp/1/Regional` | Comma-separated prefixes of regional topics; empty turns wide-area publishing off. |
-| `MQTT_BROKER_REGIONAL_GEOHASH_LEVELS` | `8` | Geohash levels after the prefix. |
-| `MQTT_BROKER_REGIONAL_MIN_WIDE_LEVEL` | `6` | Shortest area a wide-area publish may cover, in geohash characters. |
+| `MQTT_BROKER_REGIONAL_PREFIXES` | `vzimp/1/Regional` | Comma-separated prefixes of regional topics, each followed by 8 geohash levels; empty turns wide-area publishing off. |
 | `MQTT_BROKER_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 | `MQTT_BROKER_LOG_FORMAT` | `json` | `json` or `text`. |
 
@@ -226,7 +224,7 @@ Port 8081 serves, without authentication:
   retained messages, message, packet and byte counters, `auth_attempts_total{method,result}`,
   `acl_denied_total{action}`, `retained_expired_total`, `config_reloads_total{result}`,
   `config_version`, and for regional topics `wide_area_publishes_total`,
-  `wide_area_subscribers_added_total`, `wide_area_retained_total{result}` and
+  `wide_area_subscribers_added_total`, `wide_area_retained_total{result="sent"|"skipped"}` and
   `regional_publishes_rejected_total`.
 
 ## Develop
@@ -260,7 +258,7 @@ only bash, curl and Docker. Run them from the repository root:
 | `04-retained.sh` | Retained delivery, expiry after the policy's TTL, listing and deleting through the API |
 | `05-runtime.sh` | Status, clients, disconnecting a client, rule changes on live connections, disabling a user |
 | `06-throughput.sh` | Runs [`throughput.py`](scripts/throughput.py): J2735 traffic (BSM, SPAT, MAP, TIM and more, as UPER bytes from [`scripts/j2735`](scripts/j2735)) on `v1/g32/{geohash}/{messageId}` topics at a fixed rate. Every message must arrive byte for byte; reports latency and broker counters. `--wide-rate` and `--grid` add wide-area TIMs and 3×3 grid subscribers on `vzimp/1/Regional`. Pass `--help` for its options |
-| `07-regional.sh` | Runs [`regional.py`](scripts/regional.py) with MQTT 5 and 3.1.1 clients: wide-area publishes reach 3×3 level-7 and single-cell subscribers once each, ACL rules for areas, invalid topics refused, retained wide-area messages sent once per session, persistent sessions get messages published while offline. With a TLS certificate and `MQTT_BROKER_TLS_CN_AUTH=true` it also logs in by certificate common name and pinned certificate (the script makes its own CA and certificates) |
+| `07-regional.sh` | Runs [`regional.py`](scripts/regional.py) with MQTT 5 and 3.1.1 clients: wide-area publishes reach 3×3 level-7 and single-cell subscribers once each, ACL rules for areas, invalid topics refused, retained wide-area messages sent once per session, persistent sessions get messages published while offline. When the broker has a TLS certificate it also checks routing over TLS |
 | `08-regional-restart.sh` | Restarts the broker between two `regional.py` phases: a retained wide-area TIM survives, and a persistent 3×3 session is restored and receives a wide-area TIM published while it was offline. Runs the broker with `MQTT_BROKER_PERSISTENCE=full` for the test and puts the original setting back; other clients are disconnected for a few seconds |
 | `cleanup.sh` | Removes everything the scripts created |
 
