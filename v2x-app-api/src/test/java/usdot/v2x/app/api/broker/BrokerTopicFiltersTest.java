@@ -42,12 +42,6 @@ class BrokerTopicFiltersTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "a/+", "#", "a/#" })
-    void topicNamesHaveNoWildcards(String topic) {
-        assertThrows(IllegalArgumentException.class, () -> BrokerTopicFilters.validateTopicName(topic));
-    }
-
-    @ParameterizedTest
     @ValueSource(ints = { 1024, 1025 })
     void limitsLength(int length) {
         String filter = "a".repeat(length);

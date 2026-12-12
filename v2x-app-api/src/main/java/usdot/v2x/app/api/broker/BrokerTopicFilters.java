@@ -55,28 +55,6 @@ public final class BrokerTopicFilters {
         return f;
     }
 
-    /**
-     * Checks a topic filter used to list retained messages.
-     *
-     * @throws IllegalArgumentException when the filter is invalid
-     */
-    public static String validateQueryFilter(String filter) {
-        return validateCommon(filter, "filter");
-    }
-
-    /**
-     * Checks a topic name (no wildcards), e.g. of a retained message to delete.
-     *
-     * @throws IllegalArgumentException when the topic is invalid
-     */
-    public static String validateTopicName(String topic) {
-        String t = validateCommon(topic, "topic");
-        if (t.indexOf('+') >= 0 || t.indexOf('#') >= 0) {
-            throw new IllegalArgumentException("topic '" + t + "' can't contain wildcards");
-        }
-        return t;
-    }
-
     private static String validateCommon(String filter, String field) {
         if (filter == null || filter.isEmpty()) {
             throw new IllegalArgumentException(field + " is required");

@@ -87,7 +87,7 @@ public class BrokerRuntimeClient {
 
     public BrokerRetainedMessageList retained(String filter, Integer limit, boolean includePayload) {
         Map<String, Object> query = new LinkedHashMap<>();
-        query.put("filter", filter == null || filter.isEmpty() ? "#" : filter);
+        query.put("filter", filter);
         if (limit != null) {
             query.put("limit", limit);
         }

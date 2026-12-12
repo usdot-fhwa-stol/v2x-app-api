@@ -186,8 +186,3 @@ func (rs *RuleSet) CanReceiveWide(cells string) bool {
 	}
 	return false
 }
-
-// Empty reports whether the rule set grants nothing.
-func (rs *RuleSet) Empty() bool {
-	return rs == nil || (len(rs.pubAllow) == 0 && len(rs.subAllow) == 0)
-}

@@ -21,14 +21,10 @@ type Policies struct {
 }
 
 // NewPolicies orders the policies so the most specific matching filter wins.
-// Invalid filters and non-positive TTLs are dropped.
+// The caller (snapshot.Build) has already dropped invalid filters and
+// non-positive TTLs.
 func NewPolicies(in []Policy) *Policies {
-	list := make([]Policy, 0, len(in))
-	for _, p := range in {
-		if p.TTL > 0 && topic.ValidFilter(p.Filter) {
-			list = append(list, p)
-		}
-	}
+	list := slices.Clone(in)
 	slices.SortFunc(list, func(a, b Policy) int {
 		return topic.CompareSpecificity(b.Filter, a.Filter)
 	})

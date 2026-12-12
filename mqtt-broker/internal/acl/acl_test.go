@@ -74,11 +74,11 @@ func TestDenyWithUnsafeVariableIsWidened(t *testing.T) {
 
 func TestNilAndEmpty(t *testing.T) {
 	var rs *RuleSet
-	if rs.CanPublish("a") || rs.CanRead("a") || !rs.Empty() {
+	if rs.CanPublish("a") || rs.CanRead("a") {
 		t.Error("nil rule set must deny everything")
 	}
-	if !Compile(nil, "u", "c").Empty() {
-		t.Error("no rules must be empty")
+	if empty := Compile(nil, "u", "c"); empty.CanPublish("a") || empty.CanRead("a") {
+		t.Error("no rules must deny everything")
 	}
 }
 
