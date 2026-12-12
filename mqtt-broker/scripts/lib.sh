@@ -99,6 +99,25 @@ api() {
 # json_pem FILE: a PEM file as a JSON string body (newlines escaped)
 json_pem() { awk '{printf "%s\\n", $0}' "$1"; }
 
+# urlencode TOPIC: a topic or filter as a query parameter value
+urlencode() { sed 's|/|%2F|g; s|#|%23|g; s|+|%2B|g' <<<"$1"; }
+
+# policy_ids FILTER_PATTERN: IDs of the retained message policies whose topic
+# filter matches the grep pattern, one per line
+policy_ids() {
+    api GET /retained-policies
+    grep -o "\"id\":[0-9]*,\"topicFilter\":\"$1\"" <<<"$HTTP_BODY" | sed 's/"id":\([0-9]*\).*/\1/'
+}
+
+# delete_retained FILTER: deletes every retained message matching the filter
+delete_retained() {
+    local t
+    api GET "/retained-messages?filter=$(urlencode "$1")&limit=10000"
+    for t in $(grep -o '"topic":"[^"]*"' <<<"$HTTP_BODY" | sed 's/"topic":"\(.*\)"/\1/'); do
+        api DELETE "/retained-messages?topic=$(urlencode "$t")"
+    done
+}
+
 # ---------------------------------------------------------------- MQTT clients
 
 NETWORK=""

@@ -116,6 +116,7 @@ class BrokerAdminServiceJpaTest {
         cert.setCertificatePem(BrokerCertificatesTest.pem("client.pem"));
         service.addCertificate("obu-1", cert, "admin");
         assertEquals(1, service.getUser("obu-1").certificateCount());
+        assertEquals(1, service.listUsers(null).get(0).certificateCount());
         assertThrows(BrokerConflictException.class, () -> service.addCertificate("obu-1", cert, "admin"));
 
         service.deleteUser("obu-1", "admin");

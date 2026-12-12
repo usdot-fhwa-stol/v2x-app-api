@@ -13,14 +13,10 @@ for r in test-vehicle test-rsu test-monitor; do
 done
 api DELETE /trusted-cas/test-ca
 [ "$HTTP_STATUS" = 200 ] || [ "$HTTP_STATUS" = 404 ] && pass "trusted CA test-ca removed" || fail "delete test-ca" "HTTP $HTTP_STATUS"
-api GET /retained-policies
-for id in $(grep -o '"id":[0-9]*,"topicFilter":"test/[^"]*"' <<<"$HTTP_BODY" | sed 's/"id":\([0-9]*\).*/\1/'); do
+for id in $(policy_ids 'test/[^"]*'); do
     api DELETE "/retained-policies/$id"
     expect_status "retained policy $id removed" 200
 done
-api GET "/retained-messages?filter=test%2F%23&limit=10000"
-for t in $(grep -o '"topic":"[^"]*"' <<<"$HTTP_BODY" | sed 's/"topic":"\(.*\)"/\1/'); do
-    api DELETE "/retained-messages?topic=$(sed 's|/|%2F|g' <<<"$t")"
-done
+delete_retained 'test/#'
 pass "retained test messages removed"
 summary

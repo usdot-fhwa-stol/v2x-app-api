@@ -3,9 +3,11 @@ package usdot.v2x.app.api.broker;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
@@ -110,9 +112,6 @@ public class BrokerAdminService {
      */
     @Transactional
     public BrokerRoleResponse upsertRole(BrokerRoleRequest request, String username) {
-        if (request == null) {
-            throw new IllegalArgumentException("request body is required");
-        }
         String name = request.getName();
         if (name == null || !ROLE_NAME.matcher(name).matches()) {
             throw new IllegalArgumentException("name must be 1-64 letters, digits, '_', '.' or '-'");
@@ -211,7 +210,11 @@ public class BrokerAdminService {
     public List<BrokerUserResponse> listUsers(String role) {
         List<MqttBrokerUser> users = role == null || role.isBlank() ? userRepository.findAllByOrderByUsernameAsc()
                 : userRepository.findAllByRoles_NameOrderByUsernameAsc(role);
-        return users.stream().map(u -> BrokerUserResponse.from(u, certificateRepository.countByUserId(u.getId())))
+        Map<Long, Long> certificateCounts = new HashMap<>();
+        for (MqttBrokerClientCertificateRepository.UserCertificateCount c : certificateRepository.countPerUser()) {
+            certificateCounts.put(c.getUserId(), c.getCount());
+        }
+        return users.stream().map(u -> BrokerUserResponse.from(u, certificateCounts.getOrDefault(u.getId(), 0L)))
                 .toList();
     }
 
@@ -229,9 +232,6 @@ public class BrokerAdminService {
      */
     @Transactional
     public BrokerUserResponse upsertUser(BrokerUserRequest request, String adminUsername) {
-        if (request == null) {
-            throw new IllegalArgumentException("request body is required");
-        }
         String name = request.getUsername();
         if (name == null || !USERNAME.matcher(name).matches()) {
             throw new IllegalArgumentException("username must be 1-128 letters, digits, '_', '.', '@', ':' or '-'");
@@ -272,7 +272,11 @@ public class BrokerAdminService {
         return BrokerUserResponse.from(saved, certificateRepository.countByUserId(saved.getId()));
     }
 
-    /** Deletes a user and its client certificates. The broker disconnects its clients. */
+    /**
+     * Deletes a user and its client certificates. The broker disconnects its
+     * clients. The certificates are deleted here rather than left to the
+     * foreign key's ON DELETE CASCADE, so this doesn't depend on the schema.
+     */
     @Transactional
     public void deleteUser(String username, String adminUsername) {
         MqttBrokerUser user = findUser(username);
@@ -338,9 +342,6 @@ public class BrokerAdminService {
     @Transactional
     public BrokerCertificateResponse addCertificate(String username, BrokerCertificateRequest request,
             String adminUsername) {
-        if (request == null) {
-            throw new IllegalArgumentException("request body is required");
-        }
         MqttBrokerUser user = findUser(username);
         ParsedCertificate parsed = BrokerCertificates.parseClientCertificate(request.getCertificatePem(), clock);
         String description = description(request.getDescription());
@@ -399,9 +400,6 @@ public class BrokerAdminService {
      */
     @Transactional
     public BrokerTrustedCaResponse upsertTrustedCa(BrokerTrustedCaRequest request, String adminUsername) {
-        if (request == null) {
-            throw new IllegalArgumentException("request body is required");
-        }
         String name = request.getName();
         if (name == null || !CA_NAME.matcher(name).matches()) {
             throw new IllegalArgumentException("name must be 1-64 letters, digits, '_', '.' or '-'");
@@ -456,9 +454,6 @@ public class BrokerAdminService {
     @Transactional
     public BrokerRetainedPolicyResponse upsertRetainedPolicy(BrokerRetainedPolicyRequest request,
             String adminUsername) {
-        if (request == null) {
-            throw new IllegalArgumentException("request body is required");
-        }
         String filter = BrokerTopicFilters.validatePolicyFilter(request.getTopicFilter());
         Long ttl = request.getTtlSeconds();
         if (ttl == null || ttl < 1 || ttl > MAX_TTL_SECONDS) {

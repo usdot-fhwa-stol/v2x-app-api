@@ -102,19 +102,18 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 	b := &Broker{settings: s, log: log, server: server, db: db}
 	b.metrics = metrics.New(func() *system.Info { return server.Info.Clone() })
 	b.config = reload.NewManager(db, fileCAs, s.ConfigDebounce, s.ConfigRefresh, log)
-	b.config.OnResult = b.metrics.ConfigReload
+	b.config.OnResult(b.metrics.ConfigReload)
 
 	certRequired := map[string]bool{}
 	if s.TLSClientAuth == settings.ClientAuthRequired {
 		certRequired[ListenerTLS] = true
 	}
-	b.auth = auth.NewHook(b.config.Current, auth.Options{
+	b.auth = auth.NewHook(server, b.config.Current, auth.Options{
 		AllowAnonymous:        s.AllowAnonymous,
 		AnonymousRole:         s.AnonymousRole,
 		CertCNAuth:            s.TLSCNAuth,
 		CertRequiredListeners: certRequired,
 	}, b.metrics, log)
-	b.auth.SetServer(server)
 	if err := server.AddHook(b.auth, nil); err != nil {
 		return nil, fmt.Errorf("add auth hook: %w", err)
 	}
@@ -384,11 +383,7 @@ func (b *Broker) Disconnect(id string) bool {
 		return false
 	}
 	if !cl.Closed() {
-		if cl.Properties.ProtocolVersion >= 5 {
-			_ = b.server.DisconnectClient(cl, packets.ErrAdministrativeAction)
-		} else {
-			cl.Stop(packets.ErrAdministrativeAction)
-		}
+		auth.Disconnect(b.server, cl, packets.ErrAdministrativeAction)
 	}
 	b.server.UnsubscribeClient(cl)
 	cl.ClearInflights()

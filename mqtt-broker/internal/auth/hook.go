@@ -64,7 +64,7 @@ type Hook struct {
 	metrics  Metrics
 	now      func() time.Time
 
-	server   atomic.Pointer[mqtt.Server]
+	server   *mqtt.Server
 	sessions sync.Map // *mqtt.Client -> *Session
 
 	// Successful password checks are cached, keyed by username, as an HMAC of
@@ -98,7 +98,9 @@ type compiledRules struct {
 }
 
 // NewHook returns the hook. snapshot returns the current configuration.
-func NewHook(snapshotFn func() *snapshot.Snapshot, opts Options, metrics Metrics, log *slog.Logger) *Hook {
+//
+// server is used to disconnect clients whose credentials are revoked.
+func NewHook(server *mqtt.Server, snapshotFn func() *snapshot.Snapshot, opts Options, metrics Metrics, log *slog.Logger) *Hook {
 	if metrics == nil {
 		metrics = noMetrics{}
 	}
@@ -111,6 +113,7 @@ func NewHook(snapshotFn func() *snapshot.Snapshot, opts Options, metrics Metrics
 		panic(err)
 	}
 	return &Hook{
+		server:    server,
 		snapshot:  snapshotFn,
 		opts:      opts,
 		log:       log,
@@ -121,10 +124,6 @@ func NewHook(snapshotFn func() *snapshot.Snapshot, opts Options, metrics Metrics
 		dummyHash: dummy,
 	}
 }
-
-// SetServer gives the hook the server, used to disconnect clients whose
-// credentials are revoked.
-func (h *Hook) SetServer(s *mqtt.Server) { h.server.Store(s) }
 
 // ID implements mqtt.Hook.
 func (h *Hook) ID() string { return "v2x-auth" }
@@ -388,14 +387,11 @@ func (h *Hook) ConfigChanged(_, cur *snapshot.Snapshot) {
 		return true
 	})
 
-	server := h.server.Load()
 	h.sessions.Range(func(k, v any) bool {
 		cl, s := k.(*mqtt.Client), v.(*Session)
-		if server != nil {
-			if current, ok := server.Clients.Get(cl.ID); cl.IsTakenOver() || (cl.Closed() && (!ok || current != cl)) {
-				h.sessions.Delete(cl)
-				return true
-			}
+		if current, ok := h.server.Clients.Get(cl.ID); cl.IsTakenOver() || (cl.Closed() && (!ok || current != cl)) {
+			h.sessions.Delete(cl)
+			return true
 		}
 		if s.Username == "" || cl.Closed() {
 			return true
@@ -408,13 +404,18 @@ func (h *Hook) ConfigChanged(_, cur *snapshot.Snapshot) {
 		h.log.Info("disconnecting client: user removed, disabled or credentials changed",
 			"client", cl.ID, "username", s.Username)
 		h.sessions.Delete(cl)
-		if server != nil {
-			if cl.Properties.ProtocolVersion >= 5 {
-				_ = server.DisconnectClient(cl, packets.ErrNotAuthorized)
-			} else {
-				cl.Stop(packets.ErrNotAuthorized)
-			}
-		}
+		Disconnect(h.server, cl, packets.ErrNotAuthorized)
 		return true
 	})
+}
+
+// Disconnect closes a client's connection with a reason: MQTT 5 clients are
+// sent a DISCONNECT with the reason code first, since MQTT 3 has no reason
+// codes there.
+func Disconnect(server *mqtt.Server, cl *mqtt.Client, reason packets.Code) {
+	if cl.Properties.ProtocolVersion >= 5 {
+		_ = server.DisconnectClient(cl, reason)
+	} else {
+		cl.Stop(reason)
+	}
 }

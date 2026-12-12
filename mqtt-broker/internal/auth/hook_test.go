@@ -46,8 +46,7 @@ func hash(t *testing.T, pw string) string {
 
 func newFixture(t *testing.T, opts Options, rows snapshot.Rows, cas ...*x509.Certificate) *fixture {
 	f := &fixture{t: t, server: mqtt.New(&mqtt.Options{Logger: discard}), rows: rows}
-	f.hook = NewHook(f.snap.Load, opts, nil, discard)
-	f.hook.SetServer(f.server)
+	f.hook = NewHook(f.server, f.snap.Load, opts, nil, discard)
 	f.load(rows, cas...)
 	return f
 }
