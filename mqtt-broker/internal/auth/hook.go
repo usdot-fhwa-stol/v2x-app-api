@@ -42,7 +42,7 @@ type Options struct {
 	CertRequiredListeners map[string]bool
 	// WideArea turns a wide-area topic name into the filter of the cells it
 	// covers (see regional.Layout.Widen). Deliveries on such topics are
-	// checked with acl.RuleSet.CanReceiveWide. Nil turns this off.
+	// checked with acl.RuleSet.CanReceiveWide. Nil means no topic is wide-area.
 	WideArea func(topic string) (cells string, ok bool)
 }
 
@@ -115,6 +115,9 @@ func NewHook(server *mqtt.Server, snapshotFn func() *snapshot.Snapshot, opts Opt
 	dummy, err := bcrypt.GenerateFromPassword(key[:16], bcrypt.DefaultCost)
 	if err != nil {
 		panic(err)
+	}
+	if opts.WideArea == nil {
+		opts.WideArea = func(string) (string, bool) { return "", false }
 	}
 	return &Hook{
 		server:    server,
@@ -309,7 +312,7 @@ func (h *Hook) OnACLCheck(cl *mqtt.Client, topicName string, write bool) bool {
 		return false
 	}
 	allowed := false
-	if cells, ok := h.wideArea(topicName); ok {
+	if cells, ok := h.opts.WideArea(topicName); ok {
 		allowed = rs.CanReceiveWide(cells)
 	} else {
 		allowed = rs.CanRead(topicName)
@@ -319,14 +322,6 @@ func (h *Hook) OnACLCheck(cl *mqtt.Client, topicName string, write bool) bool {
 	}
 	h.metrics.ACLDenied("read")
 	return false
-}
-
-// wideArea returns the cells filter of a wide-area topic name.
-func (h *Hook) wideArea(topicName string) (string, bool) {
-	if h.opts.WideArea == nil {
-		return "", false
-	}
-	return h.opts.WideArea(topicName)
 }
 
 // session returns the client's session. A client restored from persistent

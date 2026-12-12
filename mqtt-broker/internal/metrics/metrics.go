@@ -14,15 +14,15 @@ const namespace = "mqtt_broker"
 type Metrics struct {
 	Registry *prometheus.Registry
 
-	authResults     *prometheus.CounterVec
-	aclDenied       *prometheus.CounterVec
-	retainedExpired prometheus.Counter
-	configReloads   *prometheus.CounterVec
-	widePublishes   prometheus.Counter
-	wideAdded       prometheus.Counter
-	wideRejected    prometheus.Counter
-	wideRetained    *prometheus.CounterVec
-	ConfigVersion   prometheus.Gauge
+	authResults      *prometheus.CounterVec
+	aclDenied        *prometheus.CounterVec
+	retainedExpired  prometheus.Counter
+	configReloads    *prometheus.CounterVec
+	widePublishes    prometheus.Counter
+	wideAdded        prometheus.Counter
+	regionalRejected prometheus.Counter
+	wideRetained     *prometheus.CounterVec
+	ConfigVersion    prometheus.Gauge
 }
 
 // New registers the metrics. info returns the broker's current counters.
@@ -54,7 +54,7 @@ func New(info func() *system.Info) *Metrics {
 			Namespace: namespace, Name: "wide_area_subscribers_added_total",
 			Help: "Subscribers added to wide-area publishes because they subscribe to a cell inside the area.",
 		}),
-		wideRejected: prometheus.NewCounter(prometheus.CounterOpts{
+		regionalRejected: prometheus.NewCounter(prometheus.CounterOpts{
 			Namespace: namespace, Name: "regional_publishes_rejected_total",
 			Help: "Publishes to regional topics refused because the geohash levels were invalid.",
 		}),
@@ -68,7 +68,7 @@ func New(info func() *system.Info) *Metrics {
 		}),
 	}
 	reg.MustRegister(m.authResults, m.aclDenied, m.retainedExpired, m.configReloads, m.ConfigVersion,
-		m.widePublishes, m.wideAdded, m.wideRejected, m.wideRetained,
+		m.widePublishes, m.wideAdded, m.regionalRejected, m.wideRetained,
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		&infoCollector{info: info})
 	return m
@@ -91,8 +91,8 @@ func (m *Metrics) WideAreaPublish(subscribersAdded int) {
 	m.wideAdded.Add(float64(subscribersAdded))
 }
 
-// WideAreaRejected implements regional.Metrics.
-func (m *Metrics) WideAreaRejected() { m.wideRejected.Inc() }
+// RegionalRejected implements regional.Metrics.
+func (m *Metrics) RegionalRejected() { m.regionalRejected.Inc() }
 
 // WideAreaRetained implements regional.Metrics.
 func (m *Metrics) WideAreaRetained(sent, skipped int) {

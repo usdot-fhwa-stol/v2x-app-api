@@ -24,8 +24,7 @@ func newServer(t testing.TB) (*mqtt.Server, *Hook) {
 	if err := s.AddHook(new(auth.AllowHook), nil); err != nil {
 		t.Fatal(err)
 	}
-	h := NewHook(DefaultLayout(), nil, discard)
-	h.SetServer(s)
+	h := NewHook(s, DefaultLayout(), nil, discard)
 	if err := s.AddHook(h, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -360,7 +359,7 @@ func waitGone(t *testing.T, s *mqtt.Server, id string) {
 }
 
 func TestOnPublishRefusesInvalidRegionalTopics(t *testing.T) {
-	h := NewHook(DefaultLayout(), nil, discard)
+	h := NewHook(nil, DefaultLayout(), nil, discard)
 	cl := &mqtt.Client{ID: "c"}
 	pk := packets.Packet{TopicName: area + "-/y/S/TIM"}
 

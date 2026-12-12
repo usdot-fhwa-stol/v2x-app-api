@@ -149,8 +149,7 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 	}
 
 	if s.Regional.Enabled() {
-		hook := regional.NewHook(s.Regional, b.metrics, log)
-		hook.SetServer(server)
+		hook := regional.NewHook(server, s.Regional, b.metrics, log)
 		if err := server.AddHook(hook, nil); err != nil {
 			return nil, fmt.Errorf("add regional hook: %w", err)
 		}

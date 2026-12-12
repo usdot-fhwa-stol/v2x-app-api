@@ -3,7 +3,6 @@ package regional
 import (
 	"log/slog"
 	"sync"
-	"sync/atomic"
 
 	"github.com/cespare/xxhash/v2"
 	mqtt "github.com/mochi-mqtt/server/v2"
@@ -19,14 +18,14 @@ const sentLimit = 10_000
 // Metrics receives wide-area routing events.
 type Metrics interface {
 	WideAreaPublish(subscribersAdded int)
-	WideAreaRejected()
+	RegionalRejected()
 	WideAreaRetained(sent, skipped int) // retained wide-area messages sent to, or skipped for, a new subscription
 }
 
 type noMetrics struct{}
 
 func (noMetrics) WideAreaPublish(int)       {}
-func (noMetrics) WideAreaRejected()         {}
+func (noMetrics) RegionalRejected()         {}
 func (noMetrics) WideAreaRetained(int, int) {}
 
 // Hook is the Mochi hook that routes wide-area publishes. It needs the Mochi
@@ -39,21 +38,21 @@ type Hook struct {
 	log     *slog.Logger
 	metrics Metrics
 
-	server atomic.Pointer[mqtt.Server]
+	server *mqtt.Server
 	index  *subIndex
 	sent   sync.Map // client ID -> *sentSet
 }
 
 // NewHook returns the hook for a layout.
-func NewHook(layout Layout, metrics Metrics, log *slog.Logger) *Hook {
+//
+// server's clients and retained messages are searched for wide-area
+// deliveries.
+func NewHook(server *mqtt.Server, layout Layout, metrics Metrics, log *slog.Logger) *Hook {
 	if metrics == nil {
 		metrics = noMetrics{}
 	}
-	return &Hook{layout: layout, log: log, metrics: metrics, index: newSubIndex()}
+	return &Hook{server: server, layout: layout, log: log, metrics: metrics, index: newSubIndex()}
 }
-
-// SetServer gives the hook the server, whose topic index it searches.
-func (h *Hook) SetServer(s *mqtt.Server) { h.server.Store(s) }
 
 // ID implements mqtt.Hook.
 func (h *Hook) ID() string { return "v2x-regional" }
@@ -71,11 +70,7 @@ func (h *Hook) Provides(b byte) bool {
 
 // OnStarted indexes the subscriptions of sessions restored from storage.
 func (h *Hook) OnStarted() {
-	server := h.server.Load()
-	if server == nil {
-		return
-	}
-	for id, cl := range server.Clients.GetAll() {
+	for id, cl := range h.server.Clients.GetAll() {
 		for filter := range cl.State.Subscriptions.GetAll() {
 			h.index.add(h.layout, id, filter)
 		}
@@ -108,7 +103,7 @@ func (h *Hook) OnPublish(cl *mqtt.Client, pk packets.Packet) (packets.Packet, er
 	if err == nil {
 		return pk, nil
 	}
-	h.metrics.WideAreaRejected()
+	h.metrics.RegionalRejected()
 	h.log.Debug("regional publish refused", "client", cl.ID, "topic", pk.TopicName, "error", err)
 	if cl.Properties.ProtocolVersion == 5 && pk.FixedHeader.Qos > 0 {
 		return pk, packets.ErrTopicNameInvalid
@@ -121,10 +116,6 @@ func (h *Hook) OnPublish(cl *mqtt.Client, pk packets.Packet) (packets.Packet, er
 // message once however many of its subscriptions match. Shared subscriptions
 // get only what MQTT matching gives them.
 func (h *Hook) OnSelectSubscribers(subs *mqtt.Subscribers, pk packets.Packet) *mqtt.Subscribers {
-	server := h.server.Load()
-	if server == nil {
-		return subs
-	}
 	p, area, ok := h.layout.wide(pk.TopicName)
 	if !ok {
 		return subs
@@ -135,7 +126,7 @@ func (h *Hook) OnSelectSubscribers(subs *mqtt.Subscribers, pk packets.Packet) *m
 		if !topic.Intersects(filter, cells) {
 			return
 		}
-		cl, ok := server.Clients.Get(id)
+		cl, ok := h.server.Clients.Get(id)
 		if !ok {
 			return
 		}
@@ -166,12 +157,8 @@ func (h *Hook) OnSelectSubscribers(subs *mqtt.Subscribers, pk packets.Packet) *m
 // already received, so a client that moves and subscribes to new cells
 // doesn't get the same message again.
 func (h *Hook) OnSelectRetained(cl *mqtt.Client, sub packets.Subscription, pks []packets.Packet) []packets.Packet {
-	server := h.server.Load()
-	if server == nil {
-		return pks
-	}
 	for _, q := range h.layout.RetainedQueries(sub.Filter) {
-		pks = append(pks, server.Topics.Messages(q)...)
+		pks = append(pks, h.server.Topics.Messages(q)...)
 	}
 
 	sent, skipped := 0, 0
