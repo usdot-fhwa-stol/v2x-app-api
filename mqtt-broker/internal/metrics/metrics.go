@@ -95,8 +95,8 @@ func (m *Metrics) WideAreaPublish(subscribersAdded int) {
 func (m *Metrics) WideAreaRejected() { m.wideRejected.Inc() }
 
 // WideAreaRetained implements regional.Metrics.
-func (m *Metrics) WideAreaRetained(added, skipped int) {
-	m.wideRetained.WithLabelValues("added").Add(float64(added))
+func (m *Metrics) WideAreaRetained(sent, skipped int) {
+	m.wideRetained.WithLabelValues("sent").Add(float64(sent))
 	m.wideRetained.WithLabelValues("skipped").Add(float64(skipped))
 }
 

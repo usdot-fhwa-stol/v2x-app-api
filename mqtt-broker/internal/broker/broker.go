@@ -155,8 +155,7 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 		if err := server.AddHook(hook, nil); err != nil {
 			return nil, fmt.Errorf("add regional hook: %w", err)
 		}
-		log.Info("regional wide-area publishing enabled", "prefixes", s.Regional.Prefixes,
-			"geohash_levels", s.Regional.GeohashLevels, "min_wide_level", s.Regional.MinWideLevel)
+		log.Info("regional wide-area publishing enabled", "prefixes", s.Regional.Prefixes)
 	}
 
 	b.config.OnChange(func(old, cur *snapshot.Snapshot) {

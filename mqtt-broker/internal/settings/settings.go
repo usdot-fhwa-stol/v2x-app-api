@@ -82,8 +82,6 @@ type Settings struct {
 
 	// Regional wide-area publishing (see internal/regional)
 	//   MQTT_BROKER_REGIONAL_PREFIXES: comma-separated topic prefixes, default "vzimp/1/Regional"; empty turns it off
-	//   MQTT_BROKER_REGIONAL_GEOHASH_LEVELS: geohash levels after the prefix, default 8
-	//   MQTT_BROKER_REGIONAL_MIN_WIDE_LEVEL: shortest area a wide-area publish may cover, default 6
 	Regional regional.Layout
 
 	// Logging
@@ -138,9 +136,7 @@ func LoadFrom(lookup func(string) (string, bool)) (*Settings, error) {
 		SysTopicInterval:       r.int64("MQTT_BROKER_SYS_TOPIC_INTERVAL", 10, 1, 3600),
 
 		Regional: regional.Layout{
-			Prefixes:      splitList(r.str("MQTT_BROKER_REGIONAL_PREFIXES", strings.Join(regional.DefaultLayout().Prefixes, ","))),
-			GeohashLevels: int(r.int64("MQTT_BROKER_REGIONAL_GEOHASH_LEVELS", int64(regional.DefaultLayout().GeohashLevels), 2, 12)),
-			MinWideLevel:  int(r.int64("MQTT_BROKER_REGIONAL_MIN_WIDE_LEVEL", int64(regional.DefaultLayout().MinWideLevel), 1, 11)),
+			Prefixes: splitList(r.str("MQTT_BROKER_REGIONAL_PREFIXES", strings.Join(regional.DefaultLayout().Prefixes, ","))),
 		},
 
 		LogLevel:  strings.ToLower(r.str("MQTT_BROKER_LOG_LEVEL", "info")),
@@ -167,7 +163,7 @@ func LoadFrom(lookup func(string) (string, bool)) (*Settings, error) {
 		r.errs = append(r.errs, fmt.Errorf("MQTT_BROKER_PERSISTENCE must be none, retained or full, not %q", s.Persistence))
 	}
 	if err := s.Regional.Validate(); err != nil {
-		r.errs = append(r.errs, fmt.Errorf("MQTT_BROKER_REGIONAL_*: %w", err))
+		r.errs = append(r.errs, fmt.Errorf("MQTT_BROKER_REGIONAL_PREFIXES: %w", err))
 	}
 	if (s.TLSCertFile == "") != (s.TLSKeyFile == "") {
 		r.errs = append(r.errs, errors.New("set both MQTT_BROKER_TLS_CERT_FILE and MQTT_BROKER_TLS_KEY_FILE, or neither"))

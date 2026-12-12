@@ -81,14 +81,12 @@ func TestRegional(t *testing.T) {
 	}
 
 	s, err = LoadFrom(env(map[string]string{
-		"MQTT_BROKER_REGIONAL_PREFIXES":       " vzimp/1/Regional , vzimp/1/RegionalStatic ,",
-		"MQTT_BROKER_REGIONAL_GEOHASH_LEVELS": "9",
-		"MQTT_BROKER_REGIONAL_MIN_WIDE_LEVEL": "7",
+		"MQTT_BROKER_REGIONAL_PREFIXES": " vzimp/1/Regional , vzimp/1/RegionalStatic ,",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := regional.Layout{Prefixes: []string{"vzimp/1/Regional", "vzimp/1/RegionalStatic"}, GeohashLevels: 9, MinWideLevel: 7}
+	want := regional.Layout{Prefixes: []string{"vzimp/1/Regional", "vzimp/1/RegionalStatic"}}
 	if !reflect.DeepEqual(s.Regional, want) {
 		t.Errorf("regional overrides: %+v", s.Regional)
 	}
@@ -98,9 +96,9 @@ func TestRegional(t *testing.T) {
 		t.Errorf("an empty prefix list must turn the feature off: %+v, %v", s.Regional, err)
 	}
 
-	_, err = LoadFrom(env(map[string]string{"MQTT_BROKER_REGIONAL_MIN_WIDE_LEVEL": "8"}))
-	if err == nil || !strings.Contains(err.Error(), "MQTT_BROKER_REGIONAL_") {
-		t.Errorf("a minimum level equal to the geohash levels must be refused, got %v", err)
+	_, err = LoadFrom(env(map[string]string{"MQTT_BROKER_REGIONAL_PREFIXES": "vzimp/+/Regional"}))
+	if err == nil || !strings.Contains(err.Error(), "MQTT_BROKER_REGIONAL_PREFIXES") {
+		t.Errorf("a prefix with a wildcard must be refused, got %v", err)
 	}
 }
 

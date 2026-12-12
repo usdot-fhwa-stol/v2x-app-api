@@ -1,9 +1,7 @@
 package regional
 
 import (
-	"bytes"
 	"log/slog"
-	"strconv"
 	"sync"
 	"sync/atomic"
 
@@ -14,15 +12,15 @@ import (
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/topic"
 )
 
-// DefaultSentLimit is how many retained wide-area messages a session
-// remembers having received before it starts again from empty.
-const DefaultSentLimit = 10_000
+// sentLimit is how many retained wide-area messages a session remembers
+// having received before it starts again from empty.
+const sentLimit = 10_000
 
 // Metrics receives wide-area routing events.
 type Metrics interface {
 	WideAreaPublish(subscribersAdded int)
 	WideAreaRejected()
-	WideAreaRetained(added, skipped int)
+	WideAreaRetained(sent, skipped int) // retained wide-area messages sent to, or skipped for, a new subscription
 }
 
 type noMetrics struct{}
@@ -37,10 +35,9 @@ func (noMetrics) WideAreaRetained(int, int) {}
 type Hook struct {
 	mqtt.HookBase
 
-	layout    Layout
-	log       *slog.Logger
-	metrics   Metrics
-	sentLimit int
+	layout  Layout
+	log     *slog.Logger
+	metrics Metrics
 
 	server atomic.Pointer[mqtt.Server]
 	index  *subIndex
@@ -52,7 +49,7 @@ func NewHook(layout Layout, metrics Metrics, log *slog.Logger) *Hook {
 	if metrics == nil {
 		metrics = noMetrics{}
 	}
-	return &Hook{layout: layout, log: log, metrics: metrics, sentLimit: DefaultSentLimit, index: newSubIndex()}
+	return &Hook{layout: layout, log: log, metrics: metrics, index: newSubIndex()}
 }
 
 // SetServer gives the hook the server, whose topic index it searches.
@@ -128,12 +125,13 @@ func (h *Hook) OnSelectSubscribers(subs *mqtt.Subscribers, pk packets.Packet) *m
 	if server == nil {
 		return subs
 	}
-	cells, ok := h.layout.Widen(pk.TopicName)
+	p, area, ok := h.layout.wide(pk.TopicName)
 	if !ok {
 		return subs
 	}
+	cells := p.join(widened(p.geohash, area))
 	added := 0
-	h.index.candidates(h.layout.areaKey(pk.TopicName), func(id, filter string) {
+	h.index.candidates(p.areaKey(), func(id, filter string) {
 		if !topic.Intersects(filter, cells) {
 			return
 		}
@@ -157,7 +155,7 @@ func (h *Hook) OnSelectSubscribers(subs *mqtt.Subscribers, pk packets.Packet) *m
 	if pk.FixedHeader.Retain && len(pk.Payload) > 0 {
 		key := sentKey(pk)
 		for id := range subs.Subscriptions {
-			h.sentSet(id).add(key, h.sentLimit)
+			h.sentSet(id).add(key)
 		}
 	}
 	return subs
@@ -169,35 +167,31 @@ func (h *Hook) OnSelectSubscribers(subs *mqtt.Subscribers, pk packets.Packet) *m
 // doesn't get the same message again.
 func (h *Hook) OnSelectRetained(cl *mqtt.Client, sub packets.Subscription, pks []packets.Packet) []packets.Packet {
 	server := h.server.Load()
-	if server == nil || !h.layout.Enabled() {
+	if server == nil {
 		return pks
 	}
-	added := 0
 	for _, q := range h.layout.RetainedQueries(sub.Filter) {
-		found := server.Topics.Messages(q)
-		added += len(found)
-		pks = append(pks, found...)
+		pks = append(pks, server.Topics.Messages(q)...)
 	}
 
-	skipped := 0
+	sent, skipped := 0, 0
 	var set *sentSet
 	out := pks[:0]
 	for _, pk := range pks {
-		if !h.layout.IsWide(pk.TopicName) {
-			out = append(out, pk)
-			continue
-		}
-		if set == nil {
-			set = h.sentSet(cl.ID)
-		}
-		if !set.add(sentKey(pk), h.sentLimit) {
-			skipped++
-			continue
+		if _, _, wide := h.layout.wide(pk.TopicName); wide {
+			if set == nil {
+				set = h.sentSet(cl.ID)
+			}
+			if !set.add(sentKey(pk)) {
+				skipped++
+				continue
+			}
+			sent++
 		}
 		out = append(out, pk)
 	}
-	if added > 0 || skipped > 0 {
-		h.metrics.WideAreaRetained(added, skipped)
+	if sent > 0 || skipped > 0 {
+		h.metrics.WideAreaRetained(sent, skipped)
 	}
 	return out
 }
@@ -206,66 +200,55 @@ func (h *Hook) OnSelectRetained(cl *mqtt.Client, sub packets.Subscription, pks [
 // gets them all again when it reconnects. This includes a connection taken
 // over by a new one with the same client ID: forgetting too much only sends a
 // message twice, while keeping a stale record could hide it from the new
-// connection.
-//
-// A session that ends with the connection also leaves the index, unless a new
-// connection has already taken over its client ID.
-func (h *Hook) OnDisconnect(cl *mqtt.Client, _ error, expire bool) {
+// connection. (A session that ends with its connection leaves the index
+// through OnUnsubscribed.)
+func (h *Hook) OnDisconnect(cl *mqtt.Client, _ error, _ bool) {
 	h.sent.Delete(cl.ID)
-	if expire {
-		h.forgetSubscriptions(cl)
-	}
 }
 
-// OnClientExpired forgets an expired session.
+// OnClientExpired removes an expired persistent session from the index. Mochi
+// doesn't call OnUnsubscribed for these.
 func (h *Hook) OnClientExpired(cl *mqtt.Client) {
 	h.sent.Delete(cl.ID)
-	h.forgetSubscriptions(cl)
-}
-
-func (h *Hook) forgetSubscriptions(cl *mqtt.Client) {
-	if server := h.server.Load(); server != nil {
-		if current, ok := server.Clients.Get(cl.ID); ok && current != cl {
-			return
-		}
+	for filter := range cl.State.Subscriptions.GetAll() {
+		h.index.remove(h.layout, cl.ID, filter)
 	}
-	h.index.removeClient(cl.ID)
 }
 
 func (h *Hook) sentSet(clientID string) *sentSet {
 	if v, ok := h.sent.Load(clientID); ok {
 		return v.(*sentSet)
 	}
-	v, _ := h.sent.LoadOrStore(clientID, &sentSet{keys: map[string]struct{}{}})
+	v, _ := h.sent.LoadOrStore(clientID, &sentSet{keys: map[sentKeyT]struct{}{}})
 	return v.(*sentSet)
 }
 
-// sentKey identifies a retained message by topic and payload, so a message
+// sentKeyT identifies a retained message by topic and payload, so a message
 // replaced on the same topic counts as new.
-func sentKey(pk packets.Packet) string {
-	var b bytes.Buffer
-	b.Grow(len(pk.TopicName) + 17)
-	b.WriteString(pk.TopicName)
-	b.WriteByte(0)
-	b.WriteString(strconv.FormatUint(xxhash.Sum64(pk.Payload), 16))
-	return b.String()
+type sentKeyT struct {
+	topic   string
+	payload uint64 // xxhash of the payload
+}
+
+func sentKey(pk packets.Packet) sentKeyT {
+	return sentKeyT{topic: pk.TopicName, payload: xxhash.Sum64(pk.Payload)}
 }
 
 // sentSet holds the retained wide-area messages a session has received.
 type sentSet struct {
 	mu   sync.Mutex
-	keys map[string]struct{}
+	keys map[sentKeyT]struct{}
 }
 
 // add records key and reports whether it was new. When the set is full it
 // starts again from empty: a message may then be sent twice, never lost.
-func (s *sentSet) add(key string, limit int) bool {
+func (s *sentSet) add(key sentKeyT) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.keys[key]; ok {
 		return false
 	}
-	if len(s.keys) >= limit {
+	if len(s.keys) >= sentLimit {
 		clear(s.keys)
 	}
 	s.keys[key] = struct{}{}

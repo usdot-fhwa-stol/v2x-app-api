@@ -19,12 +19,10 @@ func TestLayoutValidate(t *testing.T) {
 		t.Errorf("an empty layout (feature off) must be valid: %v", err)
 	}
 	bad := []Layout{
-		{Prefixes: []string{"a"}, GeohashLevels: 8, MinWideLevel: 8},
-		{Prefixes: []string{"a"}, GeohashLevels: 8, MinWideLevel: 0},
-		{Prefixes: []string{"a"}, GeohashLevels: 8, MinWideLevel: 4}, // 4 placeholder levels
-		{Prefixes: []string{"a/"}, GeohashLevels: 8, MinWideLevel: 6},
-		{Prefixes: []string{"a/+"}, GeohashLevels: 8, MinWideLevel: 6},
-		{Prefixes: []string{""}, GeohashLevels: 8, MinWideLevel: 6},
+		{Prefixes: []string{"a/"}},
+		{Prefixes: []string{"a/+"}},
+		{Prefixes: []string{"a/#"}},
+		{Prefixes: []string{""}},
 	}
 	for _, l := range bad {
 		if l.Validate() == nil {
@@ -66,7 +64,7 @@ func TestValidatePublish(t *testing.T) {
 	}
 }
 
-func TestIsWideAndWiden(t *testing.T) {
+func TestWiden(t *testing.T) {
 	l := DefaultLayout()
 	cases := []struct {
 		topic, cells string
@@ -85,9 +83,6 @@ func TestIsWideAndWiden(t *testing.T) {
 		cells, ok := l.Widen(c.topic)
 		if ok != (c.cells != "") || cells != c.cells {
 			t.Errorf("Widen(%s) = %q, %v; want %q", c.topic, cells, ok, c.cells)
-		}
-		if l.IsWide(c.topic) != (c.cells != "") {
-			t.Errorf("IsWide(%s) = %v", c.topic, !ok)
 		}
 	}
 }
@@ -136,10 +131,11 @@ func TestSubIndex(t *testing.T) {
 	if n := count(); n != 2 {
 		t.Fatalf("after remove: %d candidates, want 2", n)
 	}
-	x.removeClient("a")
-	x.removeClient("b")
-	if n := count(); n != 0 || len(x.byArea) != 0 || len(x.areas) != 0 || len(x.wildcard) != 0 {
-		t.Fatalf("after removeClient: %d candidates, index %+v", n, x)
+	x.remove(l, "a", area+"y/+/#")
+	x.remove(l, "b", pfx+"d/n/h/1/+/p/x/+/#")
+	x.remove(l, "c", area+"+/+/#")
+	if n := count(); n != 0 || len(x.byArea) != 0 || len(x.wildcard) != 0 {
+		t.Fatalf("after removing everything: %d candidates, index %+v", n, x)
 	}
 }
 

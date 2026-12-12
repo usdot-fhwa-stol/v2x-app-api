@@ -302,6 +302,51 @@ func TestRetainedWideAreaMessages(t *testing.T) {
 	later.expect()
 }
 
+// indexed counts the index's candidates for the test area.
+func indexed(h *Hook) int {
+	n := 0
+	h.index.candidates(pfx+"d/n/h/1/d/p", func(string, string) { n++ })
+	return n
+}
+
+func TestIndexFollowsSessions(t *testing.T) {
+	s, h := newServer(t)
+
+	// A clean session leaves the index when its connection ends (Mochi calls
+	// OnUnsubscribed).
+	car := dial(t, s, "car")
+	car.subscribe(grid("#")...)
+	if n := indexed(h); n != 9 {
+		t.Fatalf("indexed %d filters, want 9", n)
+	}
+	car.send(packets.Packet{FixedHeader: packets.FixedHeader{Type: packets.Disconnect}})
+	waitGone(t, s, "car")
+	deadline := time.Now().Add(2 * time.Second)
+	for indexed(h) != 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if n := indexed(h); n != 0 {
+		t.Fatalf("after a clean disconnect: %d filters still indexed", n)
+	}
+
+	// An expired persistent session leaves it through OnClientExpired.
+	cl := s.NewClient(nil, "test", "persistent", false)
+	pk := packets.Packet{}
+	for _, f := range grid("#") {
+		sub := packets.Subscription{Filter: f}
+		cl.State.Subscriptions.Add(f, sub)
+		pk.Filters = append(pk.Filters, sub)
+	}
+	h.OnSubscribed(cl, pk, make([]byte, len(pk.Filters)))
+	if n := indexed(h); n != 9 {
+		t.Fatalf("indexed %d filters, want 9", n)
+	}
+	h.OnClientExpired(cl)
+	if n := indexed(h); n != 0 {
+		t.Fatalf("after expiry: %d filters still indexed", n)
+	}
+}
+
 func waitGone(t *testing.T, s *mqtt.Server, id string) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)

@@ -145,7 +145,7 @@ these itself (`internal/regional`):
   whose filter intersects the area's cells, after checking each against the client's
   current subscriptions. Mochi keys subscribers by client ID, so each client gets one
   copy, on the published topic. With 10,000 clients each subscribed to a 3×3 grid of
-  level-7 cells, selecting the subscribers of a level-6 publish takes about 0.35 ms.
+  level-7 cells, selecting the subscribers of a level-6 publish takes about 0.3 ms.
 - **Retained messages.** When a client subscribes to a cell, the hook also looks up
   retained messages on the `-` topics of the areas around it. A per-session record of
   the retained wide-area messages sent (topic and payload hash, cleared on disconnect)
