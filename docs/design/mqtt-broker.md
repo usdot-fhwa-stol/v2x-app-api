@@ -163,7 +163,10 @@ publisher's MQTT 5 message expiry interval still applies.
   used by the image's Docker health check.
 - Metrics: Prometheus at `/metrics`, prefixed `mqtt_broker_`. Admins also get those
   `mqtt_broker_` samples as JSON from `GET /prd/v3/admin/broker/metrics`. Go and
-  process metrics stay on the broker scrape.
+  process metrics stay on the broker scrape. Listener byte and publish totals
+  (`listener_*{listener}`) and `disconnects_total{reason}` use a fixed label set.
+  Per-client publish, byte and drop totals are on the client admin record, not
+  Prometheus labels.
 - Logs: JSON (or text) via `log/slog`, with connection rejections at `info` and
   reasons such as `bad_password` or `unknown_certificate`.
 - TLS certificate and key files are reloaded when they change.
