@@ -96,3 +96,20 @@ func TestUnknownListenerIsOneSeries(t *testing.T) {
 		t.Fatalf("listener %+v", rec)
 	}
 }
+
+func TestSentBytesWhenWriteDrainsBuffer(t *testing.T) {
+	rec := &record{}
+	h := NewHook(rec)
+	cl := client("obu-2", "tls")
+	pk := packets.Packet{FixedHeader: packets.FixedHeader{Type: packets.Publish, Remaining: 128}}
+
+	h.OnPacketSent(cl, pk, nil)
+
+	const wireBytes = 3 + 128
+	if got := h.Totals(cl.ID); got.BytesSent != wireBytes || got.MessagesSent != 1 {
+		t.Fatalf("client totals: %+v", got)
+	}
+	if rec.outListener != "tls" || rec.outBytes != wireBytes || rec.outPubs != 1 {
+		t.Fatalf("listener totals: %+v", rec)
+	}
+}

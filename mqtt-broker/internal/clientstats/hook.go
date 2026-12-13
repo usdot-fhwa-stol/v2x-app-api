@@ -109,6 +109,10 @@ func (h *Hook) OnPacketSent(cl *mqtt.Client, pk packets.Packet, b []byte) {
 		return
 	}
 	n := int64(len(b))
+	if n == 0 {
+		// Mochi can drain the encoded buffer when it writes directly to the socket.
+		n = packetWireSize(pk)
+	}
 	pubs := int64(0)
 	if pk.FixedHeader.Type == packets.Publish {
 		pubs = 1
