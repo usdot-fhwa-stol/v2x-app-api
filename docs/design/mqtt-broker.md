@@ -188,7 +188,9 @@ they are meant to be offered upstream, after which the copy can go.
 
 - Health: `/healthz` (process up), `/readyz` (configuration loaded and listeners up),
   used by the image's Docker health check.
-- Metrics: Prometheus at `/metrics`, prefixed `mqtt_broker_`.
+- Metrics: Prometheus at `/metrics`, prefixed `mqtt_broker_`. Admins also get those
+  `mqtt_broker_` samples as JSON from `GET /prd/v3/admin/broker/metrics`. Go and
+  process metrics stay on the broker scrape.
 - Logs: JSON (or text) via `log/slog`, with connection rejections at `info` and
   reasons such as `bad_password` or `unknown_certificate`.
 - TLS certificate and key files are reloaded when they change.

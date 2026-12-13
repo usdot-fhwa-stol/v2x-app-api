@@ -24,6 +24,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.extern.slf4j.Slf4j;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClient;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClientList;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerMetrics;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerReloadResult;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRetainedMessageList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerStatus;
@@ -63,6 +64,17 @@ public class BrokerRuntimeClient {
 
     public BrokerStatus status() {
         return get(uri("/api/v1/status", Map.of()), BrokerStatus.class);
+    }
+
+    /**
+     * Reads the broker's Prometheus scrape and keeps the {@code mqtt_broker_}
+     * samples. {@code /metrics} is on the same port as the admin API and is not
+     * behind the admin token; the token is still required here so this call
+     * fails the same way as the other runtime calls when the broker is unconfigured.
+     */
+    public BrokerMetrics metrics() {
+        String body = get(uri("/metrics", Map.of()), String.class);
+        return new BrokerMetrics(PrometheusExposition.mqttBrokerSamples(body));
     }
 
     public BrokerClientList clients(String username, Integer limit) {

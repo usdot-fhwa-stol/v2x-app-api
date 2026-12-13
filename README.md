@@ -164,7 +164,7 @@ for result meanings and the full recovery procedure.
    - `PROVIDER_REST_PROXY_TIMEOUT`: Upstream timeout for the provider REST proxy (default: `30s`); a slower response returns `504`.
 
    **V2X-MB Configuration** (see [`mqtt-broker/README.md`](mqtt-broker/README.md) for all broker settings):
-   - `MQTT_BROKER_ADMIN_TOKEN`: Shared secret between the API and the broker's internal admin API. Generate with `openssl rand -hex 32`. Without it the broker's runtime endpoints (`/prd/v3/admin/broker/status`, `clients`, `retained-messages`, `reload`) return `503`; configuration endpoints still work.
+   - `MQTT_BROKER_ADMIN_TOKEN`: Shared secret between the API and the broker's internal admin API. Generate with `openssl rand -hex 32`. Without it the broker's runtime endpoints (`/prd/v3/admin/broker/status`, `metrics`, `clients`, `retained-messages`, `reload`) return `503`; configuration endpoints still work.
    - `MQTT_BROKER_ADMIN_URL`: The broker's internal admin API (default: `http://mqtt-broker:8081`).
    - `MQTT_BROKER_MIN_PASSWORD_LENGTH`: Shortest broker user password the API accepts (default: `12`).
    - `MQTT_BROKER_TLS_CERT_FILE`, `MQTT_BROKER_TLS_KEY_FILE`: Server certificate and key inside the broker container (mount them from `MQTT_BROKER_CERTS_DIR`, default `./resources/mqtt-broker/certs`); they turn on the TLS listener on port 8883.
@@ -364,7 +364,7 @@ Open to `ROLE_USER`, `ROLE_DEPOSITOR` and `ROLE_ADMIN`. See the [design](docs/de
 - `GET|POST /prd/v3/admin/broker/users/{username}/certificates`, `DELETE .../certificates/{fingerprint}` - Pinned client certificates
 - `GET|POST /prd/v3/admin/broker/trusted-cas`, `DELETE .../trusted-cas/{name}` - CAs for common-name certificate login
 - `GET|POST /prd/v3/admin/broker/retained-policies`, `DELETE .../retained-policies/{id}` - Retained message expiry by topic filter
-- `GET /prd/v3/admin/broker/status`, `GET .../clients[/{clientId}]`, `DELETE .../clients/{clientId}`, `GET|DELETE .../retained-messages`, `POST .../reload` - Runtime status, clients and retained messages (needs `MQTT_BROKER_ADMIN_TOKEN`)
+- `GET /prd/v3/admin/broker/status`, `GET .../metrics`, `GET .../clients[/{clientId}]`, `DELETE .../clients/{clientId}`, `GET|DELETE .../retained-messages`, `POST .../reload` - Runtime status, `mqtt_broker_` metrics, clients and retained messages (needs `MQTT_BROKER_ADMIN_TOKEN`)
 
 ### Decode (No Authentication Required)
 - `POST /api/v2/decode/hex` - Decode ASN.1 hex message to JSON

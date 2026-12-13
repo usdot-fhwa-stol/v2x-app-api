@@ -21,13 +21,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClient;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClientList;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerMetrics;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerReloadResult;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRetainedMessageList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerStatus;
 import usdot.v2x.app.api.utils.SecurityContextUtils;
 
 /**
- * Admin endpoints for V2X-MB status, connected clients and
+ * Admin endpoints for V2X-MB status, metrics, connected clients and
  * retained messages. Passed through to the broker's internal admin API.
  */
 @Slf4j
@@ -49,6 +50,12 @@ public class BrokerRuntimeRestController {
     @Operation(summary = "Get broker status", description = "Version, uptime, client and message counters, and the loaded configuration version", security = @SecurityRequirement(name = "BearerAuth"))
     public BrokerStatus status() {
         return runtimeClient.status();
+    }
+
+    @GetMapping("/metrics")
+    @Operation(summary = "Get broker metrics", description = "mqtt_broker_ Prometheus samples as JSON, including authentication, ACL denies and regional wide-area counters. Go and process metrics are omitted.", security = @SecurityRequirement(name = "BearerAuth"))
+    public BrokerMetrics metrics() {
+        return runtimeClient.metrics();
     }
 
     @GetMapping("/clients")
