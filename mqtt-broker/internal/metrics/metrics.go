@@ -21,8 +21,13 @@ type Metrics struct {
 	widePublishes    prometheus.Counter
 	wideAdded        prometheus.Counter
 	regionalRejected prometheus.Counter
-	wideRetained     *prometheus.CounterVec
-	ConfigVersion    prometheus.Gauge
+	wideRetained      *prometheus.CounterVec
+	listenerBytesIn   *prometheus.CounterVec
+	listenerBytesOut  *prometheus.CounterVec
+	listenerPubsIn    *prometheus.CounterVec
+	listenerPubsOut   *prometheus.CounterVec
+	disconnects       *prometheus.CounterVec
+	ConfigVersion     prometheus.Gauge
 }
 
 // New registers the metrics. info returns the broker's current counters.
@@ -62,6 +67,26 @@ func New(info func() *system.Info) *Metrics {
 			Namespace: namespace, Name: "wide_area_retained_total",
 			Help: "Retained wide-area messages added to new cell subscriptions, or skipped because the session already had them.",
 		}, []string{"result"}),
+		listenerBytesIn: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "listener_bytes_received_total",
+			Help: "Bytes received on a listener (tcp, tls, ws, or other).",
+		}, []string{"listener"}),
+		listenerBytesOut: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "listener_bytes_sent_total",
+			Help: "Bytes sent on a listener (tcp, tls, ws, or other).",
+		}, []string{"listener"}),
+		listenerPubsIn: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "listener_publishes_received_total",
+			Help: "PUBLISH packets received on a listener.",
+		}, []string{"listener"}),
+		listenerPubsOut: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "listener_publishes_sent_total",
+			Help: "PUBLISH packets sent on a listener.",
+		}, []string{"listener"}),
+		disconnects: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "disconnects_total",
+			Help: "Client disconnects by reason.",
+		}, []string{"reason"}),
 		ConfigVersion: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace, Name: "config_version",
 			Help: "Version number of the loaded configuration (increments on each reload).",
@@ -69,6 +94,7 @@ func New(info func() *system.Info) *Metrics {
 	}
 	reg.MustRegister(m.authResults, m.aclDenied, m.retainedExpired, m.configReloads, m.ConfigVersion,
 		m.widePublishes, m.wideAdded, m.regionalRejected, m.wideRetained,
+		m.listenerBytesIn, m.listenerBytesOut, m.listenerPubsIn, m.listenerPubsOut, m.disconnects,
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		&infoCollector{info: info})
 	return m
@@ -99,6 +125,29 @@ func (m *Metrics) WideAreaRetained(sent, skipped int) {
 	m.wideRetained.WithLabelValues("sent").Add(float64(sent))
 	m.wideRetained.WithLabelValues("skipped").Add(float64(skipped))
 }
+
+// ListenerReceived counts bytes and publishes read on a listener.
+func (m *Metrics) ListenerReceived(listener string, publishes, bytes int64) {
+	if publishes > 0 {
+		m.listenerPubsIn.WithLabelValues(listener).Add(float64(publishes))
+	}
+	if bytes > 0 {
+		m.listenerBytesIn.WithLabelValues(listener).Add(float64(bytes))
+	}
+}
+
+// ListenerSent counts bytes and publishes written on a listener.
+func (m *Metrics) ListenerSent(listener string, publishes, bytes int64) {
+	if publishes > 0 {
+		m.listenerPubsOut.WithLabelValues(listener).Add(float64(publishes))
+	}
+	if bytes > 0 {
+		m.listenerBytesOut.WithLabelValues(listener).Add(float64(bytes))
+	}
+}
+
+// Disconnect counts a client disconnect by a fixed reason label.
+func (m *Metrics) Disconnect(reason string) { m.disconnects.WithLabelValues(reason).Inc() }
 
 // ConfigReload counts a reload attempt.
 func (m *Metrics) ConfigReload(err error) {

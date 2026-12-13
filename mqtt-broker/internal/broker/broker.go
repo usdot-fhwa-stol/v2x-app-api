@@ -21,6 +21,7 @@ import (
 	"github.com/mochi-mqtt/server/v2/system"
 
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/auth"
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/clientstats"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/metrics"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/regional"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/reload"
@@ -48,6 +49,7 @@ type Broker struct {
 	log       *slog.Logger
 	server    *mqtt.Server
 	auth      *auth.Hook
+	traffic   *clientstats.Hook
 	retention *retention.Hook
 	retained  retention.ServerStore
 	config    *reload.Manager
@@ -118,6 +120,10 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 	}, b.metrics, log)
 	if err := server.AddHook(b.auth, nil); err != nil {
 		return nil, fmt.Errorf("add auth hook: %w", err)
+	}
+	b.traffic = clientstats.NewHook(b.metrics)
+	if err := server.AddHook(b.traffic, nil); err != nil {
+		return nil, fmt.Errorf("add client stats hook: %w", err)
 	}
 
 	var storage interface{ OnRetainedExpired(string) }
@@ -324,6 +330,11 @@ type Client struct {
 	CleanSession      bool           `json:"cleanSession"`
 	SubscriptionCount int            `json:"subscriptionCount"`
 	InflightMessages  int            `json:"inflightMessages"`
+	MessagesReceived  int64          `json:"messagesReceived"`
+	MessagesSent      int64          `json:"messagesSent"`
+	BytesReceived     int64          `json:"bytesReceived"`
+	BytesSent         int64          `json:"bytesSent"`
+	MessagesDropped   int64          `json:"messagesDropped"`
 	Subscriptions     []Subscription `json:"subscriptions,omitempty"`
 }
 
@@ -338,6 +349,14 @@ func (b *Broker) describe(cl *mqtt.Client, withSubs bool) Client {
 		CleanSession:      cl.Properties.Clean,
 		SubscriptionCount: cl.State.Subscriptions.Len(),
 		InflightMessages:  cl.State.Inflight.Len(),
+	}
+	if b.traffic != nil {
+		t := b.traffic.Totals(cl.ID)
+		c.MessagesReceived = t.MessagesReceived
+		c.MessagesSent = t.MessagesSent
+		c.BytesReceived = t.BytesReceived
+		c.BytesSent = t.BytesSent
+		c.MessagesDropped = t.MessagesDropped
 	}
 	if s, ok := b.auth.Session(cl); ok {
 		c.AuthMethod = s.Method

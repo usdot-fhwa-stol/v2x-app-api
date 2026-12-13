@@ -62,6 +62,11 @@ public final class BrokerRuntimeDtos {
             boolean cleanSession,
             int subscriptionCount,
             int inflightMessages,
+            @Schema(description = "PUBLISH packets received from this client since it was first seen") long messagesReceived,
+            @Schema(description = "PUBLISH packets sent to this client since it was first seen") long messagesSent,
+            long bytesReceived,
+            long bytesSent,
+            @Schema(description = "Publishes dropped because this client's outbound queue was full") long messagesDropped,
             @Schema(description = "Only when fetching a single client") List<BrokerSubscription> subscriptions) {
     }
 
