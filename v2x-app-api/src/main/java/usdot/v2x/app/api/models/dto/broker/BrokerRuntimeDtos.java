@@ -2,6 +2,7 @@ package usdot.v2x.app.api.models.dto.broker;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -89,5 +90,15 @@ public final class BrokerRuntimeDtos {
     @JsonIgnoreProperties(ignoreUnknown = true)
     @Schema(description = "Result of a configuration reload")
     public record BrokerReloadResult(long configVersion) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "One mqtt_broker_ Prometheus sample. Go and process metrics are omitted.")
+    public record BrokerMetricSample(String name, Map<String, String> labels, double value) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "Broker Prometheus samples since the process started")
+    public record BrokerMetrics(List<BrokerMetricSample> samples) {
     }
 }

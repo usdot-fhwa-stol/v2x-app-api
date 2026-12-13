@@ -25,6 +25,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClient;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerMetrics;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRetainedMessageList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerStatus;
 
@@ -59,6 +60,25 @@ class BrokerRuntimeClientTest {
         assertEquals(Instant.parse("2026-01-02T03:04:05Z"), status.startedAt());
         assertEquals(2, status.clientsConnected());
         assertEquals(4, status.configVersion());
+        server.verify();
+    }
+
+    @Test
+    void readsMqttBrokerMetricsAndDropsGoMetrics() {
+        server.expect(requestTo("http://broker:8081/metrics"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("Authorization", "Bearer secret-token"))
+                .andRespond(withSuccess("""
+                        # TYPE mqtt_broker_auth_attempts_total counter
+                        mqtt_broker_auth_attempts_total{method="password",result="success"} 4
+                        go_goroutines 10
+                        """, MediaType.TEXT_PLAIN));
+
+        BrokerMetrics metrics = client.metrics();
+        assertEquals(1, metrics.samples().size());
+        assertEquals("mqtt_broker_auth_attempts_total", metrics.samples().get(0).name());
+        assertEquals("password", metrics.samples().get(0).labels().get("method"));
+        assertEquals(4, metrics.samples().get(0).value(), 0);
         server.verify();
     }
 

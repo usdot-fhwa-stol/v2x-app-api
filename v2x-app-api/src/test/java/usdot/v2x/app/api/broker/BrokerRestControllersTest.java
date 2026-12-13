@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,8 @@ import usdot.v2x.app.api.models.broker.BrokerAclAction;
 import usdot.v2x.app.api.models.broker.BrokerAclPermission;
 import usdot.v2x.app.api.models.dto.broker.BrokerAclRuleDto;
 import usdot.v2x.app.api.models.dto.broker.BrokerRoleResponse;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerMetricSample;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerMetrics;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRetainedMessageList;
 import usdot.v2x.app.api.models.dto.broker.BrokerUserResponse;
 import usdot.v2x.app.api.services.ErrorLoggingService;
@@ -136,5 +139,15 @@ class BrokerRestControllersTest {
         mvc.perform(delete("/prd/v3/admin/broker/retained-messages").param("topic", "TIM/1"))
                 .andExpect(status().isOk());
         verify(runtime).deleteRetained("TIM/1");
+    }
+
+    @Test
+    void returnsBrokerMetrics() throws Exception {
+        when(runtime.metrics()).thenReturn(new BrokerMetrics(List.of(new BrokerMetricSample(
+                "mqtt_broker_wide_area_publishes_total", Map.of(), 3))));
+        mvc.perform(get("/prd/v3/admin/broker/metrics"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.samples[0].name").value("mqtt_broker_wide_area_publishes_total"))
+                .andExpect(jsonPath("$.samples[0].value").value(3));
     }
 }
