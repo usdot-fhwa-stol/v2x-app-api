@@ -53,11 +53,11 @@ func (f *fakeStore) RetainedMessages() map[string]packets.Packet {
 	return out
 }
 
-func (f *fakeStore) DeleteRetained(topicName string, created int64) bool {
+func (f *fakeStore) DeleteRetained(topicName string, match func(packets.Packet) bool) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	pk, ok := f.messages[topicName]
-	if !ok || pk.Created != created {
+	if !ok || !match(pk) {
 		return false
 	}
 	delete(f.messages, topicName)
@@ -174,5 +174,31 @@ func TestPolicyChangeReschedulesFromPublishTime(t *testing.T) {
 	h.SetPolicies(NewPolicies(nil))
 	if h.Scheduled() != 0 {
 		t.Fatal("removing policies must cancel deadlines")
+	}
+}
+
+type replacingStore struct {
+	*fakeStore
+	replace func()
+}
+
+func (s replacingStore) DeleteRetained(topic string, match func(packets.Packet) bool) bool {
+	s.replace()
+	return s.fakeStore.DeleteRetained(topic, match)
+}
+
+func TestExpiryRechecksDeadlineAfterConcurrentReplacement(t *testing.T) {
+	h, store, c, expired := newTestHook()
+	h.SetPolicies(NewPolicies([]Policy{{Filter: "#", TTL: time.Second}}))
+	created := c.t.Unix()
+	h.OnRetainMessage(nil, store.retain("t", created), 1)
+	c.add(time.Second)
+	h.store = replacingStore{store, func() {
+		h.SetPolicies(NewPolicies([]Policy{{Filter: "#", TTL: time.Minute}}))
+		h.OnRetainMessage(nil, store.retain("t", created), 1)
+	}}
+	h.expireDue()
+	if !store.has("t") || len(*expired) != 0 || h.Scheduled() != 1 {
+		t.Fatal("old deadline removed the replacement")
 	}
 }

@@ -223,6 +223,17 @@ class GeohashCacheServiceTest {
     }
 
     @Test
+    void evictionDropsRetainedKeysBeforeLateAcknowledgements() {
+        var rows = List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END));
+        cache.updateCache(rows);
+        GeoHashRoutedMsg old = cache.messagesDue(NOW, REFRESH).get(0);
+        assertEquals(1, cache.evictExpired(END));
+        cache.markSent(old, NOW);
+        cache.updateCache(rows);
+        assertEquals(1, cache.messagesDue(NOW, REFRESH).size());
+    }
+
+    @Test
     void markSentIgnoresMessagesNoLongerCached() {
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
         GeoHashRoutedMsg old = cache.messagesDue(NOW, REFRESH).get(0);

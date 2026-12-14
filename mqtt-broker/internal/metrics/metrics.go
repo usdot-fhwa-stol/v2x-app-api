@@ -21,13 +21,13 @@ type Metrics struct {
 	widePublishes    prometheus.Counter
 	wideAdded        prometheus.Counter
 	regionalRejected prometheus.Counter
-	wideRetained      *prometheus.CounterVec
-	listenerBytesIn   *prometheus.CounterVec
-	listenerBytesOut  *prometheus.CounterVec
-	listenerPubsIn    *prometheus.CounterVec
-	listenerPubsOut   *prometheus.CounterVec
-	disconnects       *prometheus.CounterVec
-	ConfigVersion     prometheus.Gauge
+	wideRetained     *prometheus.CounterVec
+	listenerBytesIn  *prometheus.CounterVec
+	listenerBytesOut *prometheus.CounterVec
+	listenerPubsIn   *prometheus.CounterVec
+	listenerPubsOut  *prometheus.CounterVec
+	disconnects      *prometheus.CounterVec
+	ConfigVersion    prometheus.Gauge
 }
 
 // New registers the metrics. info returns the broker's current counters.

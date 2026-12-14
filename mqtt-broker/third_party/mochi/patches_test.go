@@ -143,3 +143,76 @@ func TestRetainedMessagesReadWhileRetaining(t *testing.T) {
 	}
 	<-done
 }
+
+type permissionHook struct {
+	AllowHook
+	allowed bool
+}
+
+func (h *permissionHook) OnACLCheck(*Client, string, bool) bool { return h.allowed }
+
+func TestWillPermissionRecheckedAtDelivery(t *testing.T) {
+	s := New(&Options{Logger: logger})
+	defer s.Close()
+	acl := &permissionHook{}
+	require.NoError(t, s.AddHook(acl, nil))
+	cl := s.NewClient(nil, "test", "car", false)
+	s.Clients.Add(cl)
+	cl.Properties.Will = Will{Flag: 1, TopicName: "status", Payload: []byte("offline"), Retain: true}
+	s.sendLWT(cl)
+	require.Zero(t, s.Topics.Retained.Len())
+
+	acl.allowed = true
+	cl.Properties.Will.Flag = 1
+	cl.Properties.Will.WillDelayInterval = 1
+	s.sendLWT(cl)
+	require.Equal(t, 1, s.loop.willDelayed.Len())
+	acl.allowed = false
+	s.sendDelayedLWT(time.Now().Unix() + 2)
+	require.Zero(t, s.loop.willDelayed.Len())
+	require.Zero(t, s.Topics.Retained.Len())
+}
+
+func TestReplayDropsRevokedPublish(t *testing.T) {
+	s := New(&Options{Logger: logger})
+	defer s.Close()
+	require.NoError(t, s.AddHook(new(DenyHook), nil))
+	cl := s.NewClient(nil, "test", "car", false)
+	pk := *packets.TPacketData[packets.Publish].Get(packets.TPublishQos1).Packet
+	cl.State.Inflight.Set(pk)
+	s.Info.Inflight = 1
+	require.NoError(t, cl.ResendInflightMessages(true))
+	require.Zero(t, cl.State.Inflight.Len())
+	require.Zero(t, s.Info.Inflight)
+}
+
+func TestRetainedReplacementSurvivesConcurrentExpiry(t *testing.T) {
+	s := newServer()
+	defer s.Close()
+	cl := s.NewClient(nil, "test", "car", false)
+	pk := packets.Packet{TopicName: "retained", Payload: []byte("old"), Created: 1, FixedHeader: packets.FixedHeader{Retain: true}}
+	s.retainMessage(cl, pk)
+	checked, resume, done := make(chan struct{}), make(chan struct{}), make(chan bool)
+	go func() {
+		done <- s.DeleteRetained("retained", func(current packets.Packet) bool {
+			close(checked)
+			<-resume
+			return current.Created == 1
+		})
+	}()
+	<-checked
+	replaced := make(chan struct{})
+	go func() {
+		pk.Created = 2
+		pk.Payload = []byte("new")
+		s.retainMessage(cl, pk)
+		close(replaced)
+	}()
+	close(resume)
+	require.True(t, <-done)
+	<-replaced
+	current, ok := s.Topics.Retained.Get(pk.TopicName)
+	require.True(t, ok)
+	require.Equal(t, []byte("new"), current.Payload)
+	require.False(t, s.DeleteRetained(pk.TopicName, func(p packets.Packet) bool { return p.Created == 1 }))
+}

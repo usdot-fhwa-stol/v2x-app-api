@@ -12,7 +12,7 @@ has an equivalent, drop the copy and the `replace` line.
 
 ## Patches
 
-Tests for all of them are in [`patches_test.go`](patches_test.go).
+Tests are in [`patches_test.go`](patches_test.go) and the broker tests. Run `go test .` in this directory as well as `go test ./...` in the broker module.
 
 ### 1. Call `OnSelectSubscribers` for every publish
 
@@ -48,3 +48,24 @@ subscriptions, and to skip ones the session has already received.
 retained messages sent on subscribe) read it without any lock. A subscribe racing a
 retained publish on the same topic was a data race (`go test -race` reports it). The
 patch reads the field through a small `retained()` method that takes the lock.
+
+### 4. Session ownership and delivery permissions
+
+The server serializes authentication and session attachment for each client ID.
+The broker checks ownership during login. Session discard runs storage cleanup
+and cannot delete a newer connection. The Pebble hook ignores late disconnects
+from replaced clients. Will delivery checks publish permissions, including after
+a delay. Inflight and quota-delayed publishes keep their full topic and pass a
+fresh read check before replay. The replay tests install explicit ACL hooks.
+
+### 5. Retained writes and delivery
+
+Retained writes and conditional deletion share a lock through storage callbacks.
+The broker uses this to check a deadline before deleting a message. The server
+calls `OnRetainPublished` only after enqueueing a retained message, including
+live delivery. This lets the regional branch track delivery per connection.
+
+### 6. MQTT 5 rejection acknowledgements
+
+A publish hook rejecting a QoS 2 message returns its reason in PUBREC.
+QoS 1 continues to use PUBACK.

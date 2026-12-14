@@ -42,6 +42,10 @@ type testClient struct {
 }
 
 func dial(t *testing.T, s *mqtt.Server, id string) *testClient {
+	return connectClient(t, s, id, true)
+}
+
+func connectClient(t *testing.T, s *mqtt.Server, id string, clean bool) *testClient {
 	t.Helper()
 	a, b := net.Pipe()
 	go func() { _ = s.EstablishConnection("test", b) }()
@@ -52,7 +56,7 @@ func dial(t *testing.T, s *mqtt.Server, id string) *testClient {
 		FixedHeader:     packets.FixedHeader{Type: packets.Connect},
 		ProtocolVersion: 4,
 		Connect: packets.ConnectParams{
-			ProtocolName: []byte("MQTT"), Clean: true, Keepalive: 60, ClientIdentifier: id,
+			ProtocolName: []byte("MQTT"), Clean: clean, Keepalive: 60, ClientIdentifier: id,
 		},
 	})
 	if ack := c.ack(); ack.FixedHeader.Type != packets.Connack || ack.ReasonCode != 0 {
@@ -415,5 +419,57 @@ func BenchmarkWideAreaSelect(b *testing.B) {
 	b.ReportMetric(float64(want), "clients")
 	if want != clients/64 && want != clients/64+1 {
 		b.Fatalf("selected %d clients, want about %d", want, clients/64)
+	}
+}
+
+func TestOfflineQoS0DoesNotSuppressRetainedReplay(t *testing.T) {
+	s, _ := newServer(t)
+	car := connectClient(t, s, "car", false)
+	car.subscribe(area + "x/+/#")
+	cl, _ := s.Clients.Get("car")
+	car.send(packets.Packet{FixedHeader: packets.FixedHeader{Type: packets.Disconnect}})
+	deadline := time.Now().Add(time.Second)
+	for !cl.Closed() && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if !cl.Closed() {
+		t.Fatal("persistent client did not disconnect")
+	}
+	tim := area + "-/-/TIM"
+	publish(t, s, tim, "tim-1", true)
+	car = connectClient(t, s, "car", false)
+	car.subscribe(area + "y/+/#")
+	car.expect(tim)
+}
+
+func TestQoS2InvalidRegionalTopicReturnsPubrec(t *testing.T) {
+	s, _ := newServer(t)
+	a, b := net.Pipe()
+	defer a.Close()
+	go func() { _ = s.EstablishConnection("test", b) }()
+	if err := a.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	c := &testClient{t: t, conn: a}
+	c.send(packets.Packet{FixedHeader: packets.FixedHeader{Type: packets.Connect}, ProtocolVersion: 5,
+		Connect: packets.ConnectParams{ProtocolName: []byte("MQTT"), ClientIdentifier: "car", Clean: true, Keepalive: 60}})
+	var response [512]byte
+	if _, err := a.Read(response[:]); err != nil || response[0] != packets.Connack<<4 {
+		t.Fatal("missing CONNACK", err)
+	}
+	pk := packets.Packet{FixedHeader: packets.FixedHeader{Type: packets.Publish, Qos: 2}, ProtocolVersion: 5,
+		PacketID: 1, TopicName: area + "-/y/TIM", Payload: []byte("test")}
+	var buf bytes.Buffer
+	if err := pk.PublishEncode(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Write(buf.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadFull(a, response[:5]); err != nil {
+		t.Fatal(err)
+	}
+	if response[0] != packets.Pubrec<<4 || response[4] != packets.ErrTopicNameInvalid.Code {
+		t.Fatalf("expected PUBREC with topic name invalid, got %x", response[:5])
 	}
 }

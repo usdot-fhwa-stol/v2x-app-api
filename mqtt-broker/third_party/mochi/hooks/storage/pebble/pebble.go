@@ -194,6 +194,9 @@ func (h *Hook) updateClient(cl *mqtt.Client) {
 
 // OnDisconnect removes a client from the store if their session has expired.
 func (h *Hook) OnDisconnect(cl *mqtt.Client, _ error, expire bool) {
+	if cl.IsTakenOver() {
+		return // the new connection owns the stored record
+	}
 	if h.db == nil {
 		h.Log.Error("", "error", storage.ErrDBFileNotOpen)
 		return

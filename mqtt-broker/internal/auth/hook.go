@@ -172,8 +172,7 @@ func (h *Hook) OnConnectAuthenticate(cl *mqtt.Client, pk packets.Packet) bool {
 			return false
 		default:
 			cl.Properties.Username = []byte(user.Username)
-			h.accept(cl, user.Username, MethodCertificate, user.CredentialTag)
-			return true
+			return h.accept(cl, pk, snap, user.Username, MethodCertificate, user.CredentialTag)
 		}
 	} else if certRequired {
 		h.reject(cl, MethodCertificate, "no_certificate")
@@ -195,28 +194,37 @@ func (h *Hook) OnConnectAuthenticate(cl *mqtt.Client, pk packets.Packet) bool {
 			h.reject(cl, MethodPassword, "disabled")
 			return false
 		}
-		h.accept(cl, user.Username, MethodPassword, user.CredentialTag)
-		return true
+		return h.accept(cl, pk, snap, user.Username, MethodPassword, user.CredentialTag)
 	}
 
 	if h.opts.AllowAnonymous && len(pk.Connect.Password) == 0 {
-		h.accept(cl, "", MethodAnonymous, "")
-		return true
+		return h.accept(cl, pk, snap, "", MethodAnonymous, "")
 	}
 	h.reject(cl, MethodAnonymous, "anonymous_not_allowed")
 	return false
 }
 
-func (h *Hook) accept(cl *mqtt.Client, username, method, tag string) {
-	h.sessions.Store(cl, &Session{
+func (h *Hook) accept(cl *mqtt.Client, pk packets.Packet, snap *snapshot.Snapshot, username, method, tag string) bool {
+	// Mochi serializes authentication and session attachment for this ID.
+	if old, ok := h.server.Clients.Get(cl.ID); ok && (string(old.Properties.Username) != username || (username == "" && !pk.Connect.Clean)) {
+		h.reject(cl, method, "session_owner_mismatch")
+		return false
+	}
+	s := &Session{
 		Username:      username,
 		ClientID:      cl.ID,
 		Method:        method,
 		ConnectedAt:   h.now(),
 		credentialTag: tag,
-	})
+	}
+	if pk.Connect.WillFlag && !h.rules(s, snap).CanPublish(pk.Connect.WillTopic) {
+		h.reject(cl, method, "will_not_authorized")
+		return false
+	}
+	h.sessions.Store(cl, s)
 	h.metrics.AuthResult(method, "success")
 	h.log.Debug("client authenticated", "client", cl.ID, "username", username, "method", method, "remote", cl.Net.Remote)
+	return true
 }
 
 func (h *Hook) reject(cl *mqtt.Client, method, reason string) {

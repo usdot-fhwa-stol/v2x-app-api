@@ -170,10 +170,10 @@ func TestRevokedUsersAreDisconnected(t *testing.T) {
 	rows := baseRows(t)
 	f := newFixture(t, Options{}, rows)
 	cl := f.client("car-1", "tcp", 4)
-	f.server.Clients.Add(cl)
 	if !f.hook.OnConnectAuthenticate(cl, connect("alice", "correct horse")) {
 		t.Fatal("login failed")
 	}
+	f.server.Clients.Add(cl)
 
 	// A role change keeps the client connected.
 	rows.Rules = rows.Rules[:1]
@@ -372,5 +372,50 @@ func TestWideAreaDeliveryUsesCellRules(t *testing.T) {
 	}
 	if f.hook.OnACLCheck(cl, "R/d/n/h/1/d/p/y/z/TIM", false) {
 		t.Error("ordinary topics still use the normal read check")
+	}
+}
+
+func TestWillRequiresPublishPermission(t *testing.T) {
+	f := newFixture(t, Options{AllowAnonymous: true, AnonymousRole: "anonymous"}, baseRows(t))
+	for _, tc := range []struct {
+		user, password, topic string
+		want                  bool
+	}{
+		{"alice", "correct horse", "BSM/alice/1", true},
+		{"alice", "correct horse", "BSM/bob/1", false},
+		{"", "", "public/1", false},
+	} {
+		cl := f.client("car", "tcp", 5)
+		pk := connect(tc.user, tc.password)
+		pk.Connect.WillFlag, pk.Connect.WillTopic = true, tc.topic
+		if got := f.hook.OnConnectAuthenticate(cl, pk); got != tc.want {
+			t.Errorf("Will %s: accepted = %v", tc.topic, got)
+		}
+		if _, ok := f.hook.Session(cl); ok != tc.want {
+			t.Errorf("Will %s: session stored = %v", tc.topic, ok)
+		}
+	}
+}
+
+func TestSessionOwner(t *testing.T) {
+	rows := baseRows(t)
+	rows.Users[1].Enabled = true
+	f := newFixture(t, Options{AllowAnonymous: true}, rows)
+	old := f.client("car", "tcp", 5)
+	old.Properties.Username = []byte("alice")
+	f.server.Clients.Add(old)
+	for _, clean := range []bool{false, true} {
+		pk := connect("bob", "battery staple")
+		pk.Connect.Clean = clean
+		if f.hook.OnConnectAuthenticate(f.client("car", "tcp", 5), pk) {
+			t.Fatalf("different owner accepted, clean = %v", clean)
+		}
+	}
+	if !f.hook.OnConnectAuthenticate(f.client("car", "tcp", 5), connect("alice", "correct horse")) {
+		t.Fatal("same owner cannot resume")
+	}
+	old.Properties.Username = nil
+	if f.hook.OnConnectAuthenticate(f.client("car", "tcp", 5), connect("", "")) {
+		t.Fatal("anonymous client resumed another session")
 	}
 }

@@ -1492,6 +1492,7 @@ func TestServerBuildAckPahoCompatibility(t *testing.T) {
 func TestServerProcessPacketAndNextImmediate(t *testing.T) {
 	s := newServer()
 	cl, r, w := newTestClient()
+	cl.ops.hooks = s.hooks
 
 	next := *packets.TPacketData[packets.Publish].Get(packets.TPublishQos1).Packet
 	next.Expiry = -1

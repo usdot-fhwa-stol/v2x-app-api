@@ -40,7 +40,7 @@ type Hook struct {
 
 	server *mqtt.Server
 	index  *subIndex
-	sent   sync.Map // client ID -> *sentSet
+	sent   sync.Map // *mqtt.Client -> *sentSet for this connection
 }
 
 // NewHook returns the hook for a layout.
@@ -62,7 +62,7 @@ func (h *Hook) Provides(b byte) bool {
 	switch b {
 	case mqtt.OnStarted, mqtt.OnSubscribed, mqtt.OnUnsubscribed,
 		mqtt.OnPublish, mqtt.OnSelectSubscribers, mqtt.OnSelectRetained,
-		mqtt.OnDisconnect, mqtt.OnClientExpired:
+		mqtt.OnSessionEstablish, mqtt.OnRetainPublished, mqtt.OnDisconnect, mqtt.OnClientExpired:
 		return true
 	}
 	return false
@@ -143,13 +143,23 @@ func (h *Hook) OnSelectSubscribers(subs *mqtt.Subscribers, pk packets.Packet) *m
 	})
 	h.metrics.WideAreaPublish(added)
 
-	if pk.FixedHeader.Retain && len(pk.Payload) > 0 {
-		key := sentKey(pk)
-		for id := range subs.Subscriptions {
-			h.sentSet(id).add(key)
-		}
-	}
 	return subs
+}
+
+// OnSessionEstablish starts an independent delivery history on each connection.
+func (h *Hook) OnSessionEstablish(cl *mqtt.Client, _ packets.Packet) {
+	h.sent.Store(cl, &sentSet{})
+}
+
+// OnRetainPublished runs only after Mochi queues a retained publish for this
+// connection, including live delivery to an existing subscription.
+func (h *Hook) OnRetainPublished(cl *mqtt.Client, pk packets.Packet) {
+	if _, _, wide := h.layout.wide(pk.TopicName); !wide || len(pk.Payload) == 0 {
+		return
+	}
+	if v, ok := h.sent.Load(cl); ok {
+		v.(*sentSet).add(sentKey(pk))
+	}
 }
 
 // OnSelectRetained adds the retained wide-area messages whose area covers a
@@ -162,14 +172,12 @@ func (h *Hook) OnSelectRetained(cl *mqtt.Client, sub packets.Subscription, pks [
 	}
 
 	sent, skipped := 0, 0
-	var set *sentSet
+	v, _ := h.sent.Load(cl)
+	set, _ := v.(*sentSet)
 	out := pks[:0]
 	for _, pk := range pks {
 		if _, _, wide := h.layout.wide(pk.TopicName); wide {
-			if set == nil {
-				set = h.sentSet(cl.ID)
-			}
-			if !set.add(sentKey(pk)) {
+			if set != nil && set.contains(sentKey(pk)) {
 				skipped++
 				continue
 			}
@@ -183,31 +191,17 @@ func (h *Hook) OnSelectRetained(cl *mqtt.Client, sub packets.Subscription, pks [
 	return out
 }
 
-// OnDisconnect forgets which retained messages the client received, so it
-// gets them all again when it reconnects. This includes a connection taken
-// over by a new one with the same client ID: forgetting too much only sends a
-// message twice, while keeping a stale record could hide it from the new
-// connection. (A session that ends with its connection leaves the index
-// through OnUnsubscribed.)
 func (h *Hook) OnDisconnect(cl *mqtt.Client, _ error, _ bool) {
-	h.sent.Delete(cl.ID)
+	h.sent.Delete(cl)
 }
 
 // OnClientExpired removes an expired persistent session from the index. Mochi
 // doesn't call OnUnsubscribed for these.
 func (h *Hook) OnClientExpired(cl *mqtt.Client) {
-	h.sent.Delete(cl.ID)
+	h.sent.Delete(cl)
 	for filter := range cl.State.Subscriptions.GetAll() {
 		h.index.remove(h.layout, cl.ID, filter)
 	}
-}
-
-func (h *Hook) sentSet(clientID string) *sentSet {
-	if v, ok := h.sent.Load(clientID); ok {
-		return v.(*sentSet)
-	}
-	v, _ := h.sent.LoadOrStore(clientID, &sentSet{keys: map[sentKeyT]struct{}{}})
-	return v.(*sentSet)
 }
 
 // sentKeyT identifies a retained message by topic and payload, so a message
@@ -227,17 +221,18 @@ type sentSet struct {
 	keys map[sentKeyT]struct{}
 }
 
-// add records key and reports whether it was new. When the set is full it
-// starts again from empty: a message may then be sent twice, never lost.
-func (s *sentSet) add(key sentKeyT) bool {
+func (s *sentSet) contains(key sentKeyT) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.keys[key]; ok {
-		return false
-	}
-	if len(s.keys) >= sentLimit {
-		clear(s.keys)
+	_, ok := s.keys[key]
+	return ok
+}
+
+func (s *sentSet) add(key sentKeyT) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.keys == nil || len(s.keys) >= sentLimit {
+		s.keys = make(map[sentKeyT]struct{})
 	}
 	s.keys[key] = struct{}{}
-	return true
 }
