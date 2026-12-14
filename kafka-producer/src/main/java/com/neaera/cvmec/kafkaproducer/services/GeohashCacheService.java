@@ -77,6 +77,9 @@ public class GeohashCacheService {
                             message.getGeohash(),
                             retainProperties.isRetained(message.getMsgType()),
                             message.getExpiresAt());
+                    if ("MAP".equalsIgnoreCase(message.getMsgType()) && message.getDeploymentId() != null) {
+                        routedMsg.setMapDeploymentId(message.getDeploymentId());
+                    }
                     geohashCache.computeIfAbsent(message.getGeohash(), k -> new ArrayList<>()).add(routedMsg);
                 }
             }
@@ -330,15 +333,15 @@ public class GeohashCacheService {
      * What makes a retained message the same as one already sent: its
      * geohash, payload and end time. A change to any of them is sent at once.
      */
-    record SendKey(String geohash, String payloadHex, Instant expiresAt) {
+    record SendKey(String geohash, String payloadHex, Instant expiresAt, long mapDeploymentId) {
         static SendKey of(GeoHashRoutedMsg message) {
             return new SendKey(message.getGeohash(), HexFormat.of().formatHex(message.getMsgBytes()),
-                    message.getExpiresAt());
+                    message.getExpiresAt(), message.getMapDeploymentId());
         }
 
-        /** @return geohash and payload, which decide the message's topic */
+        /** @return stable MAP topic identity, or the original payload key for other types */
         String topicKey() {
-            return geohash + "/" + payloadHex;
+            return geohash + "/" + (mapDeploymentId > 0 ? "map-" + mapDeploymentId : payloadHex);
         }
     }
 

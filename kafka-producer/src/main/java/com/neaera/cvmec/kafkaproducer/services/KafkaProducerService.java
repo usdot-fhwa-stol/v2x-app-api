@@ -85,7 +85,8 @@ public class KafkaProducerService {
                 .setMsgBytes(ByteString.copyFrom(message.getMsgBytes()))
                 .setTime(toTimestamp(clock.instant()))
                 .setGeohash(message.getGeohash())
-                .setRetain(message.isRetain());
+                .setRetain(message.isRetain())
+                .setMapDeploymentId(message.getMapDeploymentId());
         // Unset when the deployment has no end time.
         if (message.getExpiresAt() != null) {
             builder.setExpiresAt(toTimestamp(message.getExpiresAt()));

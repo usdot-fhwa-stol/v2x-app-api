@@ -19,6 +19,11 @@ public class GeoHashRoutedMsg {
     private boolean retain;
     /** End time of the deployment, for the MQTT 5 message expiry; {@code null} for none. */
     private Instant expiresAt;
+    private long mapDeploymentId;
+
+    public GeoHashRoutedMsg(byte[] msgBytes, String geohash, boolean retain, Instant expiresAt) {
+        this(msgBytes, geohash, retain, expiresAt, 0L);
+    }
 
     /**
      * Constructor to create from hex payload string
@@ -52,7 +57,8 @@ public class GeoHashRoutedMsg {
      * @return the clear message
      */
     public static GeoHashRoutedMsg retainedClear(GeoHashRoutedMsg removed) {
-        return new GeoHashRoutedMsg(removed.getMsgBytes(), removed.getGeohash(), true, Instant.EPOCH);
+        return new GeoHashRoutedMsg(removed.getMsgBytes(), removed.getGeohash(), true, Instant.EPOCH,
+                removed.getMapDeploymentId());
     }
 
     /**
