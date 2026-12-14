@@ -85,6 +85,11 @@ which needs the same `MQTT_BROKER_ADMIN_TOKEN` on both services.
 - A refused publish is dropped. At QoS 1 or 2, an MQTT 5 client gets 0x87 in the
   acknowledgement and an MQTT 3 client is disconnected, since MQTT 3 has no way to
   refuse a publish.
+- A client ID belongs to its authenticated username until the session is
+  discarded or expires. Anonymous clients must start clean to reuse an ID.
+  The broker checks read permissions again before replaying queued messages.
+- A Last Will needs publish permission at login and when the broker sends it,
+  including when the Will has a delay.
 - Rule changes apply to connected clients at their next publish or delivery, without
   reconnecting. Deleting or disabling a user, changing its password or certificates
   disconnects its clients.

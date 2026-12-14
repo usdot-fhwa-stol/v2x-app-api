@@ -50,10 +50,10 @@ func TestTrafficAndDisconnect(t *testing.T) {
 	if got.MessagesReceived != 1 || got.MessagesSent != 1 || got.MessagesDropped != 1 {
 		t.Fatalf("messages %+v", got)
 	}
-	if got.BytesReceived != 131 || got.BytesSent != 10 {
+	if got.BytesReceived != 133 || got.BytesSent != 10 {
 		t.Fatalf("bytes %+v", got)
 	}
-	if rec.inPubs != 1 || rec.inBytes != 133 || rec.outPubs != 1 || rec.outBytes != 10 {
+	if rec.inPubs != 1 || rec.inBytes != got.BytesReceived || rec.outPubs != 1 || rec.outBytes != 10 {
 		t.Fatalf("listener %+v", rec)
 	}
 
@@ -91,5 +91,22 @@ func TestUnknownListenerIsOneSeries(t *testing.T) {
 	h.OnPacketSent(cl, packets.Packet{FixedHeader: packets.FixedHeader{Type: packets.Pingresp}}, []byte{0xd0, 0x00})
 	if rec.outListener != "other" || rec.outBytes != 2 || rec.outPubs != 0 {
 		t.Fatalf("listener %+v", rec)
+	}
+}
+
+func TestSentBytesWhenWriteDrainsBuffer(t *testing.T) {
+	rec := &record{}
+	h := NewHook(rec)
+	cl := client("obu-2", "tls")
+	pk := packets.Packet{FixedHeader: packets.FixedHeader{Type: packets.Publish, Remaining: 128}}
+
+	h.OnPacketSent(cl, pk, nil)
+
+	const wireBytes = 3 + 128
+	if got := h.Totals(cl.ID); got.BytesSent != wireBytes || got.MessagesSent != 1 {
+		t.Fatalf("client totals: %+v", got)
+	}
+	if rec.outListener != "tls" || rec.outBytes != wireBytes || rec.outPubs != 1 {
+		t.Fatalf("listener totals: %+v", rec)
 	}
 }

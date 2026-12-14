@@ -14,16 +14,16 @@ const namespace = "mqtt_broker"
 type Metrics struct {
 	Registry *prometheus.Registry
 
-	authResults     *prometheus.CounterVec
-	aclDenied       *prometheus.CounterVec
-	retainedExpired prometheus.Counter
-	configReloads     *prometheus.CounterVec
-	listenerBytesIn   *prometheus.CounterVec
-	listenerBytesOut  *prometheus.CounterVec
-	listenerPubsIn    *prometheus.CounterVec
-	listenerPubsOut   *prometheus.CounterVec
-	disconnects       *prometheus.CounterVec
-	ConfigVersion     prometheus.Gauge
+	authResults      *prometheus.CounterVec
+	aclDenied        *prometheus.CounterVec
+	retainedExpired  prometheus.Counter
+	configReloads    *prometheus.CounterVec
+	listenerBytesIn  *prometheus.CounterVec
+	listenerBytesOut *prometheus.CounterVec
+	listenerPubsIn   *prometheus.CounterVec
+	listenerPubsOut  *prometheus.CounterVec
+	disconnects      *prometheus.CounterVec
+	ConfigVersion    prometheus.Gauge
 }
 
 // New registers the metrics. info returns the broker's current counters.

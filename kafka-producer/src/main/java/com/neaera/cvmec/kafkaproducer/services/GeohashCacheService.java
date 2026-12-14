@@ -38,6 +38,7 @@ public class GeohashCacheService {
      * messages are sent again after it (see {@link #retainedClearSent}).
      */
     private final Set<SendKey> retriedClears = new HashSet<>();
+    private Map<SendKey, GeoHashRoutedMsg> retained = Map.of();
     /**
      * When each cached retained message was last sent, so unchanged ones are
      * only sent again after the refresh interval. Keyed by content, so a
@@ -65,8 +66,6 @@ public class GeohashCacheService {
     public void updateCache(List<GeohashPayloadMessage> messages) {
         lock.writeLock().lock();
         try {
-            Map<SendKey, GeoHashRoutedMsg> retainedBefore = retainedMessages();
-
             // Clear existing cache and add new messages
             geohashCache.clear();
 
@@ -82,8 +81,8 @@ public class GeohashCacheService {
                 }
             }
 
-            queueRetainedClears(retainedBefore);
-            lastSent.keySet().retainAll(cachedKeys());
+            refreshRetainedMessages();
+            lastSent.keySet().retainAll(retained.keySet());
 
             int totalMessages = geohashCache.values().stream().mapToInt(List::size).sum();
             log.info("Cache updated with {} GeoHashRoutedMsg messages across {} unique geohashes",
@@ -119,7 +118,8 @@ public class GeohashCacheService {
                 }
             }
             if (removed > 0) {
-                lastSent.keySet().retainAll(cachedKeys());
+                retained.keySet().removeIf(key -> key.expiresAt() != null && !key.expiresAt().isAfter(now));
+                lastSent.keySet().retainAll(retained.keySet());
                 log.info("Removed {} cached messages that reached their end time", removed);
             }
             return removed;
@@ -170,7 +170,7 @@ public class GeohashCacheService {
         lock.readLock().lock();
         try {
             SendKey key = SendKey.of(message);
-            if (cachedKeys().contains(key)) {
+            if (retained.containsKey(key)) {
                 lastSent.put(key, now);
             }
         } finally {
@@ -188,7 +188,7 @@ public class GeohashCacheService {
         lock.writeLock().lock();
         try {
             SendKey key = SendKey.of(message);
-            if (!retainedMessages().containsKey(key)) {
+            if (!retained.containsKey(key)) {
                 pendingRetainedClears.putIfAbsent(key, message);
                 retriedClears.add(key);
             }
@@ -316,27 +316,14 @@ public class GeohashCacheService {
     public void clearCache() {
         lock.writeLock().lock();
         try {
-            Map<SendKey, GeoHashRoutedMsg> retainedBefore = retainedMessages();
             geohashCache.clear();
-            queueRetainedClears(retainedBefore);
+            refreshRetainedMessages();
             lastSent.clear();
             retriedClears.retainAll(pendingRetainedClears.keySet());
             log.info("Cache cleared");
         } finally {
             lock.writeLock().unlock();
         }
-    }
-
-    /**
-     * @return the send keys of the retained messages in the cache; call with
-     *         a lock held
-     */
-    private Set<SendKey> cachedKeys() {
-        return geohashCache.values().stream()
-                .flatMap(List::stream)
-                .filter(GeoHashRoutedMsg::isRetain)
-                .map(SendKey::of)
-                .collect(Collectors.toSet());
     }
 
     /**
@@ -359,7 +346,7 @@ public class GeohashCacheService {
      * @return the retained messages in the cache by send key; call with a
      *         lock held
      */
-    private Map<SendKey, GeoHashRoutedMsg> retainedMessages() {
+    private Map<SendKey, GeoHashRoutedMsg> indexRetainedMessages() {
         Map<SendKey, GeoHashRoutedMsg> retained = new LinkedHashMap<>();
         geohashCache.values().stream()
                 .flatMap(List::stream)
@@ -369,7 +356,7 @@ public class GeohashCacheService {
     }
 
     /**
-     * Queues a clear for each message in {@code retainedBefore} that is no
+     * Queues a clear for each previously retained message that is no
      * longer cached, and drops pending clears for messages cached again.
      * <p>
      * A changed payload is the old message removed and a new one added, so the
@@ -378,18 +365,17 @@ public class GeohashCacheService {
      * changes (same geohash and payload, so the same topic), the new message
      * replaces the retained copy and no clear is queued. Call with the write
      * lock held.
-     *
-     * @param retainedBefore the retained messages before the change
      */
-    private void queueRetainedClears(Map<SendKey, GeoHashRoutedMsg> retainedBefore) {
-        Map<SendKey, GeoHashRoutedMsg> retainedNow = retainedMessages();
-        pendingRetainedClears.keySet().removeAll(retainedNow.keySet());
-        retriedClears.removeAll(retainedNow.keySet());
-        Set<String> sameTopicNow = retainedNow.keySet().stream()
+    private void refreshRetainedMessages() {
+        Map<SendKey, GeoHashRoutedMsg> retainedBefore = retained;
+        retained = indexRetainedMessages();
+        pendingRetainedClears.keySet().removeAll(retained.keySet());
+        retriedClears.removeAll(retained.keySet());
+        Set<String> sameTopicNow = retained.keySet().stream()
                 .map(SendKey::topicKey)
                 .collect(Collectors.toSet());
         retainedBefore.forEach((key, message) -> {
-            if (!retainedNow.containsKey(key) && !sameTopicNow.contains(key.topicKey())) {
+            if (!retained.containsKey(key) && !sameTopicNow.contains(key.topicKey())) {
                 pendingRetainedClears.putIfAbsent(key, message);
             }
         });

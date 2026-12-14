@@ -50,7 +50,6 @@ type Broker struct {
 	auth      *auth.Hook
 	traffic   *clientstats.Hook
 	retention *retention.Hook
-	retained  retention.ServerStore
 	config    *reload.Manager
 	metrics   *metrics.Metrics
 	db        *store.Store
@@ -124,7 +123,6 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 		return nil, fmt.Errorf("add client stats hook: %w", err)
 	}
 
-	var storage interface{ OnRetainedExpired(string) }
 	if s.Persistence != settings.PersistenceNone {
 		path := filepath.Join(s.DataDir, "pebble")
 		if err := os.MkdirAll(path, 0o750); err != nil {
@@ -142,12 +140,10 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 		if err := server.AddHook(h, &pebble.Options{Path: path, Mode: mode}); err != nil {
 			return nil, fmt.Errorf("open message store in %s: %w", path, err)
 		}
-		storage = hook
 		log.Info("persistence enabled", "mode", s.Persistence, "path", path, "sync", s.PersistenceSync)
 	}
 
-	b.retained = retention.ServerStore{Server: server, Storage: storage}
-	b.retention = retention.NewHook(b.retained, b.metrics.RetainedExpired)
+	b.retention = retention.NewHook(server, b.metrics.RetainedExpired)
 	if err := server.AddHook(b.retention, nil); err != nil {
 		return nil, fmt.Errorf("add retention hook: %w", err)
 	}
@@ -404,10 +400,7 @@ func (b *Broker) Disconnect(id string) bool {
 	if !cl.Closed() {
 		auth.Disconnect(b.server, cl, packets.ErrAdministrativeAction)
 	}
-	b.server.UnsubscribeClient(cl)
-	cl.ClearInflights()
-	b.server.Clients.Delete(id)
-	b.auth.OnClientExpired(cl)
+	b.server.DiscardSession(cl)
 	return true
 }
 
@@ -455,7 +448,7 @@ func (b *Broker) Retained(filter string, limit int, withPayload bool) ([]Retaine
 // DeleteRetained deletes the retained message on a topic and reports whether
 // there was one.
 func (b *Broker) DeleteRetained(topicName string) bool {
-	return b.retained.Delete(topicName)
+	return b.server.DeleteRetained(topicName, nil)
 }
 
 // ReloadConfig reloads the configuration now.
