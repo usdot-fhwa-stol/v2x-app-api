@@ -22,6 +22,7 @@ import (
 
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/auth"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/clientstats"
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/freshness"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/metrics"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/regional"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/reload"
@@ -156,6 +157,13 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 			return nil, fmt.Errorf("add regional hook: %w", err)
 		}
 		log.Info("regional wide-area publishing enabled", "prefixes", s.Regional.Prefixes)
+	}
+
+	if len(s.J2735MaxAge) > 0 {
+		if err := server.AddHook(freshness.NewHook(s.J2735MaxAge), nil); err != nil {
+			return nil, fmt.Errorf("add J2735 freshness hook: %w", err)
+		}
+		log.Info("J2735 age limits enabled", "limits", s.J2735MaxAge)
 	}
 
 	b.config.OnChange(func(old, cur *snapshot.Snapshot) {
