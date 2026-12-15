@@ -13,8 +13,8 @@ import usdot.v2x.app.api.models.dto.provider.GeohashTopicSpec;
 /**
  * Replaces whole-level topic variables such as {@code {subscribeAgency}} in
  * provider ACL topic templates with their configured values, server-side,
- * before rules are returned to the mobile app. The geohash token ({@code @})
- * and wildcards are left for the app to expand.
+ * before rules are returned to the mobile app. The geohash token ({@code @}),
+ * {@code {senderId}} and wildcards are left for the client to expand.
  * <p>
  * A variable holds one or more values. Several values are joined with
  * {@code |}, so the app expands them as ordinary ETX alternatives:
@@ -60,6 +60,9 @@ public final class TopicTemplateResolver {
         for (int i = 0; i < levels.length; i++) {
             if (TopicTemplateValidator.isPlaceholder(levels[i])) {
                 String name = TopicTemplateValidator.placeholderName(levels[i]);
+                if (TopicTemplateValidator.SENDER_ID.equals(name)) {
+                    continue;
+                }
                 List<String> values = variables == null ? null : variables.get(name);
                 if (values == null || values.isEmpty()) {
                     throw new UnresolvedTopicVariableException(name, template);
