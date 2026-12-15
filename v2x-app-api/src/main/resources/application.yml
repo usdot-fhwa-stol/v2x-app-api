@@ -169,6 +169,9 @@ provider:
   rest-proxy:
     timeout: ${PROVIDER_REST_PROXY_TIMEOUT:30s}
 
+mqtt-broker:
+  min-password-length: ${MQTT_BROKER_MIN_PASSWORD_LENGTH:12}
+
 # Spring Boot Actuator Configuration for Request Monitoring
 management:
   endpoints:
