@@ -21,6 +21,7 @@ type Metrics struct {
 	widePublishes    prometheus.Counter
 	wideAdded        prometheus.Counter
 	regionalRejected prometheus.Counter
+	j2735Rejected    *prometheus.CounterVec
 	wideRetained     *prometheus.CounterVec
 	listenerBytesIn  *prometheus.CounterVec
 	listenerBytesOut *prometheus.CounterVec
@@ -63,6 +64,10 @@ func New(info func() *system.Info) *Metrics {
 			Namespace: namespace, Name: "regional_publishes_rejected_total",
 			Help: "Publishes to regional topics refused because the geohash levels were invalid.",
 		}),
+		j2735Rejected: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "j2735_publishes_rejected_total",
+			Help: "J2735 publishes rejected because the frame was stale or invalid.",
+		}, []string{"message_type", "reason"}),
 		wideRetained: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Name: "wide_area_retained_total",
 			Help: "Retained wide-area messages added to new cell subscriptions, or skipped because the session already had them.",
@@ -93,7 +98,7 @@ func New(info func() *system.Info) *Metrics {
 		}),
 	}
 	reg.MustRegister(m.authResults, m.aclDenied, m.retainedExpired, m.configReloads, m.ConfigVersion,
-		m.widePublishes, m.wideAdded, m.regionalRejected, m.wideRetained,
+		m.widePublishes, m.wideAdded, m.regionalRejected, m.j2735Rejected, m.wideRetained,
 		m.listenerBytesIn, m.listenerBytesOut, m.listenerPubsIn, m.listenerPubsOut, m.disconnects,
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		&infoCollector{info: info})
@@ -119,6 +124,11 @@ func (m *Metrics) WideAreaPublish(subscribersAdded int) {
 
 // RegionalRejected implements regional.Metrics.
 func (m *Metrics) RegionalRejected() { m.regionalRejected.Inc() }
+
+// J2735Rejected implements freshness.Metrics.
+func (m *Metrics) J2735Rejected(messageType, reason string) {
+	m.j2735Rejected.WithLabelValues(messageType, reason).Inc()
+}
 
 // WideAreaRetained implements regional.Metrics.
 func (m *Metrics) WideAreaRetained(sent, skipped int) {

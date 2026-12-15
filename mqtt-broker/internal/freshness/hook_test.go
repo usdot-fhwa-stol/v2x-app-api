@@ -31,7 +31,7 @@ func TestRejectedPublishDisconnects(t *testing.T) {
 		t.Fatal("subscriber missed initial publish")
 	}
 
-	h := NewHook(s, Limits{"BSM": 2 * time.Second})
+	h := NewHook(s, Limits{"BSM": 2 * time.Second}, nil)
 	h.now = func() time.Time { return time.Date(2026, 1, 1, 0, 1, 3, 0, time.UTC) }
 	if err := s.AddHook(h, nil); err != nil {
 		t.Fatal(err)
@@ -112,7 +112,7 @@ func TestRefusalPreservesRetainedMessageAndAllowsClear(t *testing.T) {
 	if err := s.Publish(topic, []byte("previous"), true, 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddHook(NewHook(s, Limits{"BSM": 2 * time.Second}), nil); err != nil {
+	if err := s.AddHook(NewHook(s, Limits{"BSM": 2 * time.Second}, nil), nil); err != nil {
 		t.Fatal(err)
 	}
 	truncated := []byte{0, 20, 8, 0}
@@ -139,7 +139,7 @@ func TestRefusalPreservesRetainedMessageAndAllowsClear(t *testing.T) {
 func TestFreshPublishAcceptedAndRetained(t *testing.T) {
 	s := mqtt.New(&mqtt.Options{InlineClient: true})
 	defer s.Close()
-	h := NewHook(s, Limits{"BSM": 2 * time.Second})
+	h := NewHook(s, Limits{"BSM": 2 * time.Second}, nil)
 	// BSM fixture has secMark 59299ms -> fresh at 00:01:00.500 (1.201s old).
 	h.now = func() time.Time { return time.Date(2026, 1, 1, 0, 1, 0, 500000000, time.UTC) }
 	if err := s.AddHook(h, nil); err != nil {
@@ -152,5 +152,69 @@ func TestFreshPublishAcceptedAndRetained(t *testing.T) {
 	}
 	if pk, ok := s.Topics.Retained.Get(topic); !ok || !bytes.Equal(pk.Payload, frame) {
 		t.Fatal("fresh frame was not retained")
+	}
+}
+
+type metricEvent struct{ msgType, reason string }
+
+type fakeMetrics struct{ events []metricEvent }
+
+func (f *fakeMetrics) J2735Rejected(msgType, reason string) {
+	f.events = append(f.events, metricEvent{msgType, reason})
+}
+
+func TestRejectionMetricsAndRecentHistory(t *testing.T) {
+	s := mqtt.New(nil)
+	defer s.Close()
+	if err := s.AddHook(new(auth.AllowHook), nil); err != nil {
+		t.Fatal(err)
+	}
+	m := &fakeMetrics{}
+	h := NewHook(s, Limits{"BSM": 2 * time.Second}, m)
+	now := time.Date(2026, 1, 1, 0, 1, 3, 0, time.UTC)
+	h.now = func() time.Time { return now }
+	if err := s.AddHook(h, nil); err != nil {
+		t.Fatal(err)
+	}
+	const topic = "v1/g32/d/q/c/j/k/20"
+
+	for _, tc := range []struct {
+		id      string
+		user    string
+		payload []byte
+	}{
+		{"c1", "obu-1", sample(t, "BSM")},
+		{"c2", "obu-2", []byte{0, 20, 8, 0}},
+	} {
+		now = now.Add(time.Second)
+		client, server := net.Pipe()
+		defer client.Close()
+		defer server.Close()
+		client.SetDeadline(time.Now().Add(3 * time.Second))
+		cl := s.NewClient(server, "tls", tc.id, false)
+		cl.Properties.ProtocolVersion = 5
+		cl.Properties.Username = []byte(tc.user)
+		cl.State.Inflight.ResetReceiveQuota(10)
+		pk := packets.Packet{FixedHeader: packets.FixedHeader{Type: packets.Publish}, TopicName: topic, Payload: tc.payload}
+		go func() { _, _ = io.Copy(io.Discard, client) }()
+		if err := s.InjectPacket(cl, pk); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if len(m.events) != 2 || m.events[0] != (metricEvent{"BSM", "stale"}) || m.events[1] != (metricEvent{"BSM", "invalid"}) {
+		t.Fatalf("metrics = %+v", m.events)
+	}
+	all, total := h.RecentRejections("", 10)
+	if total != 2 || len(all) != 2 || all[0].ClientID != "c2" || all[0].Reason != "invalid" || all[1].ClientID != "c1" || all[1].Reason != "stale" {
+		t.Fatalf("recent = %+v (total %d)", all, total)
+	}
+	filtered, fTotal := h.RecentRejections("obu-1", 10)
+	if fTotal != 1 || len(filtered) != 1 || filtered[0].ClientID != "c1" || filtered[0].MessageType != "BSM" {
+		t.Fatalf("filtered = %+v (total %d)", filtered, fTotal)
+	}
+	limited, lTotal := h.RecentRejections("", 1)
+	if lTotal != 2 || len(limited) != 1 || limited[0].ClientID != "c2" {
+		t.Fatalf("limited = %+v (total %d)", limited, lTotal)
 	}
 }
