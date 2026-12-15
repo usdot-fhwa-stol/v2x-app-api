@@ -15,6 +15,8 @@ import usdot.v2x.app.api.models.dto.provider.GeohashTopicSpec;
  * provider ACL topic templates with their configured values, server-side,
  * before rules are returned to the mobile app. The geohash token ({@code @}),
  * {@code {senderId}} and wildcards are left for the client to expand.
+ * ETX levels {@code ${clientType}} and {@code ${clientSubtype}} do not match
+ * the whole-level {@code {name}} syntax and pass through literally.
  * <p>
  * A variable holds one or more values. Several values are joined with
  * {@code |}, so the app expands them as ordinary ETX alternatives:

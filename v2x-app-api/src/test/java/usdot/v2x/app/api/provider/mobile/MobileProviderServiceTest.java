@@ -352,6 +352,30 @@ class MobileProviderServiceTest {
     }
 
     @Test
+    void etxClientPlaceholdersSurviveAdminUpdatesAndMobileReads() {
+        String publish = "vzimp/1/GeoRelevance/${clientType}/${clientSubtype}/Public/j2735_gr/";
+        String subscribe = "vzimp/1/GeoRelevance/+/+/Public/j2735/";
+        List<String> codes = List.of("BSM", "MAP", "PSM", "SDSM", "SPAT", "TIM");
+        for (String code : codes) {
+            admin.upsertMessageTopic("etx", "SUBSCRIBE", code, messageTopic(subscribe + code + "/#"), "admin");
+        }
+        for (String code : List.of("BSM", "PSM")) {
+            admin.upsertMessageTopic("etx", "PUBLISH", code, messageTopic(publish + code), "admin");
+        }
+        admin.setVariable("etx", "clientType", List.of("serverValue"), "admin");
+        entityManager.flush();
+        entityManager.clear();
+        for (String code : List.of("BSM", "PSM")) {
+            assertEquals(publish + code, admin.getMessageTopic("etx", "PUBLISH", code).getTopic());
+        }
+        MobileMessageTopicsResponse topics = service.messageTopics("etx", USER);
+        assertEquals(List.of(publish + "BSM", publish + "PSM"),
+                topics.getPublish().stream().map(topic -> topic.getTopic()).toList());
+        assertEquals(codes.stream().map(code -> subscribe + code + "/#").toList(),
+                topics.getSubscribe().stream().map(topic -> topic.getTopic()).toList());
+    }
+
+    @Test
     void etxMessageTopicsAreServedAsStoredAndDisabledProvidersAre404() {
         assertTrue(service.messageTopics("etx", USER).getPublish().isEmpty());
         admin.upsertMessageTopic("etx", "SUBSCRIBE", "TIM",

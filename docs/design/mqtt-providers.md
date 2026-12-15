@@ -112,6 +112,10 @@ Templates use the existing **ETX ACL syntax**, so the app's current ACL handling
 
 `{senderId}` is reserved. It is allowed only in publish topics, the API leaves it in place, and the publisher replaces it with its own ID. For example, jpo-mec-deposit publishes `MAP/unsigned/J2735/DDOT/{senderId}` to `MAP/unsigned/J2735/DDOT/2062`.
 
+Only `ETX_CONNECTION` publish mappings accept `${clientType}` and `${clientSubtype}`. Each must fill a whole level. Admin and mobile responses keep both tokens literal, even when a provider variable has the same name. The client must substitute its registered type and subtype before publishing. Subscribe mappings and other providers reject these tokens. All other `${…}` placeholders are invalid.
+
+For example, the BSM publish mapping is `vzimp/1/GeoRelevance/${clientType}/${clientSubtype}/Public/j2735_gr/BSM`. Use `PSM` in the final level for PSM.
+
 ### 4.1 Topic variables and multiple agencies
 
 - A variable holds **one or more values**. When there are several, the API joins them with `|`, so the app expands them as ordinary ETX alternatives.
