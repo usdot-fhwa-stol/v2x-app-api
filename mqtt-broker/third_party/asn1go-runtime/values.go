@@ -19,12 +19,14 @@
 package asn1go
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math/big"
 	"reflect"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 var (
@@ -114,6 +116,19 @@ func (s BitString) valid() bool {
 }
 
 func (s BitString) bit(i int64) bool { return s.Bytes[i/8]&(0x80>>uint(i%8)) != 0 }
+
+// HasBit is the predicate used for presence and extension bitmaps.
+func (s BitString) HasBit(index int64) bool {
+	return index >= 0 && index < int64(s.BitLen) && s.bit(index)
+}
+
+func checkedBits(c *Context, value BitString) bool {
+	if !value.valid() {
+		c.Fail(ErrConstraint, "invalid BIT STRING length or nonzero unused bits")
+		return false
+	}
+	return true
+}
 
 func (s BitString) Equal(other BitString) bool {
 	return s.BitLen == other.BitLen && slices.Equal(s.Bytes, other.Bytes)
@@ -280,3 +295,71 @@ func SameNamedBits(value BitString, indexes ...int) bool {
 	}
 	return seen == len(indexes)
 }
+
+// Bounds is the effective root selected by the compiler. An empty endpoint is unbounded.
+type Bounds struct {
+	Min, Max   string
+	Extensible bool
+}
+
+func (bounds Bounds) integers() (lo, hi *big.Int) {
+	if bounds.Min != "" {
+		lo = IntegerLiteral(bounds.Min).BigInt()
+	}
+	if bounds.Max != "" {
+		hi = IntegerLiteral(bounds.Max).BigInt()
+	}
+	return
+}
+
+func inRange(x, lo, hi *big.Int) bool {
+	return (lo == nil || x.Cmp(lo) >= 0) && (hi == nil || x.Cmp(hi) <= 0)
+}
+
+func CheckInteger(c *Context, value Integer, bounds Bounds) {
+	lo, hi := bounds.integers()
+	if !bounds.Extensible && !inRange(value.BigInt(), lo, hi) {
+		c.Fail(ErrConstraint, "INTEGER outside the allowed range")
+	}
+}
+
+func (bounds Bounds) sizes() (lo, hi int64) {
+	loBig, hiBig := bounds.integers()
+	if loBig != nil {
+		lo = loBig.Int64()
+	}
+	hi = -1
+	if hiBig != nil {
+		hi = hiBig.Int64()
+	}
+	return
+}
+
+func (bounds Bounds) sizeContains(n int64) bool {
+	lo, hi := bounds.sizes()
+	return n >= lo && (hi < 0 || n <= hi)
+}
+
+func CheckSize(c *Context, n int64, bounds Bounds) {
+	if !bounds.Extensible && !bounds.sizeContains(n) {
+		c.Fail(ErrConstraint, "size outside the allowed range")
+	}
+}
+
+func CheckString(c *Context, value string, alphabet string) {
+	if !utf8.ValidString(value) {
+		c.Fail(ErrConstraint, "invalid UTF-8")
+	}
+	if alphabet != "" {
+		for _, ch := range value {
+			if !strings.ContainsRune(alphabet, ch) {
+				c.Fail(ErrConstraint, "character outside the alphabet")
+				break
+			}
+		}
+	}
+}
+
+func StringSize(value string) int64 { return int64(utf8.RuneCountInString(value)) }
+
+func JEROctets(value []byte) string { return strings.ToUpper(hex.EncodeToString(value)) }

@@ -6,14 +6,6 @@ import (
 	rt "asn1jvm.local/asn1go-runtime"
 )
 
-// The generated top-level decoders check final padding. These clock fields
-// occur inside larger values, so read them on the current UPER bit cursor.
-// Typed return values also check the generated reader numbers at build time.
-func vehicle(c *rt.Context, b *rt.Buffer) VehicleClock           { return goUPERRead2(c, b) }
-func calendar(c *rt.Context, b *rt.Buffer) CalendarClock         { return goUPERRead3(c, b) }
-func intersection(c *rt.Context, b *rt.Buffer) IntersectionClock { return goUPERRead4(c, b) }
-func toll(c *rt.Context, b *rt.Buffer) TollClock                 { return goUPERRead5(c, b) }
-
 // Timestamp returns the latest possible generation time at the clock's
 // precision. A zero time means the frame has no usable generation timestamp.
 func Timestamp(frame *Frame, now time.Time) (time.Time, error) {
@@ -45,7 +37,7 @@ func relative(c *rt.Context, b *rt.Buffer, id Frame_IntegerId, now time.Time) ti
 	flags := b.ReadLong(width)
 	switch id {
 	case 20, 40: // BSM and CCM start with BSMcoreData.
-		return resolve(now, -1, int64(vehicle(c, b).Millis))
+		return resolve(now, -1, int64(ReadVehicleClockUPER(c, b).Millis))
 	case 32: // PSM
 		skipEnum(b, 3)
 		return resolve(now, -1, b.ReadLong(16))
@@ -67,11 +59,11 @@ func relative(c *rt.Context, b *rt.Buffer, id Frame_IntegerId, now time.Time) ti
 	switch id {
 	case 19: // SPaT: only a single intersection can refine the frame clock.
 		if flags&2 != 0 {
-			b.ReadBits((b.ReadLong(6) + 1) * 7)
+			skipDescriptiveName(b)
 		}
 		if b.ReadLong(5) == 0 {
 			b.ReadBit() // IntersectionState extension marker
-			i := intersection(c, b)
+			i := ReadIntersectionClockUPER(c, b)
 			if i.Minute != nil && minute >= 0 && minute < 527040 && int64(*i.Minute) != minute {
 				break
 			}
@@ -84,7 +76,7 @@ func relative(c *rt.Context, b *rt.Buffer, id Frame_IntegerId, now time.Time) ti
 		}
 	case 23:
 		if flags&8 != 0 {
-			millis = int64(vehicle(c, b).Millis)
+			millis = int64(ReadVehicleClockUPER(c, b).Millis)
 		}
 	case 29, 30: // SRM, SSM
 		millis = b.ReadLong(16)
@@ -100,23 +92,29 @@ func skipEnum(b *rt.Buffer, width int64) {
 	}
 }
 
+func skipDescriptiveName(b *rt.Buffer) {
+	b.ReadBits(rt.Constrained(b, b.ReadLong(6), 1, 63) * 7)
+}
+
 // A millisecond mark repeats every minute. Allow one second of positive
-// clock skew before assigning the mark to the preceding minute.
+// clock skew before assigning the mark to the preceding minute or year.
 func resolve(now time.Time, minute, millis int64) time.Time {
+	now = now.UTC()
+	limit := now.Add(time.Second)
 	hasMillis := millis >= 0 && millis < 60000
 	if minute < 0 || minute == 527040 {
 		if !hasMillis {
 			return time.Time{}
 		}
-		t := now.Truncate(time.Minute).Add(time.Duration(millis) * time.Millisecond)
-		if t.After(now.Add(time.Second)) {
+		t := limit.Truncate(time.Minute).Add(time.Duration(millis) * time.Millisecond)
+		if t.After(limit) {
 			t = t.Add(-time.Minute)
 		}
 		return t
 	}
-	start := time.Date(now.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	start := time.Date(limit.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
 	t := start.Add(time.Duration(minute) * time.Minute)
-	if t.After(now.Add(time.Second)) {
+	if t.After(limit) {
 		start = start.AddDate(-1, 0, 0)
 		t = start.Add(time.Duration(minute) * time.Minute)
 	}
@@ -142,7 +140,7 @@ func absolute(c *rt.Context, b *rt.Buffer, id Frame_IntegerId) time.Time {
 		if !b.ReadBit() {
 			return time.Time{}
 		}
-		return dateTime(c, toll(c, b).Clock)
+		return dateTime(c, ReadTollClockUPER(c, b).Clock)
 	case 41: // SDSM has no leading extension bit.
 		b.ReadLong(1 + 7 + 32)
 		skipEnum(b, 2)
@@ -150,7 +148,7 @@ func absolute(c *rt.Context, b *rt.Buffer, id Frame_IntegerId) time.Time {
 		b.ReadLong(1 + 8)
 	case 48: // RUCCM: only a single charger gives an unambiguous clock.
 		b.ReadBit()
-		if b.ReadBit() || b.ReadLong(10) != 0 {
+		if b.ReadBit() || rt.Constrained(b, b.ReadLong(10), 1, 999) != 1 {
 			return time.Time{}
 		}
 		b.ReadBit()
@@ -160,7 +158,7 @@ func absolute(c *rt.Context, b *rt.Buffer, id Frame_IntegerId) time.Time {
 		}
 		rt.ReadSizedOctets(b, rt.Bounds{})
 		if flags&2 != 0 {
-			b.ReadBits((b.ReadLong(6) + 1) * 7)
+			skipDescriptiveName(b)
 		}
 	case 49: // RUCRM: fee report user data or itemized payment report
 		b.ReadLong(1 + 1)
@@ -191,7 +189,7 @@ func absolute(c *rt.Context, b *rt.Buffer, id Frame_IntegerId) time.Time {
 		}
 		b.ReadLong(16 + 16)
 	}
-	return dateTime(c, calendar(c, b))
+	return dateTime(c, ReadCalendarClockUPER(c, b))
 }
 
 func dateTime(c *rt.Context, d CalendarClock) time.Time {

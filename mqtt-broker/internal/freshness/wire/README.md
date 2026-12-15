@@ -11,15 +11,16 @@ To regenerate with the Neaera asn1jvm Go target (v2.0.0, worktree revision
 
 ```sh
 out=$(mktemp -d)
-java -jar "$ASN1JVM_CLI" -i=schema -o="$out" -p=wire --go --uper --emit-runtime
+java -jar "$ASN1JVM_CLI" -i=schema -o="$out" -p=wire --go --uper --emit-runtime --decode-only
 test ! -s "$out/go-unsupported.txt" || exit 1
 cp "$out/go/wire/"*.go .
-gofmt -w types.go uper.go
+cp "$out/asn1go-runtime/"{go.mod,LICENSE,uper.go,values.go} ../../../third_party/asn1go-runtime/
+gofmt -w types.go uper.go ../../../third_party/asn1go-runtime/*.go
 go test .. .
 ```
 
-The generated reader numbers depend on declaration order. If they change,
-update the typed adapters in `timestamp.go` and the matching calls in tests.
-The broker uses the emitted `asn1go-runtime` module under `third_party/` with
-the runtime's LICENSE and NOTICE. Keep the runtime and generator in sync.
-The broker build itself needs only Go.
+`timestamp.go` calls the generated `Read<Type>UPER` cursor functions directly so
+schema declaration order cannot drift. The broker uses the emitted UPER-only
+`asn1go-runtime` module under `third_party/` with the runtime's LICENSE and
+NOTICE. Keep the runtime and generator in sync. The broker build itself needs
+only Go.

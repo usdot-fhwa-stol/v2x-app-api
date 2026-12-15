@@ -25,7 +25,11 @@ func unwrap(payload []byte) ([]byte, error) {
 	case 0: // Supported J2735 MessageFrame IDs fit in the second byte.
 		return payload, nil
 	case 0x0a, 0x12, 0x1a: // msgBytes, time or position/geohash
-		return routedFrame(payload)
+		frame, err := routedFrame(payload)
+		if err != nil || frame[0] != 3 {
+			return frame, err
+		}
+		return signedFrame(frame)
 	case 3:
 		return signedFrame(payload)
 	}

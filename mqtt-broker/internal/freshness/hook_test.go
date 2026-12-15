@@ -107,3 +107,22 @@ func TestRefusalPreservesRetainedMessageAndAllowsClear(t *testing.T) {
 		t.Fatal("unrelated traffic was changed")
 	}
 }
+
+func TestFreshPublishAcceptedAndRetained(t *testing.T) {
+	s := mqtt.New(&mqtt.Options{InlineClient: true})
+	defer s.Close()
+	h := NewHook(Limits{"BSM": 2 * time.Second})
+	// BSM fixture has secMark 59299ms -> fresh at 00:01:00.500 (1.201s old).
+	h.now = func() time.Time { return time.Date(2026, 1, 1, 0, 1, 0, 500000000, time.UTC) }
+	if err := s.AddHook(h, nil); err != nil {
+		t.Fatal(err)
+	}
+	const topic = "v1/g32/d/q/c/j/k/20"
+	frame := sample(t, "BSM")
+	if err := s.Publish(topic, frame, true, 0); err != nil {
+		t.Fatal(err)
+	}
+	if pk, ok := s.Topics.Retained.Get(topic); !ok || !bytes.Equal(pk.Payload, frame) {
+		t.Fatal("fresh frame was not retained")
+	}
+}

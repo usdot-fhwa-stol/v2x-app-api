@@ -98,11 +98,6 @@ func (b *Buffer) ReadBits(n int64) BitString {
 	return result
 }
 
-// HasBit is the predicate used for presence and extension bitmaps.
-func (s BitString) HasBit(index int64) bool {
-	return index >= 0 && index < int64(s.BitLen) && s.bit(index)
-}
-
 func (b *Buffer) Write(value, n int64) {
 	if b.c.Err() != nil {
 		return
@@ -159,56 +154,6 @@ func (b *Buffer) Finish() {
 		return
 	}
 	b.c.Fail(ErrMalformedUPER, "invalid padding or trailing data")
-}
-
-// Bounds is the effective root selected by the compiler. An empty endpoint is unbounded.
-type Bounds struct {
-	Min, Max   string
-	Extensible bool
-}
-
-func (bounds Bounds) integers() (lo, hi *big.Int) {
-	if bounds.Min != "" {
-		lo = IntegerLiteral(bounds.Min).BigInt()
-	}
-	if bounds.Max != "" {
-		hi = IntegerLiteral(bounds.Max).BigInt()
-	}
-	return
-}
-
-func inRange(x, lo, hi *big.Int) bool {
-	return (lo == nil || x.Cmp(lo) >= 0) && (hi == nil || x.Cmp(hi) <= 0)
-}
-
-func CheckInteger(c *Context, value Integer, bounds Bounds) {
-	lo, hi := bounds.integers()
-	if !bounds.Extensible && !inRange(value.BigInt(), lo, hi) {
-		c.Fail(ErrConstraint, "INTEGER outside the allowed range")
-	}
-}
-
-func (bounds Bounds) sizes() (lo, hi int64) {
-	loBig, hiBig := bounds.integers()
-	if loBig != nil {
-		lo = loBig.Int64()
-	}
-	hi = -1
-	if hiBig != nil {
-		hi = hiBig.Int64()
-	}
-	return
-}
-
-func (bounds Bounds) sizeContains(n int64) bool {
-	lo, hi := bounds.sizes()
-	return n >= lo && (hi < 0 || n <= hi)
-}
-
-func CheckSize(c *Context, n int64, bounds Bounds) {
-	if !bounds.Extensible && !bounds.sizeContains(n) {
-		c.Fail(ErrConstraint, "size outside the allowed range")
-	}
 }
 
 func CheckRootSize(b *Buffer, n int64, bounds Bounds) int64 {
@@ -518,14 +463,6 @@ func WriteOctets(b *Buffer, octets []byte, size Bounds) {
 		return
 	}
 	b.writeSized(BitString{octets, len(octets) * 8}, int64(len(octets)), 8, size)
-}
-
-func checkedBits(c *Context, value BitString) bool {
-	if !value.valid() {
-		c.Fail(ErrConstraint, "invalid BIT STRING length or nonzero unused bits")
-		return false
-	}
-	return true
 }
 
 func WriteBitString(b *Buffer, value BitString, size Bounds, named bool) {

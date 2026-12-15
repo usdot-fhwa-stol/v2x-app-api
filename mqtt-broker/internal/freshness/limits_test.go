@@ -90,9 +90,29 @@ func TestAgeAtPublish(t *testing.T) {
 }
 
 func TestInvalidLimits(t *testing.T) {
-	for _, s := range []string{"RSM=1s", "unknown=2s", "BSM=0", "TIM=-1m", "BSM=1s,bsm=2s", "PSM=5", "BSM=1s,"} {
+	if got, err := ParseLimits("   "); err != nil || got != nil {
+		t.Errorf("blank limits: got %v, %v; want nil, nil", got, err)
+	}
+	for _, s := range []string{"RSM=1s", "unknown=2s", "BSM=0", "TIM=-1m", "BSM=1s,bsm=2s", "PSM=5", "BSM=1s,", "BSM"} {
 		if _, err := ParseLimits(s); err == nil {
 			t.Errorf("accepted %q", s)
+		}
+	}
+}
+
+func TestTopicCode(t *testing.T) {
+	for topic, want := range map[string]string{
+		"v1/g32/d/q/c/20":                    "BSM",
+		"v1/g32/20":                          "",
+		"v1/g32//20":                         "",
+		"v1/g32/d/q/c/abc":                   "",
+		"v1/g32/d/q/c/999":                   "",
+		"bsm/unsigned/J2735/DDOT/1":          "BSM",
+		"vzimp/1/Regional/x/j2735/tim/pkt-1": "TIM",
+		"unrelated/topic/20":                 "",
+	} {
+		if got := topicCode(topic); got != want {
+			t.Errorf("topicCode(%q) = %q, want %q", topic, got, want)
 		}
 	}
 }

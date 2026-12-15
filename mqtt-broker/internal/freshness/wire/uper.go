@@ -16,277 +16,127 @@ func DecodeFrameUPER(payload []byte) (*Frame, error) {
 	state := new(rt.Context)
 	state.Push("ClockFields.Frame")
 	bits := rt.NewReader(state, payload)
-	value := goUPERRead1(state, bits)
+	value := ReadFrameUPER(state, bits)
 	bits.Finish()
 	if err := state.Err(); err != nil {
 		return nil, err
 	}
 	return &value, nil
-}
-
-func EncodeFrameUPER(value *Frame) ([]byte, error) {
-	state := new(rt.Context)
-	state.Push("ClockFields.Frame")
-	if value == nil {
-		state.Fail(rt.ErrConstraint, "missing top-level value")
-		return nil, state.Err()
-	}
-	bits := rt.NewWriter(state)
-	goUPERWrite1(state, bits, *value)
-	if err := state.Err(); err != nil {
-		return nil, err
-	}
-	return bits.Bytes(), nil
 }
 
 func DecodeVehicleClockUPER(payload []byte) (*VehicleClock, error) {
 	state := new(rt.Context)
 	state.Push("ClockFields.VehicleClock")
 	bits := rt.NewReader(state, payload)
-	value := goUPERRead2(state, bits)
+	value := ReadVehicleClockUPER(state, bits)
 	bits.Finish()
 	if err := state.Err(); err != nil {
 		return nil, err
 	}
 	return &value, nil
-}
-
-func EncodeVehicleClockUPER(value *VehicleClock) ([]byte, error) {
-	state := new(rt.Context)
-	state.Push("ClockFields.VehicleClock")
-	if value == nil {
-		state.Fail(rt.ErrConstraint, "missing top-level value")
-		return nil, state.Err()
-	}
-	bits := rt.NewWriter(state)
-	goUPERWrite2(state, bits, *value)
-	if err := state.Err(); err != nil {
-		return nil, err
-	}
-	return bits.Bytes(), nil
 }
 
 func DecodeCalendarClockUPER(payload []byte) (*CalendarClock, error) {
 	state := new(rt.Context)
 	state.Push("ClockFields.CalendarClock")
 	bits := rt.NewReader(state, payload)
-	value := goUPERRead3(state, bits)
+	value := ReadCalendarClockUPER(state, bits)
 	bits.Finish()
 	if err := state.Err(); err != nil {
 		return nil, err
 	}
 	return &value, nil
-}
-
-func EncodeCalendarClockUPER(value *CalendarClock) ([]byte, error) {
-	state := new(rt.Context)
-	state.Push("ClockFields.CalendarClock")
-	if value == nil {
-		state.Fail(rt.ErrConstraint, "missing top-level value")
-		return nil, state.Err()
-	}
-	bits := rt.NewWriter(state)
-	goUPERWrite3(state, bits, *value)
-	if err := state.Err(); err != nil {
-		return nil, err
-	}
-	return bits.Bytes(), nil
 }
 
 func DecodeIntersectionClockUPER(payload []byte) (*IntersectionClock, error) {
 	state := new(rt.Context)
 	state.Push("ClockFields.IntersectionClock")
 	bits := rt.NewReader(state, payload)
-	value := goUPERRead4(state, bits)
+	value := ReadIntersectionClockUPER(state, bits)
 	bits.Finish()
 	if err := state.Err(); err != nil {
 		return nil, err
 	}
 	return &value, nil
-}
-
-func EncodeIntersectionClockUPER(value *IntersectionClock) ([]byte, error) {
-	state := new(rt.Context)
-	state.Push("ClockFields.IntersectionClock")
-	if value == nil {
-		state.Fail(rt.ErrConstraint, "missing top-level value")
-		return nil, state.Err()
-	}
-	bits := rt.NewWriter(state)
-	goUPERWrite4(state, bits, *value)
-	if err := state.Err(); err != nil {
-		return nil, err
-	}
-	return bits.Bytes(), nil
 }
 
 func DecodeTollClockUPER(payload []byte) (*TollClock, error) {
 	state := new(rt.Context)
 	state.Push("ClockFields.TollClock")
 	bits := rt.NewReader(state, payload)
-	value := goUPERRead5(state, bits)
+	value := ReadTollClockUPER(state, bits)
 	bits.Finish()
 	if err := state.Err(); err != nil {
 		return nil, err
 	}
 	return &value, nil
-}
-
-func EncodeTollClockUPER(value *TollClock) ([]byte, error) {
-	state := new(rt.Context)
-	state.Push("ClockFields.TollClock")
-	if value == nil {
-		state.Fail(rt.ErrConstraint, "missing top-level value")
-		return nil, state.Err()
-	}
-	bits := rt.NewWriter(state)
-	goUPERWrite5(state, bits, *value)
-	if err := state.Err(); err != nil {
-		return nil, err
-	}
-	return bits.Bytes(), nil
 }
 
 func DecodeTariffUPER(payload []byte) (*Tariff, error) {
 	state := new(rt.Context)
 	state.Push("ClockFields.Tariff")
 	bits := rt.NewReader(state, payload)
-	value := goUPERRead6(state, bits)
+	value := ReadTariffUPER(state, bits)
 	bits.Finish()
 	if err := state.Err(); err != nil {
 		return nil, err
 	}
 	return &value, nil
-}
-
-func EncodeTariffUPER(value *Tariff) ([]byte, error) {
-	state := new(rt.Context)
-	state.Push("ClockFields.Tariff")
-	if value == nil {
-		state.Fail(rt.ErrConstraint, "missing top-level value")
-		return nil, state.Err()
-	}
-	bits := rt.NewWriter(state)
-	goUPERWrite6(state, bits, *value)
-	if err := state.Err(); err != nil {
-		return nil, err
-	}
-	return bits.Bytes(), nil
 }
 
 func DecodeDestinationUPER(payload []byte) (*Destination, error) {
 	state := new(rt.Context)
 	state.Push("ClockFields.Destination")
 	bits := rt.NewReader(state, payload)
-	value := goUPERRead7(state, bits)
+	value := ReadDestinationUPER(state, bits)
 	bits.Finish()
 	if err := state.Err(); err != nil {
 		return nil, err
 	}
 	return &value, nil
-}
-
-func EncodeDestinationUPER(value *Destination) ([]byte, error) {
-	state := new(rt.Context)
-	state.Push("ClockFields.Destination")
-	if value == nil {
-		state.Fail(rt.ErrConstraint, "missing top-level value")
-		return nil, state.Err()
-	}
-	bits := rt.NewWriter(state)
-	goUPERWrite7(state, bits, *value)
-	if err := state.Err(); err != nil {
-		return nil, err
-	}
-	return bits.Bytes(), nil
 }
 
 func DecodeRatesUPER(payload []byte) (*Rates, error) {
 	state := new(rt.Context)
 	state.Push("ClockFields.Rates")
 	bits := rt.NewReader(state, payload)
-	value := goUPERRead8(state, bits)
+	value := ReadRatesUPER(state, bits)
 	bits.Finish()
 	if err := state.Err(); err != nil {
 		return nil, err
 	}
 	return &value, nil
-}
-
-func EncodeRatesUPER(value *Rates) ([]byte, error) {
-	state := new(rt.Context)
-	state.Push("ClockFields.Rates")
-	if value == nil {
-		state.Fail(rt.ErrConstraint, "missing top-level value")
-		return nil, state.Err()
-	}
-	bits := rt.NewWriter(state)
-	goUPERWrite8(state, bits, *value)
-	if err := state.Err(); err != nil {
-		return nil, err
-	}
-	return bits.Bytes(), nil
 }
 
 func DecodeUnitUPER(payload []byte) (*Unit, error) {
 	state := new(rt.Context)
 	state.Push("ClockFields.Unit")
 	bits := rt.NewReader(state, payload)
-	value := goUPERRead9(state, bits)
+	value := ReadUnitUPER(state, bits)
 	bits.Finish()
 	if err := state.Err(); err != nil {
 		return nil, err
 	}
 	return &value, nil
-}
-
-func EncodeUnitUPER(value *Unit) ([]byte, error) {
-	state := new(rt.Context)
-	state.Push("ClockFields.Unit")
-	if value == nil {
-		state.Fail(rt.ErrConstraint, "missing top-level value")
-		return nil, state.Err()
-	}
-	bits := rt.NewWriter(state)
-	goUPERWrite9(state, bits, *value)
-	if err := state.Err(); err != nil {
-		return nil, err
-	}
-	return bits.Bytes(), nil
 }
 
 func DecodePriceUPER(payload []byte) (*Price, error) {
 	state := new(rt.Context)
 	state.Push("ClockFields.Price")
 	bits := rt.NewReader(state, payload)
-	value := goUPERRead10(state, bits)
+	value := ReadPriceUPER(state, bits)
 	bits.Finish()
 	if err := state.Err(); err != nil {
 		return nil, err
 	}
 	return &value, nil
-}
-
-func EncodePriceUPER(value *Price) ([]byte, error) {
-	state := new(rt.Context)
-	state.Push("ClockFields.Price")
-	if value == nil {
-		state.Fail(rt.ErrConstraint, "missing top-level value")
-		return nil, state.Err()
-	}
-	bits := rt.NewWriter(state)
-	goUPERWrite10(state, bits, *value)
-	if err := state.Err(); err != nil {
-		return nil, err
-	}
-	return bits.Bytes(), nil
 }
 
 func DecodeExtrasUPER(payload []byte) (*Extras, error) {
 	state := new(rt.Context)
 	state.Push("ClockFields.Extras")
 	bits := rt.NewReader(state, payload)
-	value := goUPERRead11(state, bits)
+	value := ReadExtrasUPER(state, bits)
 	bits.Finish()
 	if err := state.Err(); err != nil {
 		return nil, err
@@ -294,22 +144,7 @@ func DecodeExtrasUPER(payload []byte) (*Extras, error) {
 	return &value, nil
 }
 
-func EncodeExtrasUPER(value *Extras) ([]byte, error) {
-	state := new(rt.Context)
-	state.Push("ClockFields.Extras")
-	if value == nil {
-		state.Fail(rt.ErrConstraint, "missing top-level value")
-		return nil, state.Err()
-	}
-	bits := rt.NewWriter(state)
-	goUPERWrite11(state, bits, *value)
-	if err := state.Err(); err != nil {
-		return nil, err
-	}
-	return bits.Bytes(), nil
-}
-
-func goUPERRead1(state *rt.Context, bits *rt.Buffer) Frame {
+func ReadFrameUPER(state *rt.Context, bits *rt.Buffer) Frame {
 	if !state.Enter() {
 		var zero Frame
 		return zero
@@ -318,10 +153,10 @@ func goUPERRead1(state *rt.Context, bits *rt.Buffer) Frame {
 	var sequence1 Frame
 	extensions2 := bits.ReadBit()
 	state.Push("id")
-	sequence1.Id = goUPERRead12(state, bits)
+	sequence1.Id = ReadFrame_IntegerIdUPER(state, bits)
 	state.Pop()
 	state.Push("body")
-	sequence1.Body = goUPERRead13(state, bits)
+	sequence1.Body = ReadFrame_OctetStringBodyUPER(state, bits)
 	state.Pop()
 	if extensions2 {
 		rt.ReadAdditions(bits, 0)
@@ -330,24 +165,7 @@ func goUPERRead1(state *rt.Context, bits *rt.Buffer) Frame {
 	return value
 }
 
-func goUPERWrite1(state *rt.Context, bits *rt.Buffer, value Frame) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	bits.Write(int64(0), 1)
-	state.Push("id")
-	goUPERWrite12(state, bits, value.Id)
-	state.Pop()
-	state.Push("body")
-	goUPERWrite13(state, bits, value.Body)
-	state.Pop()
-}
-
-func goUPERRead2(state *rt.Context, bits *rt.Buffer) VehicleClock {
+func ReadVehicleClockUPER(state *rt.Context, bits *rt.Buffer) VehicleClock {
 	if !state.Enter() {
 		var zero VehicleClock
 		return zero
@@ -355,38 +173,19 @@ func goUPERRead2(state *rt.Context, bits *rt.Buffer) VehicleClock {
 	defer state.Leave()
 	var sequence1 VehicleClock
 	state.Push("count")
-	sequence1.Count = goUPERRead14(state, bits)
+	sequence1.Count = ReadVehicleClock_IntegerCountUPER(state, bits)
 	state.Pop()
 	state.Push("vehicle")
-	sequence1.Vehicle = goUPERRead15(state, bits)
+	sequence1.Vehicle = ReadVehicleClock_OctetStringVehicleUPER(state, bits)
 	state.Pop()
 	state.Push("millis")
-	sequence1.Millis = goUPERRead16(state, bits)
+	sequence1.Millis = ReadVehicleClock_IntegerMillisUPER(state, bits)
 	state.Pop()
 	value := sequence1
 	return value
 }
 
-func goUPERWrite2(state *rt.Context, bits *rt.Buffer, value VehicleClock) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	state.Push("count")
-	goUPERWrite14(state, bits, value.Count)
-	state.Pop()
-	state.Push("vehicle")
-	goUPERWrite15(state, bits, value.Vehicle)
-	state.Pop()
-	state.Push("millis")
-	goUPERWrite16(state, bits, value.Millis)
-	state.Pop()
-}
-
-func goUPERRead3(state *rt.Context, bits *rt.Buffer) CalendarClock {
+func ReadCalendarClockUPER(state *rt.Context, bits *rt.Buffer) CalendarClock {
 	if !state.Enter() {
 		var zero CalendarClock
 		return zero
@@ -396,103 +195,44 @@ func goUPERRead3(state *rt.Context, bits *rt.Buffer) CalendarClock {
 	present2 := bits.ReadLong(7)
 	if present2&int64(64) != 0 {
 		state.Push("year")
-		sequence1.Year = rt.Ptr(goUPERRead17(state, bits))
+		sequence1.Year = rt.Ptr(ReadCalendarClock_IntegerYearUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(32) != 0 {
 		state.Push("month")
-		sequence1.Month = rt.Ptr(goUPERRead18(state, bits))
+		sequence1.Month = rt.Ptr(ReadCalendarClock_IntegerMonthUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(16) != 0 {
 		state.Push("day")
-		sequence1.Day = rt.Ptr(goUPERRead19(state, bits))
+		sequence1.Day = rt.Ptr(ReadCalendarClock_IntegerDayUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(8) != 0 {
 		state.Push("hour")
-		sequence1.Hour = rt.Ptr(goUPERRead20(state, bits))
+		sequence1.Hour = rt.Ptr(ReadCalendarClock_IntegerHourUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(4) != 0 {
 		state.Push("minute")
-		sequence1.Minute = rt.Ptr(goUPERRead21(state, bits))
+		sequence1.Minute = rt.Ptr(ReadCalendarClock_IntegerMinuteUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(2) != 0 {
 		state.Push("millis")
-		sequence1.Millis = rt.Ptr(goUPERRead22(state, bits))
+		sequence1.Millis = rt.Ptr(ReadCalendarClock_IntegerMillisUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(1) != 0 {
 		state.Push("offset")
-		sequence1.Offset = rt.Ptr(goUPERRead23(state, bits))
+		sequence1.Offset = rt.Ptr(ReadCalendarClock_IntegerOffsetUPER(state, bits))
 		state.Pop()
 	}
 	value := sequence1
 	return value
 }
 
-func goUPERWrite3(state *rt.Context, bits *rt.Buffer, value CalendarClock) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	present1 := value.Year != nil
-	present2 := value.Month != nil
-	present3 := value.Day != nil
-	present4 := value.Hour != nil
-	present5 := value.Minute != nil
-	present6 := value.Millis != nil
-	present7 := value.Offset != nil
-	bits.Write(rt.One(present1), 1)
-	bits.Write(rt.One(present2), 1)
-	bits.Write(rt.One(present3), 1)
-	bits.Write(rt.One(present4), 1)
-	bits.Write(rt.One(present5), 1)
-	bits.Write(rt.One(present6), 1)
-	bits.Write(rt.One(present7), 1)
-	if present1 {
-		state.Push("year")
-		goUPERWrite17(state, bits, (*value.Year))
-		state.Pop()
-	}
-	if present2 {
-		state.Push("month")
-		goUPERWrite18(state, bits, (*value.Month))
-		state.Pop()
-	}
-	if present3 {
-		state.Push("day")
-		goUPERWrite19(state, bits, (*value.Day))
-		state.Pop()
-	}
-	if present4 {
-		state.Push("hour")
-		goUPERWrite20(state, bits, (*value.Hour))
-		state.Pop()
-	}
-	if present5 {
-		state.Push("minute")
-		goUPERWrite21(state, bits, (*value.Minute))
-		state.Pop()
-	}
-	if present6 {
-		state.Push("millis")
-		goUPERWrite22(state, bits, (*value.Millis))
-		state.Pop()
-	}
-	if present7 {
-		state.Push("offset")
-		goUPERWrite23(state, bits, (*value.Offset))
-		state.Pop()
-	}
-}
-
-func goUPERRead4(state *rt.Context, bits *rt.Buffer) IntersectionClock {
+func ReadIntersectionClockUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock {
 	if !state.Enter() {
 		var zero IntersectionClock
 		return zero
@@ -502,109 +242,48 @@ func goUPERRead4(state *rt.Context, bits *rt.Buffer) IntersectionClock {
 	present2 := bits.ReadLong(6)
 	if present2&int64(32) != 0 {
 		state.Push("name")
-		sequence1.Name = rt.Ptr(goUPERRead24(state, bits))
+		sequence1.Name = rt.Ptr(ReadIntersectionClock_CharacterStringNameUPER(state, bits))
 		state.Pop()
 	}
 	state.Push("junction")
-	sequence1.Junction = goUPERRead25(state, bits)
+	sequence1.Junction = ReadIntersectionClock_SequenceJunctionUPER(state, bits)
 	state.Pop()
 	state.Push("revision")
-	sequence1.Revision = goUPERRead26(state, bits)
+	sequence1.Revision = ReadIntersectionClock_IntegerRevisionUPER(state, bits)
 	state.Pop()
 	state.Push("status")
-	sequence1.Status = goUPERRead27(state, bits)
+	sequence1.Status = ReadIntersectionClock_BitStringStatusUPER(state, bits)
 	state.Pop()
 	if present2&int64(16) != 0 {
 		state.Push("minute")
-		sequence1.Minute = rt.Ptr(goUPERRead28(state, bits))
+		sequence1.Minute = rt.Ptr(ReadIntersectionClock_IntegerMinuteUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(8) != 0 {
 		state.Push("millis")
-		sequence1.Millis = rt.Ptr(goUPERRead29(state, bits))
+		sequence1.Millis = rt.Ptr(ReadIntersectionClock_IntegerMillisUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(4) != 0 {
 		state.Push("lanes")
-		sequence1.Lanes = rt.Ptr(goUPERRead30(state, bits))
+		sequence1.Lanes = rt.Ptr(ReadIntersectionClock_NullLanesUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(2) != 0 {
 		state.Push("assistance")
-		sequence1.Assistance = rt.Ptr(goUPERRead31(state, bits))
+		sequence1.Assistance = rt.Ptr(ReadIntersectionClock_NullAssistanceUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(1) != 0 {
 		state.Push("regional")
-		sequence1.Regional = rt.Ptr(goUPERRead32(state, bits))
+		sequence1.Regional = rt.Ptr(ReadIntersectionClock_NullRegionalUPER(state, bits))
 		state.Pop()
 	}
 	value := sequence1
 	return value
 }
 
-func goUPERWrite4(state *rt.Context, bits *rt.Buffer, value IntersectionClock) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	present1 := value.Name != nil
-	present2 := value.Minute != nil
-	present3 := value.Millis != nil
-	present4 := value.Lanes != nil
-	present5 := value.Assistance != nil
-	present6 := value.Regional != nil
-	bits.Write(rt.One(present1), 1)
-	bits.Write(rt.One(present2), 1)
-	bits.Write(rt.One(present3), 1)
-	bits.Write(rt.One(present4), 1)
-	bits.Write(rt.One(present5), 1)
-	bits.Write(rt.One(present6), 1)
-	if present1 {
-		state.Push("name")
-		goUPERWrite24(state, bits, (*value.Name))
-		state.Pop()
-	}
-	state.Push("junction")
-	goUPERWrite25(state, bits, value.Junction)
-	state.Pop()
-	state.Push("revision")
-	goUPERWrite26(state, bits, value.Revision)
-	state.Pop()
-	state.Push("status")
-	goUPERWrite27(state, bits, value.Status)
-	state.Pop()
-	if present2 {
-		state.Push("minute")
-		goUPERWrite28(state, bits, (*value.Minute))
-		state.Pop()
-	}
-	if present3 {
-		state.Push("millis")
-		goUPERWrite29(state, bits, (*value.Millis))
-		state.Pop()
-	}
-	if present4 {
-		state.Push("lanes")
-		goUPERWrite30(state, bits, (*value.Lanes))
-		state.Pop()
-	}
-	if present5 {
-		state.Push("assistance")
-		goUPERWrite31(state, bits, (*value.Assistance))
-		state.Pop()
-	}
-	if present6 {
-		state.Push("regional")
-		goUPERWrite32(state, bits, (*value.Regional))
-		state.Pop()
-	}
-}
-
-func goUPERRead5(state *rt.Context, bits *rt.Buffer) TollClock {
+func ReadTollClockUPER(state *rt.Context, bits *rt.Buffer) TollClock {
 	if !state.Enter() {
 		var zero TollClock
 		return zero
@@ -612,56 +291,28 @@ func goUPERRead5(state *rt.Context, bits *rt.Buffer) TollClock {
 	defer state.Leave()
 	var sequence1 TollClock
 	state.Push("tariff")
-	sequence1.Tariff = goUPERRead6(state, bits)
+	sequence1.Tariff = ReadTariffUPER(state, bits)
 	state.Pop()
 	state.Push("flagsAndCounter")
-	sequence1.FlagsAndCounter = goUPERRead33(state, bits)
+	sequence1.FlagsAndCounter = ReadTollClock_IntegerFlagsAndCounterUPER(state, bits)
 	state.Pop()
 	state.Push("total")
-	sequence1.Total = goUPERRead34(state, bits)
+	sequence1.Total = ReadTollClock_IntegerTotalUPER(state, bits)
 	state.Pop()
 	state.Push("part")
-	sequence1.Part = goUPERRead35(state, bits)
+	sequence1.Part = ReadTollClock_IntegerPartUPER(state, bits)
 	state.Pop()
 	state.Push("charger")
-	sequence1.Charger = goUPERRead36(state, bits)
+	sequence1.Charger = ReadTollClock_SequenceChargerUPER(state, bits)
 	state.Pop()
 	state.Push("clock")
-	sequence1.Clock = goUPERRead3(state, bits)
+	sequence1.Clock = ReadCalendarClockUPER(state, bits)
 	state.Pop()
 	value := sequence1
 	return value
 }
 
-func goUPERWrite5(state *rt.Context, bits *rt.Buffer, value TollClock) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	state.Push("tariff")
-	goUPERWrite6(state, bits, value.Tariff)
-	state.Pop()
-	state.Push("flagsAndCounter")
-	goUPERWrite33(state, bits, value.FlagsAndCounter)
-	state.Pop()
-	state.Push("total")
-	goUPERWrite34(state, bits, value.Total)
-	state.Pop()
-	state.Push("part")
-	goUPERWrite35(state, bits, value.Part)
-	state.Pop()
-	state.Push("charger")
-	goUPERWrite36(state, bits, value.Charger)
-	state.Pop()
-	state.Push("clock")
-	goUPERWrite3(state, bits, value.Clock)
-	state.Pop()
-}
-
-func goUPERRead6(state *rt.Context, bits *rt.Buffer) Tariff {
+func ReadTariffUPER(state *rt.Context, bits *rt.Buffer) Tariff {
 	if !state.Enter() {
 		var zero Tariff
 		return zero
@@ -670,7 +321,7 @@ func goUPERRead6(state *rt.Context, bits *rt.Buffer) Tariff {
 	var sequence1 Tariff
 	extensions2 := bits.ReadBit()
 	state.Push("plan")
-	sequence1.Plan = goUPERRead37(state, bits)
+	sequence1.Plan = ReadTariff_ChoicePlanUPER(state, bits)
 	state.Pop()
 	if extensions2 {
 		rt.ReadAdditions(bits, 0)
@@ -679,21 +330,7 @@ func goUPERRead6(state *rt.Context, bits *rt.Buffer) Tariff {
 	return value
 }
 
-func goUPERWrite6(state *rt.Context, bits *rt.Buffer, value Tariff) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	bits.Write(int64(0), 1)
-	state.Push("plan")
-	goUPERWrite37(state, bits, value.Plan)
-	state.Pop()
-}
-
-func goUPERRead7(state *rt.Context, bits *rt.Buffer) Destination {
+func ReadDestinationUPER(state *rt.Context, bits *rt.Buffer) Destination {
 	if !state.Enter() {
 		var zero Destination
 		return zero
@@ -703,16 +340,16 @@ func goUPERRead7(state *rt.Context, bits *rt.Buffer) Destination {
 	extensions2 := bits.ReadBit()
 	present3 := bits.ReadLong(2)
 	state.Push("number")
-	sequence1.Number = goUPERRead38(state, bits)
+	sequence1.Number = ReadDestination_IntegerNumberUPER(state, bits)
 	state.Pop()
 	if present3&int64(2) != 0 {
 		state.Push("letter")
-		sequence1.Letter = rt.Ptr(goUPERRead39(state, bits))
+		sequence1.Letter = rt.Ptr(ReadDestination_IntegerLetterUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(1) != 0 {
 		state.Push("point")
-		sequence1.Point = rt.Ptr(goUPERRead40(state, bits))
+		sequence1.Point = rt.Ptr(ReadDestination_IntegerPointUPER(state, bits))
 		state.Pop()
 	}
 	if extensions2 {
@@ -722,35 +359,7 @@ func goUPERRead7(state *rt.Context, bits *rt.Buffer) Destination {
 	return value
 }
 
-func goUPERWrite7(state *rt.Context, bits *rt.Buffer, value Destination) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	present1 := value.Letter != nil
-	present2 := value.Point != nil
-	bits.Write(int64(0), 1)
-	bits.Write(rt.One(present1), 1)
-	bits.Write(rt.One(present2), 1)
-	state.Push("number")
-	goUPERWrite38(state, bits, value.Number)
-	state.Pop()
-	if present1 {
-		state.Push("letter")
-		goUPERWrite39(state, bits, (*value.Letter))
-		state.Pop()
-	}
-	if present2 {
-		state.Push("point")
-		goUPERWrite40(state, bits, (*value.Point))
-		state.Pop()
-	}
-}
-
-func goUPERRead8(state *rt.Context, bits *rt.Buffer) Rates {
+func ReadRatesUPER(state *rt.Context, bits *rt.Buffer) Rates {
 	if !state.Enter() {
 		var zero Rates
 		return zero
@@ -767,15 +376,15 @@ func goUPERRead8(state *rt.Context, bits *rt.Buffer) Rates {
 		switch index4 {
 		case 0:
 			state.Push("byClass")
-			choice1.ByClass = rt.Ptr(goUPERRead41(state, bits))
+			choice1.ByClass = rt.Ptr(ReadRates_SequenceOfByClassUPER(state, bits))
 			state.Pop()
 		case 1:
 			state.Push("byAxles")
-			choice1.ByAxles = rt.Ptr(goUPERRead42(state, bits))
+			choice1.ByAxles = rt.Ptr(ReadRates_SequenceOfByAxlesUPER(state, bits))
 			state.Pop()
 		case 2:
 			state.Push("byWeight")
-			choice1.ByWeight = rt.Ptr(goUPERRead43(state, bits))
+			choice1.ByWeight = rt.Ptr(ReadRates_SequenceOfByWeightUPER(state, bits))
 			state.Pop()
 		default:
 			state.Fail(rt.ErrMalformedUPER, "invalid UPER choice index")
@@ -785,37 +394,7 @@ func goUPERRead8(state *rt.Context, bits *rt.Buffer) Rates {
 	return value
 }
 
-func goUPERWrite8(state *rt.Context, bits *rt.Buffer, value Rates) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	rt.CheckChoice(state, rt.One(value.ByClass != nil)+rt.One(value.ByAxles != nil)+rt.One(value.ByWeight != nil))
-	if value.ByClass != nil {
-		bits.Write(int64(0), 1)
-		bits.Write(int64(0), 2)
-		state.Push("byClass")
-		goUPERWrite41(state, bits, (*value.ByClass))
-		state.Pop()
-	} else if value.ByAxles != nil {
-		bits.Write(int64(0), 1)
-		bits.Write(int64(1), 2)
-		state.Push("byAxles")
-		goUPERWrite42(state, bits, (*value.ByAxles))
-		state.Pop()
-	} else if value.ByWeight != nil {
-		bits.Write(int64(0), 1)
-		bits.Write(int64(2), 2)
-		state.Push("byWeight")
-		goUPERWrite43(state, bits, (*value.ByWeight))
-		state.Pop()
-	}
-}
-
-func goUPERRead9(state *rt.Context, bits *rt.Buffer) Unit {
+func ReadUnitUPER(state *rt.Context, bits *rt.Buffer) Unit {
 	if !state.Enter() {
 		var zero Unit
 		return zero
@@ -825,25 +404,7 @@ func goUPERRead9(state *rt.Context, bits *rt.Buffer) Unit {
 	return value
 }
 
-func goUPERWrite9(state *rt.Context, bits *rt.Buffer, value Unit) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	index1 := rt.SelectInt(false, func() int64 { return rt.EnumIndex(state, int64(value)) }, func() int64 { return rt.EnumIndex(state, int64(value), 0, 1) })
-	if false {
-		bits.Write(int64(1), 1)
-		rt.WriteSmallNumber(bits, index1)
-	} else {
-		bits.Write(int64(0), 1)
-		bits.Write(index1, 1)
-	}
-}
-
-func goUPERRead10(state *rt.Context, bits *rt.Buffer) Price {
+func ReadPriceUPER(state *rt.Context, bits *rt.Buffer) Price {
 	if !state.Enter() {
 		var zero Price
 		return zero
@@ -857,22 +418,7 @@ func goUPERRead10(state *rt.Context, bits *rt.Buffer) Price {
 	return value
 }
 
-func goUPERWrite10(state *rt.Context, bits *rt.Buffer, value Price) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckSize(state, int64(len(value)), rt.Bounds{Min: "4", Max: "4", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(len(value))).Cmp(rt.IntegerLiteral("4")) == 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteOctets(bits, value, rt.Bounds{Min: "4", Max: "4", Extensible: false})
-}
-
-func goUPERRead11(state *rt.Context, bits *rt.Buffer) Extras {
+func ReadExtrasUPER(state *rt.Context, bits *rt.Buffer) Extras {
 	if !state.Enter() {
 		var zero Extras
 		return zero
@@ -883,37 +429,37 @@ func goUPERRead11(state *rt.Context, bits *rt.Buffer) Extras {
 	present3 := bits.ReadLong(7)
 	if present3&int64(64) != 0 {
 		state.Push("a")
-		sequence1.A = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.A = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(32) != 0 {
 		state.Push("b")
-		sequence1.B = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.B = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(16) != 0 {
 		state.Push("c")
-		sequence1.C = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.C = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(8) != 0 {
 		state.Push("d")
-		sequence1.D = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.D = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(4) != 0 {
 		state.Push("e")
-		sequence1.E = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.E = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(2) != 0 {
 		state.Push("other")
-		sequence1.Other = rt.Ptr(goUPERRead44(state, bits))
+		sequence1.Other = rt.Ptr(ReadExtras_SequenceOtherUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(1) != 0 {
 		state.Push("engine")
-		sequence1.Engine = rt.Ptr(goUPERRead45(state, bits))
+		sequence1.Engine = rt.Ptr(ReadExtras_IntegerEngineUPER(state, bits))
 		state.Pop()
 	}
 	if extensions2 {
@@ -923,67 +469,7 @@ func goUPERRead11(state *rt.Context, bits *rt.Buffer) Extras {
 	return value
 }
 
-func goUPERWrite11(state *rt.Context, bits *rt.Buffer, value Extras) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	present1 := value.A != nil
-	present2 := value.B != nil
-	present3 := value.C != nil
-	present4 := value.D != nil
-	present5 := value.E != nil
-	present6 := value.Other != nil
-	present7 := value.Engine != nil
-	bits.Write(int64(0), 1)
-	bits.Write(rt.One(present1), 1)
-	bits.Write(rt.One(present2), 1)
-	bits.Write(rt.One(present3), 1)
-	bits.Write(rt.One(present4), 1)
-	bits.Write(rt.One(present5), 1)
-	bits.Write(rt.One(present6), 1)
-	bits.Write(rt.One(present7), 1)
-	if present1 {
-		state.Push("a")
-		goUPERWrite10(state, bits, (*value.A))
-		state.Pop()
-	}
-	if present2 {
-		state.Push("b")
-		goUPERWrite10(state, bits, (*value.B))
-		state.Pop()
-	}
-	if present3 {
-		state.Push("c")
-		goUPERWrite10(state, bits, (*value.C))
-		state.Pop()
-	}
-	if present4 {
-		state.Push("d")
-		goUPERWrite10(state, bits, (*value.D))
-		state.Pop()
-	}
-	if present5 {
-		state.Push("e")
-		goUPERWrite10(state, bits, (*value.E))
-		state.Pop()
-	}
-	if present6 {
-		state.Push("other")
-		goUPERWrite44(state, bits, (*value.Other))
-		state.Pop()
-	}
-	if present7 {
-		state.Push("engine")
-		goUPERWrite45(state, bits, (*value.Engine))
-		state.Pop()
-	}
-}
-
-func goUPERRead12(state *rt.Context, bits *rt.Buffer) Frame_IntegerId {
+func ReadFrame_IntegerIdUPER(state *rt.Context, bits *rt.Buffer) Frame_IntegerId {
 	if !state.Enter() {
 		var zero Frame_IntegerId
 		return zero
@@ -997,22 +483,7 @@ func goUPERRead12(state *rt.Context, bits *rt.Buffer) Frame_IntegerId {
 	return value
 }
 
-func goUPERWrite12(state *rt.Context, bits *rt.Buffer, value Frame_IntegerId) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "32767", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("32767")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "32767", Extensible: false})
-}
-
-func goUPERRead13(state *rt.Context, bits *rt.Buffer) Frame_OctetStringBody {
+func ReadFrame_OctetStringBodyUPER(state *rt.Context, bits *rt.Buffer) Frame_OctetStringBody {
 	if !state.Enter() {
 		var zero Frame_OctetStringBody
 		return zero
@@ -1023,19 +494,7 @@ func goUPERRead13(state *rt.Context, bits *rt.Buffer) Frame_OctetStringBody {
 	return value
 }
 
-func goUPERWrite13(state *rt.Context, bits *rt.Buffer, value Frame_OctetStringBody) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckSize(state, int64(len(value)), rt.Bounds{Min: "", Max: "", Extensible: false})
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteOctets(bits, value, rt.Bounds{Min: "", Max: "", Extensible: false})
-}
-
-func goUPERRead14(state *rt.Context, bits *rt.Buffer) VehicleClock_IntegerCount {
+func ReadVehicleClock_IntegerCountUPER(state *rt.Context, bits *rt.Buffer) VehicleClock_IntegerCount {
 	if !state.Enter() {
 		var zero VehicleClock_IntegerCount
 		return zero
@@ -1049,22 +508,7 @@ func goUPERRead14(state *rt.Context, bits *rt.Buffer) VehicleClock_IntegerCount 
 	return value
 }
 
-func goUPERWrite14(state *rt.Context, bits *rt.Buffer, value VehicleClock_IntegerCount) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "127", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("127")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "127", Extensible: false})
-}
-
-func goUPERRead15(state *rt.Context, bits *rt.Buffer) VehicleClock_OctetStringVehicle {
+func ReadVehicleClock_OctetStringVehicleUPER(state *rt.Context, bits *rt.Buffer) VehicleClock_OctetStringVehicle {
 	if !state.Enter() {
 		var zero VehicleClock_OctetStringVehicle
 		return zero
@@ -1078,22 +522,7 @@ func goUPERRead15(state *rt.Context, bits *rt.Buffer) VehicleClock_OctetStringVe
 	return value
 }
 
-func goUPERWrite15(state *rt.Context, bits *rt.Buffer, value VehicleClock_OctetStringVehicle) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckSize(state, int64(len(value)), rt.Bounds{Min: "4", Max: "4", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(len(value))).Cmp(rt.IntegerLiteral("4")) == 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteOctets(bits, value, rt.Bounds{Min: "4", Max: "4", Extensible: false})
-}
-
-func goUPERRead16(state *rt.Context, bits *rt.Buffer) VehicleClock_IntegerMillis {
+func ReadVehicleClock_IntegerMillisUPER(state *rt.Context, bits *rt.Buffer) VehicleClock_IntegerMillis {
 	if !state.Enter() {
 		var zero VehicleClock_IntegerMillis
 		return zero
@@ -1107,22 +536,7 @@ func goUPERRead16(state *rt.Context, bits *rt.Buffer) VehicleClock_IntegerMillis
 	return value
 }
 
-func goUPERWrite16(state *rt.Context, bits *rt.Buffer, value VehicleClock_IntegerMillis) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65535")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
-}
-
-func goUPERRead17(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerYear {
+func ReadCalendarClock_IntegerYearUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerYear {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerYear
 		return zero
@@ -1136,22 +550,7 @@ func goUPERRead17(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerYear 
 	return value
 }
 
-func goUPERWrite17(state *rt.Context, bits *rt.Buffer, value CalendarClock_IntegerYear) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "4095", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("4095")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "4095", Extensible: false})
-}
-
-func goUPERRead18(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMonth {
+func ReadCalendarClock_IntegerMonthUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMonth {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerMonth
 		return zero
@@ -1165,22 +564,7 @@ func goUPERRead18(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMonth
 	return value
 }
 
-func goUPERWrite18(state *rt.Context, bits *rt.Buffer, value CalendarClock_IntegerMonth) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "12", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("12")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "12", Extensible: false})
-}
-
-func goUPERRead19(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerDay {
+func ReadCalendarClock_IntegerDayUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerDay {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerDay
 		return zero
@@ -1194,22 +578,7 @@ func goUPERRead19(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerDay {
 	return value
 }
 
-func goUPERWrite19(state *rt.Context, bits *rt.Buffer, value CalendarClock_IntegerDay) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "31", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("31")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "31", Extensible: false})
-}
-
-func goUPERRead20(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerHour {
+func ReadCalendarClock_IntegerHourUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerHour {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerHour
 		return zero
@@ -1223,22 +592,7 @@ func goUPERRead20(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerHour 
 	return value
 }
 
-func goUPERWrite20(state *rt.Context, bits *rt.Buffer, value CalendarClock_IntegerHour) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "31", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("31")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "31", Extensible: false})
-}
-
-func goUPERRead21(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMinute {
+func ReadCalendarClock_IntegerMinuteUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMinute {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerMinute
 		return zero
@@ -1252,22 +606,7 @@ func goUPERRead21(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMinut
 	return value
 }
 
-func goUPERWrite21(state *rt.Context, bits *rt.Buffer, value CalendarClock_IntegerMinute) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "60", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("60")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "60", Extensible: false})
-}
-
-func goUPERRead22(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMillis {
+func ReadCalendarClock_IntegerMillisUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMillis {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerMillis
 		return zero
@@ -1281,22 +620,7 @@ func goUPERRead22(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMilli
 	return value
 }
 
-func goUPERWrite22(state *rt.Context, bits *rt.Buffer, value CalendarClock_IntegerMillis) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65535")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
-}
-
-func goUPERRead23(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerOffset {
+func ReadCalendarClock_IntegerOffsetUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerOffset {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerOffset
 		return zero
@@ -1310,22 +634,7 @@ func goUPERRead23(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerOffse
 	return value
 }
 
-func goUPERWrite23(state *rt.Context, bits *rt.Buffer, value CalendarClock_IntegerOffset) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "-840", Max: "840", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("-840")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("840")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "-840", Max: "840", Extensible: false})
-}
-
-func goUPERRead24(state *rt.Context, bits *rt.Buffer) IntersectionClock_CharacterStringName {
+func ReadIntersectionClock_CharacterStringNameUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_CharacterStringName {
 	if !state.Enter() {
 		var zero IntersectionClock_CharacterStringName
 		return zero
@@ -1340,23 +649,7 @@ func goUPERRead24(state *rt.Context, bits *rt.Buffer) IntersectionClock_Characte
 	return value
 }
 
-func goUPERWrite24(state *rt.Context, bits *rt.Buffer, value IntersectionClock_CharacterStringName) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckString(state, string(value), "\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\x7f")
-	rt.CheckSize(state, rt.StringSize(string(value)), rt.Bounds{Min: "1", Max: "63", Extensible: false})
-	if state.Err() == nil && !((rt.InAlphabet(string(value), "ia5String")) && (rt.Int(rt.StringSize(string(value))).Cmp(rt.IntegerLiteral("1")) >= 0 && rt.Int(rt.StringSize(string(value))).Cmp(rt.IntegerLiteral("63")) <= 0)) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteCharacters(bits, string(value), rt.Bounds{Min: "1", Max: "63", Extensible: false}, 7, "\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\x7f", false)
-}
-
-func goUPERRead25(state *rt.Context, bits *rt.Buffer) IntersectionClock_SequenceJunction {
+func ReadIntersectionClock_SequenceJunctionUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_SequenceJunction {
 	if !state.Enter() {
 		var zero IntersectionClock_SequenceJunction
 		return zero
@@ -1366,37 +659,17 @@ func goUPERRead25(state *rt.Context, bits *rt.Buffer) IntersectionClock_Sequence
 	present2 := bits.ReadLong(1)
 	if present2&int64(1) != 0 {
 		state.Push("region")
-		sequence1.Region = rt.Ptr(goUPERRead46(state, bits))
+		sequence1.Region = rt.Ptr(ReadIntersectionClock_SequenceJunction_IntegerRegionUPER(state, bits))
 		state.Pop()
 	}
 	state.Push("number")
-	sequence1.Number = goUPERRead47(state, bits)
+	sequence1.Number = ReadIntersectionClock_SequenceJunction_IntegerNumberUPER(state, bits)
 	state.Pop()
 	value := sequence1
 	return value
 }
 
-func goUPERWrite25(state *rt.Context, bits *rt.Buffer, value IntersectionClock_SequenceJunction) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	present1 := value.Region != nil
-	bits.Write(rt.One(present1), 1)
-	if present1 {
-		state.Push("region")
-		goUPERWrite46(state, bits, (*value.Region))
-		state.Pop()
-	}
-	state.Push("number")
-	goUPERWrite47(state, bits, value.Number)
-	state.Pop()
-}
-
-func goUPERRead26(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerRevision {
+func ReadIntersectionClock_IntegerRevisionUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerRevision {
 	if !state.Enter() {
 		var zero IntersectionClock_IntegerRevision
 		return zero
@@ -1410,22 +683,7 @@ func goUPERRead26(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerR
 	return value
 }
 
-func goUPERWrite26(state *rt.Context, bits *rt.Buffer, value IntersectionClock_IntegerRevision) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "127", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("127")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "127", Extensible: false})
-}
-
-func goUPERRead27(state *rt.Context, bits *rt.Buffer) IntersectionClock_BitStringStatus {
+func ReadIntersectionClock_BitStringStatusUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_BitStringStatus {
 	if !state.Enter() {
 		var zero IntersectionClock_BitStringStatus
 		return zero
@@ -1439,22 +697,7 @@ func goUPERRead27(state *rt.Context, bits *rt.Buffer) IntersectionClock_BitStrin
 	return value
 }
 
-func goUPERWrite27(state *rt.Context, bits *rt.Buffer, value IntersectionClock_BitStringStatus) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckSize(state, int64(value.BitLen), rt.Bounds{Min: "16", Max: "16", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value.BitLen)).Cmp(rt.IntegerLiteral("16")) == 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteBitString(bits, value, rt.Bounds{Min: "16", Max: "16", Extensible: false}, false)
-}
-
-func goUPERRead28(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerMinute {
+func ReadIntersectionClock_IntegerMinuteUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerMinute {
 	if !state.Enter() {
 		var zero IntersectionClock_IntegerMinute
 		return zero
@@ -1468,22 +711,7 @@ func goUPERRead28(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerM
 	return value
 }
 
-func goUPERWrite28(state *rt.Context, bits *rt.Buffer, value IntersectionClock_IntegerMinute) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "527040", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("527040")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "527040", Extensible: false})
-}
-
-func goUPERRead29(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerMillis {
+func ReadIntersectionClock_IntegerMillisUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerMillis {
 	if !state.Enter() {
 		var zero IntersectionClock_IntegerMillis
 		return zero
@@ -1497,22 +725,7 @@ func goUPERRead29(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerM
 	return value
 }
 
-func goUPERWrite29(state *rt.Context, bits *rt.Buffer, value IntersectionClock_IntegerMillis) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65535")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
-}
-
-func goUPERRead30(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullLanes {
+func ReadIntersectionClock_NullLanesUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullLanes {
 	if !state.Enter() {
 		var zero IntersectionClock_NullLanes
 		return zero
@@ -1522,17 +735,7 @@ func goUPERRead30(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullLane
 	return value
 }
 
-func goUPERWrite30(state *rt.Context, bits *rt.Buffer, value IntersectionClock_NullLanes) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-}
-
-func goUPERRead31(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullAssistance {
+func ReadIntersectionClock_NullAssistanceUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullAssistance {
 	if !state.Enter() {
 		var zero IntersectionClock_NullAssistance
 		return zero
@@ -1542,17 +745,7 @@ func goUPERRead31(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullAssi
 	return value
 }
 
-func goUPERWrite31(state *rt.Context, bits *rt.Buffer, value IntersectionClock_NullAssistance) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-}
-
-func goUPERRead32(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullRegional {
+func ReadIntersectionClock_NullRegionalUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullRegional {
 	if !state.Enter() {
 		var zero IntersectionClock_NullRegional
 		return zero
@@ -1562,17 +755,7 @@ func goUPERRead32(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullRegi
 	return value
 }
 
-func goUPERWrite32(state *rt.Context, bits *rt.Buffer, value IntersectionClock_NullRegional) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-}
-
-func goUPERRead33(state *rt.Context, bits *rt.Buffer) TollClock_IntegerFlagsAndCounter {
+func ReadTollClock_IntegerFlagsAndCounterUPER(state *rt.Context, bits *rt.Buffer) TollClock_IntegerFlagsAndCounter {
 	if !state.Enter() {
 		var zero TollClock_IntegerFlagsAndCounter
 		return zero
@@ -1586,22 +769,7 @@ func goUPERRead33(state *rt.Context, bits *rt.Buffer) TollClock_IntegerFlagsAndC
 	return value
 }
 
-func goUPERWrite33(state *rt.Context, bits *rt.Buffer, value TollClock_IntegerFlagsAndCounter) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "1023", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("1023")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "1023", Extensible: false})
-}
-
-func goUPERRead34(state *rt.Context, bits *rt.Buffer) TollClock_IntegerTotal {
+func ReadTollClock_IntegerTotalUPER(state *rt.Context, bits *rt.Buffer) TollClock_IntegerTotal {
 	if !state.Enter() {
 		var zero TollClock_IntegerTotal
 		return zero
@@ -1612,19 +780,7 @@ func goUPERRead34(state *rt.Context, bits *rt.Buffer) TollClock_IntegerTotal {
 	return value
 }
 
-func goUPERWrite34(state *rt.Context, bits *rt.Buffer, value TollClock_IntegerTotal) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, value, rt.Bounds{Min: "1", Max: "10", Extensible: true})
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, value, rt.Bounds{Min: "1", Max: "10", Extensible: true})
-}
-
-func goUPERRead35(state *rt.Context, bits *rt.Buffer) TollClock_IntegerPart {
+func ReadTollClock_IntegerPartUPER(state *rt.Context, bits *rt.Buffer) TollClock_IntegerPart {
 	if !state.Enter() {
 		var zero TollClock_IntegerPart
 		return zero
@@ -1635,19 +791,7 @@ func goUPERRead35(state *rt.Context, bits *rt.Buffer) TollClock_IntegerPart {
 	return value
 }
 
-func goUPERWrite35(state *rt.Context, bits *rt.Buffer, value TollClock_IntegerPart) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, value, rt.Bounds{Min: "1", Max: "10", Extensible: true})
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, value, rt.Bounds{Min: "1", Max: "10", Extensible: true})
-}
-
-func goUPERRead36(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger {
+func ReadTollClock_SequenceChargerUPER(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger {
 	if !state.Enter() {
 		var zero TollClock_SequenceCharger
 		return zero
@@ -1657,14 +801,14 @@ func goUPERRead36(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger 
 	extensions2 := bits.ReadBit()
 	present3 := bits.ReadLong(1)
 	state.Push("identifier")
-	sequence1.Identifier = goUPERRead48(state, bits)
+	sequence1.Identifier = ReadTollClock_SequenceCharger_OctetStringIdentifierUPER(state, bits)
 	state.Pop()
 	state.Push("point")
-	sequence1.Point = goUPERRead49(state, bits)
+	sequence1.Point = ReadTollClock_SequenceCharger_IntegerPointUPER(state, bits)
 	state.Pop()
 	if present3&int64(1) != 0 {
 		state.Push("name")
-		sequence1.Name = rt.Ptr(goUPERRead50(state, bits))
+		sequence1.Name = rt.Ptr(ReadTollClock_SequenceCharger_CharacterStringNameUPER(state, bits))
 		state.Pop()
 	}
 	if extensions2 {
@@ -1674,31 +818,7 @@ func goUPERRead36(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger 
 	return value
 }
 
-func goUPERWrite36(state *rt.Context, bits *rt.Buffer, value TollClock_SequenceCharger) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	present1 := value.Name != nil
-	bits.Write(int64(0), 1)
-	bits.Write(rt.One(present1), 1)
-	state.Push("identifier")
-	goUPERWrite48(state, bits, value.Identifier)
-	state.Pop()
-	state.Push("point")
-	goUPERWrite49(state, bits, value.Point)
-	state.Pop()
-	if present1 {
-		state.Push("name")
-		goUPERWrite50(state, bits, (*value.Name))
-		state.Pop()
-	}
-}
-
-func goUPERRead37(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan {
+func ReadTariff_ChoicePlanUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan
 		return zero
@@ -1715,19 +835,19 @@ func goUPERRead37(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan {
 		switch index4 {
 		case 0:
 			state.Push("flat")
-			choice1.Flat = rt.Ptr(goUPERRead8(state, bits))
+			choice1.Flat = rt.Ptr(ReadRatesUPER(state, bits))
 			state.Pop()
 		case 1:
 			state.Push("lanes")
-			choice1.Lanes = rt.Ptr(goUPERRead51(state, bits))
+			choice1.Lanes = rt.Ptr(ReadTariff_ChoicePlan_SequenceOfLanesUPER(state, bits))
 			state.Pop()
 		case 2:
 			state.Push("network")
-			choice1.Network = rt.Ptr(goUPERRead52(state, bits))
+			choice1.Network = rt.Ptr(ReadTariff_ChoicePlan_SequenceOfNetworkUPER(state, bits))
 			state.Pop()
 		case 3:
 			state.Push("timed")
-			choice1.Timed = rt.Ptr(goUPERRead53(state, bits))
+			choice1.Timed = rt.Ptr(ReadTariff_ChoicePlan_SequenceTimedUPER(state, bits))
 			state.Pop()
 		default:
 			state.Fail(rt.ErrMalformedUPER, "invalid UPER choice index")
@@ -1737,43 +857,7 @@ func goUPERRead37(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan {
 	return value
 }
 
-func goUPERWrite37(state *rt.Context, bits *rt.Buffer, value Tariff_ChoicePlan) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	rt.CheckChoice(state, rt.One(value.Flat != nil)+rt.One(value.Lanes != nil)+rt.One(value.Network != nil)+rt.One(value.Timed != nil))
-	if value.Flat != nil {
-		bits.Write(int64(0), 1)
-		bits.Write(int64(0), 2)
-		state.Push("flat")
-		goUPERWrite8(state, bits, (*value.Flat))
-		state.Pop()
-	} else if value.Lanes != nil {
-		bits.Write(int64(0), 1)
-		bits.Write(int64(1), 2)
-		state.Push("lanes")
-		goUPERWrite51(state, bits, (*value.Lanes))
-		state.Pop()
-	} else if value.Network != nil {
-		bits.Write(int64(0), 1)
-		bits.Write(int64(2), 2)
-		state.Push("network")
-		goUPERWrite52(state, bits, (*value.Network))
-		state.Pop()
-	} else if value.Timed != nil {
-		bits.Write(int64(0), 1)
-		bits.Write(int64(3), 2)
-		state.Push("timed")
-		goUPERWrite53(state, bits, (*value.Timed))
-		state.Pop()
-	}
-}
-
-func goUPERRead38(state *rt.Context, bits *rt.Buffer) Destination_IntegerNumber {
+func ReadDestination_IntegerNumberUPER(state *rt.Context, bits *rt.Buffer) Destination_IntegerNumber {
 	if !state.Enter() {
 		var zero Destination_IntegerNumber
 		return zero
@@ -1784,19 +868,7 @@ func goUPERRead38(state *rt.Context, bits *rt.Buffer) Destination_IntegerNumber 
 	return value
 }
 
-func goUPERWrite38(state *rt.Context, bits *rt.Buffer, value Destination_IntegerNumber) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, value, rt.Bounds{Min: "1", Max: "999", Extensible: true})
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, value, rt.Bounds{Min: "1", Max: "999", Extensible: true})
-}
-
-func goUPERRead39(state *rt.Context, bits *rt.Buffer) Destination_IntegerLetter {
+func ReadDestination_IntegerLetterUPER(state *rt.Context, bits *rt.Buffer) Destination_IntegerLetter {
 	if !state.Enter() {
 		var zero Destination_IntegerLetter
 		return zero
@@ -1810,22 +882,7 @@ func goUPERRead39(state *rt.Context, bits *rt.Buffer) Destination_IntegerLetter 
 	return value
 }
 
-func goUPERWrite39(state *rt.Context, bits *rt.Buffer, value Destination_IntegerLetter) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "65", Max: "90", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("90")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "65", Max: "90", Extensible: false})
-}
-
-func goUPERRead40(state *rt.Context, bits *rt.Buffer) Destination_IntegerPoint {
+func ReadDestination_IntegerPointUPER(state *rt.Context, bits *rt.Buffer) Destination_IntegerPoint {
 	if !state.Enter() {
 		var zero Destination_IntegerPoint
 		return zero
@@ -1839,22 +896,7 @@ func goUPERRead40(state *rt.Context, bits *rt.Buffer) Destination_IntegerPoint {
 	return value
 }
 
-func goUPERWrite40(state *rt.Context, bits *rt.Buffer, value Destination_IntegerPoint) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "1", Max: "2048", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("1")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("2048")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "1", Max: "2048", Extensible: false})
-}
-
-func goUPERRead41(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass {
+func ReadRates_SequenceOfByClassUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByClass
 		return zero
@@ -1865,7 +907,7 @@ func goUPERRead41(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass {
 	i3 := int64(0)
 	for (i3 < count2) && state.Err() == nil {
 		state.Item(int64(i3))
-		items1 = append(items1, goUPERRead54(state, bits))
+		items1 = append(items1, ReadRates_SequenceOfByClass_SequenceItemUPER(state, bits))
 		state.Pop()
 		i3++
 		count2 += rt.ReadListFragment(bits, i3, count2)
@@ -1875,28 +917,7 @@ func goUPERRead41(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass {
 	return value
 }
 
-func goUPERWrite41(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByClass) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckSize(state, int64(len(value)), rt.Bounds{Min: "1", Max: "13", Extensible: true})
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteListLength(bits, int64(len(value)), rt.Bounds{Min: "1", Max: "13", Extensible: true})
-	written1 := int64(0)
-	for _, item2 := range value {
-		if state.Err() != nil {
-			break
-		}
-		goUPERWrite54(state, bits, item2)
-		written1++
-		rt.WriteListFragment(bits, written1, int64(len(value)))
-	}
-}
-
-func goUPERRead42(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles {
+func ReadRates_SequenceOfByAxlesUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByAxles
 		return zero
@@ -1907,7 +928,7 @@ func goUPERRead42(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles {
 	i3 := int64(0)
 	for (i3 < count2) && state.Err() == nil {
 		state.Item(int64(i3))
-		items1 = append(items1, goUPERRead55(state, bits))
+		items1 = append(items1, ReadRates_SequenceOfByAxles_SequenceItemUPER(state, bits))
 		state.Pop()
 		i3++
 		count2 += rt.ReadListFragment(bits, i3, count2)
@@ -1917,28 +938,7 @@ func goUPERRead42(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles {
 	return value
 }
 
-func goUPERWrite42(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByAxles) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckSize(state, int64(len(value)), rt.Bounds{Min: "2", Max: "10", Extensible: true})
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteListLength(bits, int64(len(value)), rt.Bounds{Min: "2", Max: "10", Extensible: true})
-	written1 := int64(0)
-	for _, item2 := range value {
-		if state.Err() != nil {
-			break
-		}
-		goUPERWrite55(state, bits, item2)
-		written1++
-		rt.WriteListFragment(bits, written1, int64(len(value)))
-	}
-}
-
-func goUPERRead43(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight {
+func ReadRates_SequenceOfByWeightUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight
 		return zero
@@ -1949,7 +949,7 @@ func goUPERRead43(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight {
 	i3 := int64(0)
 	for (i3 < count2) && state.Err() == nil {
 		state.Item(int64(i3))
-		items1 = append(items1, goUPERRead56(state, bits))
+		items1 = append(items1, ReadRates_SequenceOfByWeight_ChoiceItemUPER(state, bits))
 		state.Pop()
 		i3++
 		count2 += rt.ReadListFragment(bits, i3, count2)
@@ -1959,28 +959,7 @@ func goUPERRead43(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight {
 	return value
 }
 
-func goUPERWrite43(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByWeight) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckSize(state, int64(len(value)), rt.Bounds{Min: "1", Max: "10", Extensible: true})
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteListLength(bits, int64(len(value)), rt.Bounds{Min: "1", Max: "10", Extensible: true})
-	written1 := int64(0)
-	for _, item2 := range value {
-		if state.Err() != nil {
-			break
-		}
-		goUPERWrite56(state, bits, item2)
-		written1++
-		rt.WriteListFragment(bits, written1, int64(len(value)))
-	}
-}
-
-func goUPERRead44(state *rt.Context, bits *rt.Buffer) Extras_SequenceOther {
+func ReadExtras_SequenceOtherUPER(state *rt.Context, bits *rt.Buffer) Extras_SequenceOther {
 	if !state.Enter() {
 		var zero Extras_SequenceOther
 		return zero
@@ -1991,82 +970,82 @@ func goUPERRead44(state *rt.Context, bits *rt.Buffer) Extras_SequenceOther {
 	present3 := bits.ReadLong(16)
 	if present3&int64(32768) != 0 {
 		state.Push("a")
-		sequence1.A = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.A = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(16384) != 0 {
 		state.Push("b")
-		sequence1.B = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.B = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(8192) != 0 {
 		state.Push("c")
-		sequence1.C = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.C = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(4096) != 0 {
 		state.Push("d")
-		sequence1.D = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.D = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(2048) != 0 {
 		state.Push("e")
-		sequence1.E = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.E = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(1024) != 0 {
 		state.Push("f")
-		sequence1.F = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.F = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(512) != 0 {
 		state.Push("g")
-		sequence1.G = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.G = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(256) != 0 {
 		state.Push("h")
-		sequence1.H = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.H = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(128) != 0 {
 		state.Push("i")
-		sequence1.I = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.I = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(64) != 0 {
 		state.Push("j")
-		sequence1.J = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.J = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(32) != 0 {
 		state.Push("k")
-		sequence1.K = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.K = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(16) != 0 {
 		state.Push("l")
-		sequence1.L = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.L = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(8) != 0 {
 		state.Push("m")
-		sequence1.M = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.M = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(4) != 0 {
 		state.Push("n")
-		sequence1.N = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.N = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(2) != 0 {
 		state.Push("o")
-		sequence1.O = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.O = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(1) != 0 {
 		state.Push("p")
-		sequence1.P = rt.Ptr(goUPERRead10(state, bits))
+		sequence1.P = rt.Ptr(ReadPriceUPER(state, bits))
 		state.Pop()
 	}
 	if extensions2 {
@@ -2076,130 +1055,7 @@ func goUPERRead44(state *rt.Context, bits *rt.Buffer) Extras_SequenceOther {
 	return value
 }
 
-func goUPERWrite44(state *rt.Context, bits *rt.Buffer, value Extras_SequenceOther) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	present1 := value.A != nil
-	present2 := value.B != nil
-	present3 := value.C != nil
-	present4 := value.D != nil
-	present5 := value.E != nil
-	present6 := value.F != nil
-	present7 := value.G != nil
-	present8 := value.H != nil
-	present9 := value.I != nil
-	present10 := value.J != nil
-	present11 := value.K != nil
-	present12 := value.L != nil
-	present13 := value.M != nil
-	present14 := value.N != nil
-	present15 := value.O != nil
-	present16 := value.P != nil
-	bits.Write(int64(0), 1)
-	bits.Write(rt.One(present1), 1)
-	bits.Write(rt.One(present2), 1)
-	bits.Write(rt.One(present3), 1)
-	bits.Write(rt.One(present4), 1)
-	bits.Write(rt.One(present5), 1)
-	bits.Write(rt.One(present6), 1)
-	bits.Write(rt.One(present7), 1)
-	bits.Write(rt.One(present8), 1)
-	bits.Write(rt.One(present9), 1)
-	bits.Write(rt.One(present10), 1)
-	bits.Write(rt.One(present11), 1)
-	bits.Write(rt.One(present12), 1)
-	bits.Write(rt.One(present13), 1)
-	bits.Write(rt.One(present14), 1)
-	bits.Write(rt.One(present15), 1)
-	bits.Write(rt.One(present16), 1)
-	if present1 {
-		state.Push("a")
-		goUPERWrite10(state, bits, (*value.A))
-		state.Pop()
-	}
-	if present2 {
-		state.Push("b")
-		goUPERWrite10(state, bits, (*value.B))
-		state.Pop()
-	}
-	if present3 {
-		state.Push("c")
-		goUPERWrite10(state, bits, (*value.C))
-		state.Pop()
-	}
-	if present4 {
-		state.Push("d")
-		goUPERWrite10(state, bits, (*value.D))
-		state.Pop()
-	}
-	if present5 {
-		state.Push("e")
-		goUPERWrite10(state, bits, (*value.E))
-		state.Pop()
-	}
-	if present6 {
-		state.Push("f")
-		goUPERWrite10(state, bits, (*value.F))
-		state.Pop()
-	}
-	if present7 {
-		state.Push("g")
-		goUPERWrite10(state, bits, (*value.G))
-		state.Pop()
-	}
-	if present8 {
-		state.Push("h")
-		goUPERWrite10(state, bits, (*value.H))
-		state.Pop()
-	}
-	if present9 {
-		state.Push("i")
-		goUPERWrite10(state, bits, (*value.I))
-		state.Pop()
-	}
-	if present10 {
-		state.Push("j")
-		goUPERWrite10(state, bits, (*value.J))
-		state.Pop()
-	}
-	if present11 {
-		state.Push("k")
-		goUPERWrite10(state, bits, (*value.K))
-		state.Pop()
-	}
-	if present12 {
-		state.Push("l")
-		goUPERWrite10(state, bits, (*value.L))
-		state.Pop()
-	}
-	if present13 {
-		state.Push("m")
-		goUPERWrite10(state, bits, (*value.M))
-		state.Pop()
-	}
-	if present14 {
-		state.Push("n")
-		goUPERWrite10(state, bits, (*value.N))
-		state.Pop()
-	}
-	if present15 {
-		state.Push("o")
-		goUPERWrite10(state, bits, (*value.O))
-		state.Pop()
-	}
-	if present16 {
-		state.Push("p")
-		goUPERWrite10(state, bits, (*value.P))
-		state.Pop()
-	}
-}
-
-func goUPERRead45(state *rt.Context, bits *rt.Buffer) Extras_IntegerEngine {
+func ReadExtras_IntegerEngineUPER(state *rt.Context, bits *rt.Buffer) Extras_IntegerEngine {
 	if !state.Enter() {
 		var zero Extras_IntegerEngine
 		return zero
@@ -2213,22 +1069,7 @@ func goUPERRead45(state *rt.Context, bits *rt.Buffer) Extras_IntegerEngine {
 	return value
 }
 
-func goUPERWrite45(state *rt.Context, bits *rt.Buffer, value Extras_IntegerEngine) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "255", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("255")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "255", Extensible: false})
-}
-
-func goUPERRead46(state *rt.Context, bits *rt.Buffer) IntersectionClock_SequenceJunction_IntegerRegion {
+func ReadIntersectionClock_SequenceJunction_IntegerRegionUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_SequenceJunction_IntegerRegion {
 	if !state.Enter() {
 		var zero IntersectionClock_SequenceJunction_IntegerRegion
 		return zero
@@ -2242,22 +1083,7 @@ func goUPERRead46(state *rt.Context, bits *rt.Buffer) IntersectionClock_Sequence
 	return value
 }
 
-func goUPERWrite46(state *rt.Context, bits *rt.Buffer, value IntersectionClock_SequenceJunction_IntegerRegion) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65535")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
-}
-
-func goUPERRead47(state *rt.Context, bits *rt.Buffer) IntersectionClock_SequenceJunction_IntegerNumber {
+func ReadIntersectionClock_SequenceJunction_IntegerNumberUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_SequenceJunction_IntegerNumber {
 	if !state.Enter() {
 		var zero IntersectionClock_SequenceJunction_IntegerNumber
 		return zero
@@ -2271,22 +1097,7 @@ func goUPERRead47(state *rt.Context, bits *rt.Buffer) IntersectionClock_Sequence
 	return value
 }
 
-func goUPERWrite47(state *rt.Context, bits *rt.Buffer, value IntersectionClock_SequenceJunction_IntegerNumber) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65535")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
-}
-
-func goUPERRead48(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_OctetStringIdentifier {
+func ReadTollClock_SequenceCharger_OctetStringIdentifierUPER(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_OctetStringIdentifier {
 	if !state.Enter() {
 		var zero TollClock_SequenceCharger_OctetStringIdentifier
 		return zero
@@ -2297,19 +1108,7 @@ func goUPERRead48(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_
 	return value
 }
 
-func goUPERWrite48(state *rt.Context, bits *rt.Buffer, value TollClock_SequenceCharger_OctetStringIdentifier) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckSize(state, int64(len(value)), rt.Bounds{Min: "", Max: "", Extensible: false})
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteOctets(bits, value, rt.Bounds{Min: "", Max: "", Extensible: false})
-}
-
-func goUPERRead49(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_IntegerPoint {
+func ReadTollClock_SequenceCharger_IntegerPointUPER(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_IntegerPoint {
 	if !state.Enter() {
 		var zero TollClock_SequenceCharger_IntegerPoint
 		return zero
@@ -2323,22 +1122,7 @@ func goUPERRead49(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_
 	return value
 }
 
-func goUPERWrite49(state *rt.Context, bits *rt.Buffer, value TollClock_SequenceCharger_IntegerPoint) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "1", Max: "2048", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("1")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("2048")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "1", Max: "2048", Extensible: false})
-}
-
-func goUPERRead50(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_CharacterStringName {
+func ReadTollClock_SequenceCharger_CharacterStringNameUPER(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_CharacterStringName {
 	if !state.Enter() {
 		var zero TollClock_SequenceCharger_CharacterStringName
 		return zero
@@ -2353,23 +1137,7 @@ func goUPERRead50(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_
 	return value
 }
 
-func goUPERWrite50(state *rt.Context, bits *rt.Buffer, value TollClock_SequenceCharger_CharacterStringName) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckString(state, string(value), "\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\x7f")
-	rt.CheckSize(state, rt.StringSize(string(value)), rt.Bounds{Min: "1", Max: "63", Extensible: false})
-	if state.Err() == nil && !((rt.InAlphabet(string(value), "ia5String")) && (rt.Int(rt.StringSize(string(value))).Cmp(rt.IntegerLiteral("1")) >= 0 && rt.Int(rt.StringSize(string(value))).Cmp(rt.IntegerLiteral("63")) <= 0)) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteCharacters(bits, string(value), rt.Bounds{Min: "1", Max: "63", Extensible: false}, 7, "\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\x7f", false)
-}
-
-func goUPERRead51(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfLanes {
+func ReadTariff_ChoicePlan_SequenceOfLanesUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfLanes {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfLanes
 		return zero
@@ -2380,7 +1148,7 @@ func goUPERRead51(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	i3 := int64(0)
 	for (i3 < count2) && state.Err() == nil {
 		state.Item(int64(i3))
-		items1 = append(items1, goUPERRead57(state, bits))
+		items1 = append(items1, ReadTariff_ChoicePlan_SequenceOfLanes_SequenceItemUPER(state, bits))
 		state.Pop()
 		i3++
 		count2 += rt.ReadListFragment(bits, i3, count2)
@@ -2390,28 +1158,7 @@ func goUPERRead51(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	return value
 }
 
-func goUPERWrite51(state *rt.Context, bits *rt.Buffer, value Tariff_ChoicePlan_SequenceOfLanes) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckSize(state, int64(len(value)), rt.Bounds{Min: "1", Max: "64", Extensible: true})
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteListLength(bits, int64(len(value)), rt.Bounds{Min: "1", Max: "64", Extensible: true})
-	written1 := int64(0)
-	for _, item2 := range value {
-		if state.Err() != nil {
-			break
-		}
-		goUPERWrite57(state, bits, item2)
-		written1++
-		rt.WriteListFragment(bits, written1, int64(len(value)))
-	}
-}
-
-func goUPERRead52(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork {
+func ReadTariff_ChoicePlan_SequenceOfNetworkUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfNetwork
 		return zero
@@ -2422,7 +1169,7 @@ func goUPERRead52(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	i3 := int64(0)
 	for (i3 < count2) && state.Err() == nil {
 		state.Item(int64(i3))
-		items1 = append(items1, goUPERRead58(state, bits))
+		items1 = append(items1, ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItemUPER(state, bits))
 		state.Pop()
 		i3++
 		count2 += rt.ReadListFragment(bits, i3, count2)
@@ -2432,28 +1179,7 @@ func goUPERRead52(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	return value
 }
 
-func goUPERWrite52(state *rt.Context, bits *rt.Buffer, value Tariff_ChoicePlan_SequenceOfNetwork) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckSize(state, int64(len(value)), rt.Bounds{Min: "1", Max: "64", Extensible: true})
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteListLength(bits, int64(len(value)), rt.Bounds{Min: "1", Max: "64", Extensible: true})
-	written1 := int64(0)
-	for _, item2 := range value {
-		if state.Err() != nil {
-			break
-		}
-		goUPERWrite58(state, bits, item2)
-		written1++
-		rt.WriteListFragment(bits, written1, int64(len(value)))
-	}
-}
-
-func goUPERRead53(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceTimed {
+func ReadTariff_ChoicePlan_SequenceTimedUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceTimed {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceTimed
 		return zero
@@ -2462,10 +1188,10 @@ func goUPERRead53(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	var sequence1 Tariff_ChoicePlan_SequenceTimed
 	extensions2 := bits.ReadBit()
 	state.Push("duration")
-	sequence1.Duration = goUPERRead59(state, bits)
+	sequence1.Duration = ReadTariff_ChoicePlan_SequenceTimed_IntegerDurationUPER(state, bits)
 	state.Pop()
 	state.Push("rates")
-	sequence1.Rates = goUPERRead8(state, bits)
+	sequence1.Rates = ReadRatesUPER(state, bits)
 	state.Pop()
 	if extensions2 {
 		rt.ReadAdditions(bits, 0)
@@ -2474,24 +1200,7 @@ func goUPERRead53(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	return value
 }
 
-func goUPERWrite53(state *rt.Context, bits *rt.Buffer, value Tariff_ChoicePlan_SequenceTimed) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	bits.Write(int64(0), 1)
-	state.Push("duration")
-	goUPERWrite59(state, bits, value.Duration)
-	state.Pop()
-	state.Push("rates")
-	goUPERWrite8(state, bits, value.Rates)
-	state.Pop()
-}
-
-func goUPERRead54(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass_SequenceItem {
+func ReadRates_SequenceOfByClass_SequenceItemUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass_SequenceItem {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByClass_SequenceItem
 		return zero
@@ -2501,14 +1210,14 @@ func goUPERRead54(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass_Se
 	extensions2 := bits.ReadBit()
 	present3 := bits.ReadLong(1)
 	state.Push("class")
-	sequence1.Class = goUPERRead60(state, bits)
+	sequence1.Class = ReadRates_SequenceOfByClass_SequenceItem_EnumeratedClassUPER(state, bits)
 	state.Pop()
 	state.Push("price")
-	sequence1.Price = goUPERRead10(state, bits)
+	sequence1.Price = ReadPriceUPER(state, bits)
 	state.Pop()
 	if present3&int64(1) != 0 {
 		state.Push("extras")
-		sequence1.Extras = rt.Ptr(goUPERRead11(state, bits))
+		sequence1.Extras = rt.Ptr(ReadExtrasUPER(state, bits))
 		state.Pop()
 	}
 	if extensions2 {
@@ -2518,31 +1227,7 @@ func goUPERRead54(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass_Se
 	return value
 }
 
-func goUPERWrite54(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByClass_SequenceItem) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	present1 := value.Extras != nil
-	bits.Write(int64(0), 1)
-	bits.Write(rt.One(present1), 1)
-	state.Push("class")
-	goUPERWrite60(state, bits, value.Class)
-	state.Pop()
-	state.Push("price")
-	goUPERWrite10(state, bits, value.Price)
-	state.Pop()
-	if present1 {
-		state.Push("extras")
-		goUPERWrite11(state, bits, (*value.Extras))
-		state.Pop()
-	}
-}
-
-func goUPERRead55(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles_SequenceItem {
+func ReadRates_SequenceOfByAxles_SequenceItemUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles_SequenceItem {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByAxles_SequenceItem
 		return zero
@@ -2551,10 +1236,10 @@ func goUPERRead55(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles_Se
 	var sequence1 Rates_SequenceOfByAxles_SequenceItem
 	extensions2 := bits.ReadBit()
 	state.Push("axles")
-	sequence1.Axles = goUPERRead61(state, bits)
+	sequence1.Axles = ReadRates_SequenceOfByAxles_SequenceItem_IntegerAxlesUPER(state, bits)
 	state.Pop()
 	state.Push("price")
-	sequence1.Price = goUPERRead10(state, bits)
+	sequence1.Price = ReadPriceUPER(state, bits)
 	state.Pop()
 	if extensions2 {
 		rt.ReadAdditions(bits, 0)
@@ -2563,24 +1248,7 @@ func goUPERRead55(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles_Se
 	return value
 }
 
-func goUPERWrite55(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByAxles_SequenceItem) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	bits.Write(int64(0), 1)
-	state.Push("axles")
-	goUPERWrite61(state, bits, value.Axles)
-	state.Pop()
-	state.Push("price")
-	goUPERWrite10(state, bits, value.Price)
-	state.Pop()
-}
-
-func goUPERRead56(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem {
+func ReadRates_SequenceOfByWeight_ChoiceItemUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight_ChoiceItem
 		return zero
@@ -2597,11 +1265,11 @@ func goUPERRead56(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_C
 		switch index4 {
 		case 0:
 			state.Push("total")
-			choice1.Total = rt.Ptr(goUPERRead62(state, bits))
+			choice1.Total = rt.Ptr(ReadRates_SequenceOfByWeight_ChoiceItem_SequenceTotalUPER(state, bits))
 			state.Pop()
 		case 1:
 			state.Push("axle")
-			choice1.Axle = rt.Ptr(goUPERRead63(state, bits))
+			choice1.Axle = rt.Ptr(ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxleUPER(state, bits))
 			state.Pop()
 		default:
 			state.Fail(rt.ErrMalformedUPER, "invalid UPER choice index")
@@ -2611,31 +1279,7 @@ func goUPERRead56(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_C
 	return value
 }
 
-func goUPERWrite56(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByWeight_ChoiceItem) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	rt.CheckChoice(state, rt.One(value.Total != nil)+rt.One(value.Axle != nil))
-	if value.Total != nil {
-		bits.Write(int64(0), 1)
-		bits.Write(int64(0), 1)
-		state.Push("total")
-		goUPERWrite62(state, bits, (*value.Total))
-		state.Pop()
-	} else if value.Axle != nil {
-		bits.Write(int64(0), 1)
-		bits.Write(int64(1), 1)
-		state.Push("axle")
-		goUPERWrite63(state, bits, (*value.Axle))
-		state.Pop()
-	}
-}
-
-func goUPERRead57(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfLanes_SequenceItem {
+func ReadTariff_ChoicePlan_SequenceOfLanes_SequenceItemUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfLanes_SequenceItem {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfLanes_SequenceItem
 		return zero
@@ -2644,10 +1288,10 @@ func goUPERRead57(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	var sequence1 Tariff_ChoicePlan_SequenceOfLanes_SequenceItem
 	extensions2 := bits.ReadBit()
 	state.Push("lane")
-	sequence1.Lane = goUPERRead64(state, bits)
+	sequence1.Lane = ReadTariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLaneUPER(state, bits)
 	state.Pop()
 	state.Push("rates")
-	sequence1.Rates = goUPERRead8(state, bits)
+	sequence1.Rates = ReadRatesUPER(state, bits)
 	state.Pop()
 	if extensions2 {
 		rt.ReadAdditions(bits, 0)
@@ -2656,24 +1300,7 @@ func goUPERRead57(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	return value
 }
 
-func goUPERWrite57(state *rt.Context, bits *rt.Buffer, value Tariff_ChoicePlan_SequenceOfLanes_SequenceItem) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	bits.Write(int64(0), 1)
-	state.Push("lane")
-	goUPERWrite64(state, bits, value.Lane)
-	state.Pop()
-	state.Push("rates")
-	goUPERWrite8(state, bits, value.Rates)
-	state.Pop()
-}
-
-func goUPERRead58(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem {
+func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItemUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem
 		return zero
@@ -2690,11 +1317,11 @@ func goUPERRead58(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 		switch index4 {
 		case 0:
 			state.Push("entry")
-			choice1.Entry = rt.Ptr(goUPERRead65(state, bits))
+			choice1.Entry = rt.Ptr(ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntryUPER(state, bits))
 			state.Pop()
 		case 1:
 			state.Push("exit")
-			choice1.Exit = rt.Ptr(goUPERRead66(state, bits))
+			choice1.Exit = rt.Ptr(ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExitUPER(state, bits))
 			state.Pop()
 		default:
 			state.Fail(rt.ErrMalformedUPER, "invalid UPER choice index")
@@ -2704,31 +1331,7 @@ func goUPERRead58(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	return value
 }
 
-func goUPERWrite58(state *rt.Context, bits *rt.Buffer, value Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	rt.CheckChoice(state, rt.One(value.Entry != nil)+rt.One(value.Exit != nil))
-	if value.Entry != nil {
-		bits.Write(int64(0), 1)
-		bits.Write(int64(0), 1)
-		state.Push("entry")
-		goUPERWrite65(state, bits, (*value.Entry))
-		state.Pop()
-	} else if value.Exit != nil {
-		bits.Write(int64(0), 1)
-		bits.Write(int64(1), 1)
-		state.Push("exit")
-		goUPERWrite66(state, bits, (*value.Exit))
-		state.Pop()
-	}
-}
-
-func goUPERRead59(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceTimed_IntegerDuration {
+func ReadTariff_ChoicePlan_SequenceTimed_IntegerDurationUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceTimed_IntegerDuration {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceTimed_IntegerDuration
 		return zero
@@ -2742,22 +1345,7 @@ func goUPERRead59(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	return value
 }
 
-func goUPERWrite59(state *rt.Context, bits *rt.Buffer, value Tariff_ChoicePlan_SequenceTimed_IntegerDuration) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "1", Max: "1440", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("1")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("1440")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "1", Max: "1440", Extensible: false})
-}
-
-func goUPERRead60(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass_SequenceItem_EnumeratedClass {
+func ReadRates_SequenceOfByClass_SequenceItem_EnumeratedClassUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass_SequenceItem_EnumeratedClass {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByClass_SequenceItem_EnumeratedClass
 		return zero
@@ -2769,25 +1357,7 @@ func goUPERRead60(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass_Se
 	return value
 }
 
-func goUPERWrite60(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByClass_SequenceItem_EnumeratedClass) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	index1 := rt.SelectInt(false, func() int64 { return rt.EnumIndex(state, int64(value)) }, func() int64 { return rt.EnumIndex(state, int64(value), 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) })
-	if false {
-		bits.Write(int64(1), 1)
-		rt.WriteSmallNumber(bits, index1)
-	} else {
-		bits.Write(int64(0), 1)
-		bits.Write(index1, 4)
-	}
-}
-
-func goUPERRead61(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles_SequenceItem_IntegerAxles {
+func ReadRates_SequenceOfByAxles_SequenceItem_IntegerAxlesUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles_SequenceItem_IntegerAxles {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByAxles_SequenceItem_IntegerAxles
 		return zero
@@ -2798,19 +1368,7 @@ func goUPERRead61(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles_Se
 	return value
 }
 
-func goUPERWrite61(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByAxles_SequenceItem_IntegerAxles) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, value, rt.Bounds{Min: "2", Max: "10", Extensible: true})
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, value, rt.Bounds{Min: "2", Max: "10", Extensible: true})
-}
-
-func goUPERRead62(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal {
+func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceTotalUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal
 		return zero
@@ -2819,13 +1377,13 @@ func goUPERRead62(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_C
 	var sequence1 Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal
 	extensions2 := bits.ReadBit()
 	state.Push("limit")
-	sequence1.Limit = goUPERRead67(state, bits)
+	sequence1.Limit = ReadRates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimitUPER(state, bits)
 	state.Pop()
 	state.Push("unit")
-	sequence1.Unit = goUPERRead9(state, bits)
+	sequence1.Unit = ReadUnitUPER(state, bits)
 	state.Pop()
 	state.Push("price")
-	sequence1.Price = goUPERRead10(state, bits)
+	sequence1.Price = ReadPriceUPER(state, bits)
 	state.Pop()
 	if extensions2 {
 		rt.ReadAdditions(bits, 0)
@@ -2834,27 +1392,7 @@ func goUPERRead62(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_C
 	return value
 }
 
-func goUPERWrite62(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	bits.Write(int64(0), 1)
-	state.Push("limit")
-	goUPERWrite67(state, bits, value.Limit)
-	state.Pop()
-	state.Push("unit")
-	goUPERWrite9(state, bits, value.Unit)
-	state.Pop()
-	state.Push("price")
-	goUPERWrite10(state, bits, value.Price)
-	state.Pop()
-}
-
-func goUPERRead63(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle {
+func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxleUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle
 		return zero
@@ -2863,16 +1401,16 @@ func goUPERRead63(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_C
 	var sequence1 Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle
 	extensions2 := bits.ReadBit()
 	state.Push("limit")
-	sequence1.Limit = goUPERRead68(state, bits)
+	sequence1.Limit = ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimitUPER(state, bits)
 	state.Pop()
 	state.Push("axle")
-	sequence1.Axle = goUPERRead69(state, bits)
+	sequence1.Axle = ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxleUPER(state, bits)
 	state.Pop()
 	state.Push("unit")
-	sequence1.Unit = goUPERRead9(state, bits)
+	sequence1.Unit = ReadUnitUPER(state, bits)
 	state.Pop()
 	state.Push("price")
-	sequence1.Price = goUPERRead10(state, bits)
+	sequence1.Price = ReadPriceUPER(state, bits)
 	state.Pop()
 	if extensions2 {
 		rt.ReadAdditions(bits, 0)
@@ -2881,30 +1419,7 @@ func goUPERRead63(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_C
 	return value
 }
 
-func goUPERWrite63(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	bits.Write(int64(0), 1)
-	state.Push("limit")
-	goUPERWrite68(state, bits, value.Limit)
-	state.Pop()
-	state.Push("axle")
-	goUPERWrite69(state, bits, value.Axle)
-	state.Pop()
-	state.Push("unit")
-	goUPERWrite9(state, bits, value.Unit)
-	state.Pop()
-	state.Push("price")
-	goUPERWrite10(state, bits, value.Price)
-	state.Pop()
-}
-
-func goUPERRead64(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLane {
+func ReadTariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLaneUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLane {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLane
 		return zero
@@ -2918,22 +1433,7 @@ func goUPERRead64(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	return value
 }
 
-func goUPERWrite64(state *rt.Context, bits *rt.Buffer, value Tariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLane) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "255", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("255")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "255", Extensible: false})
-}
-
-func goUPERRead65(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntry {
+func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntryUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntry {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntry
 		return zero
@@ -2942,10 +1442,10 @@ func goUPERRead65(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	var sequence1 Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntry
 	extensions2 := bits.ReadBit()
 	state.Push("destination")
-	sequence1.Destination = goUPERRead7(state, bits)
+	sequence1.Destination = ReadDestinationUPER(state, bits)
 	state.Pop()
 	state.Push("rates")
-	sequence1.Rates = goUPERRead8(state, bits)
+	sequence1.Rates = ReadRatesUPER(state, bits)
 	state.Pop()
 	if extensions2 {
 		rt.ReadAdditions(bits, 0)
@@ -2954,24 +1454,7 @@ func goUPERRead65(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	return value
 }
 
-func goUPERWrite65(state *rt.Context, bits *rt.Buffer, value Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntry) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	bits.Write(int64(0), 1)
-	state.Push("destination")
-	goUPERWrite7(state, bits, value.Destination)
-	state.Pop()
-	state.Push("rates")
-	goUPERWrite8(state, bits, value.Rates)
-	state.Pop()
-}
-
-func goUPERRead66(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit {
+func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExitUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit
 		return zero
@@ -2982,11 +1465,11 @@ func goUPERRead66(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	present3 := bits.ReadLong(1)
 	if present3&int64(1) != 0 {
 		state.Push("origin")
-		sequence1.Origin = rt.Ptr(goUPERRead70(state, bits))
+		sequence1.Origin = rt.Ptr(ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOriginUPER(state, bits))
 		state.Pop()
 	}
 	state.Push("rates")
-	sequence1.Rates = goUPERRead8(state, bits)
+	sequence1.Rates = ReadRatesUPER(state, bits)
 	state.Pop()
 	if extensions2 {
 		rt.ReadAdditions(bits, 0)
@@ -2995,28 +1478,7 @@ func goUPERRead66(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 	return value
 }
 
-func goUPERWrite66(state *rt.Context, bits *rt.Buffer, value Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	if state.Err() != nil {
-		return
-	}
-	present1 := value.Origin != nil
-	bits.Write(int64(0), 1)
-	bits.Write(rt.One(present1), 1)
-	if present1 {
-		state.Push("origin")
-		goUPERWrite70(state, bits, (*value.Origin))
-		state.Pop()
-	}
-	state.Push("rates")
-	goUPERWrite8(state, bits, value.Rates)
-	state.Pop()
-}
-
-func goUPERRead67(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimit {
+func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimitUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimit {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimit
 		return zero
@@ -3030,22 +1492,7 @@ func goUPERRead67(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_C
 	return value
 }
 
-func goUPERWrite67(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimit) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "16777215", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("16777215")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "16777215", Extensible: false})
-}
-
-func goUPERRead68(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimit {
+func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimitUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimit {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimit
 		return zero
@@ -3059,22 +1506,7 @@ func goUPERRead68(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_C
 	return value
 }
 
-func goUPERWrite68(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimit) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "16777215", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("16777215")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "16777215", Extensible: false})
-}
-
-func goUPERRead69(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxle {
+func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxleUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxle {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxle
 		return zero
@@ -3088,22 +1520,7 @@ func goUPERRead69(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_C
 	return value
 }
 
-func goUPERWrite69(state *rt.Context, bits *rt.Buffer, value Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxle) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65535")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
-}
-
-func goUPERRead70(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOrigin {
+func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOriginUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOrigin {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOrigin
 		return zero
@@ -3115,19 +1532,4 @@ func goUPERRead70(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_Sequence
 		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
 	}
 	return value
-}
-
-func goUPERWrite70(state *rt.Context, bits *rt.Buffer, value Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOrigin) {
-	if !state.Enter() {
-		return
-	}
-	defer state.Leave()
-	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "1", Max: "2048", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("1")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("2048")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
-	}
-	if state.Err() != nil {
-		return
-	}
-	rt.WriteInteger(bits, rt.Int(int64(value)), rt.Bounds{Min: "1", Max: "2048", Extensible: false})
 }
