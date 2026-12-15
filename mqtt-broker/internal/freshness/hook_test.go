@@ -2,78 +2,106 @@ package freshness
 
 import (
 	"bytes"
-	"errors"
+	"fmt"
 	"io"
 	"net"
 	"testing"
 	"time"
 
 	mqtt "github.com/mochi-mqtt/server/v2"
+	"github.com/mochi-mqtt/server/v2/hooks/auth"
 	"github.com/mochi-mqtt/server/v2/packets"
 )
 
-func TestStalePublishAcknowledgments(t *testing.T) {
-	s := mqtt.New(nil)
+func TestRejectedPublishDisconnects(t *testing.T) {
+	const topic = "v1/g32/d/q/c/j/k/20"
+	s := mqtt.New(&mqtt.Options{InlineClient: true})
 	defer s.Close()
-	h := NewHook(Limits{"BSM": 2 * time.Second})
+	if err := s.AddHook(new(auth.AllowHook), nil); err != nil {
+		t.Fatal(err)
+	}
+	routed := false
+	if err := s.Subscribe(topic, 1, func(*mqtt.Client, packets.Subscription, packets.Packet) { routed = true }); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Publish(topic, []byte("previous"), true, 0); err != nil {
+		t.Fatal(err)
+	}
+	if !routed {
+		t.Fatal("subscriber missed initial publish")
+	}
+
+	h := NewHook(s, Limits{"BSM": 2 * time.Second})
 	h.now = func() time.Time { return time.Date(2026, 1, 1, 0, 1, 3, 0, time.UTC) }
 	if err := s.AddHook(h, nil); err != nil {
 		t.Fatal(err)
 	}
-	client, server := net.Pipe()
-	defer client.Close()
-	defer server.Close()
-	client.SetDeadline(time.Now().Add(3 * time.Second))
-	cl := s.NewClient(server, "test", "car", true)
-	cl.Properties.ProtocolVersion = 5
-	pk := packets.Packet{TopicName: "v1/g32/d/q/c/j/k/20", PacketID: 1, Payload: sample(t, "BSM")}
-	for qos, kind := range map[byte]byte{1: packets.Puback, 2: packets.Pubrec} {
-		pk.FixedHeader = packets.FixedHeader{Type: packets.Publish, Retain: true, Qos: qos}
-		result := make(chan error, 1)
-		go func() { result <- s.InjectPacket(cl, pk) }()
-		var header [2]byte
-		if _, err := io.ReadFull(client, header[:]); err != nil {
-			t.Fatal(err)
-		}
-		body := make([]byte, header[1])
-		if _, err := io.ReadFull(client, body); err != nil {
-			t.Fatal(err)
-		}
-		if err := <-result; err != nil {
-			t.Fatal(err)
-		}
-		if header[0] != kind<<4 || len(body) < 3 || body[2] != 0x83 {
-			t.Fatalf("QoS %d: unexpected reply %x %x", qos, header, body)
-		}
-		if _, ok := s.Topics.Retained.Get(pk.TopicName); ok {
-			t.Fatal("stale frame retained")
+
+	for _, tc := range []struct {
+		name    string
+		payload []byte
+		code    byte
+		reason  string
+	}{
+		{"stale", sample(t, "BSM"), 0x83, "J2735 message age exceeded limit"},
+		{"malformed", []byte{0, 20, 8, 0}, 0x99, "Invalid J2735 ASN.1 payload"},
+		{"mismatch", sample(t, "SPAT1"), 0x99, "Invalid J2735 ASN.1 payload"},
+	} {
+		for _, version := range []byte{5, 4, 3} {
+			for qos := byte(0); qos <= 2; qos++ {
+				t.Run(fmt.Sprintf("%s/v%d/qos%d", tc.name, version, qos), func(t *testing.T) {
+					routed = false
+					client, server := net.Pipe()
+					defer client.Close()
+					defer server.Close()
+					client.SetDeadline(time.Now().Add(3 * time.Second))
+					cl := s.NewClient(server, "test", "car", false)
+					cl.Properties.ProtocolVersion = version
+					cl.State.Inflight.ResetReceiveQuota(10)
+					pk := packets.Packet{FixedHeader: packets.FixedHeader{Type: packets.Publish, Retain: true, Qos: qos}, TopicName: topic, Payload: tc.payload}
+					if qos > 0 {
+						pk.PacketID = 1
+					}
+					result := make(chan error, 1)
+					go func() { result <- s.InjectPacket(cl, pk) }()
+					checkDisconnect(t, s, client, version, tc.code, tc.reason)
+					if err := <-result; err != nil {
+						t.Fatal(err)
+					}
+					if !cl.Closed() || routed {
+						t.Fatalf("closed=%v routed=%v", cl.Closed(), routed)
+					}
+					if retained, ok := s.Topics.Retained.Get(topic); !ok || string(retained.Payload) != "previous" {
+						t.Fatal("rejected publish changed retained message")
+					}
+				})
+			}
 		}
 	}
 }
 
-func TestPublishRefusal(t *testing.T) {
-	s := mqtt.New(nil)
-	defer s.Close()
-	h := NewHook(Limits{"BSM": 2 * time.Second})
-	if err := s.AddHook(h, nil); err != nil {
-		t.Fatal(err)
-	}
-	cl := s.NewClient(nil, "test", "car", false)
-	pk := packets.Packet{TopicName: "v1/g32/d/q/c/j/k/20", Payload: []byte{0, 20, 8, 0}}
-	for _, tc := range []struct {
-		version, qos byte
-		want         packets.Code
-	}{
-		{5, 1, packets.ErrPayloadFormatInvalid},
-		{5, 2, packets.ErrPayloadFormatInvalid},
-		{5, 0, packets.CodeSuccessIgnore},
-		{4, 1, packets.CodeSuccessIgnore},
-	} {
-		cl.Properties.ProtocolVersion = tc.version
-		pk.FixedHeader.Qos = tc.qos
-		if _, err := h.OnPublish(cl, pk); !errors.Is(err, tc.want) {
-			t.Errorf("protocol %d QoS %d: got %v, want %v", tc.version, tc.qos, err, tc.want)
+func checkDisconnect(t *testing.T, s *mqtt.Server, client net.Conn, version, code byte, reason string) {
+	t.Helper()
+	peer := s.NewClient(client, "test", "peer", false)
+	peer.Properties.ProtocolVersion = version
+	var header packets.FixedHeader
+	if version == 5 {
+		if err := peer.ReadFixedHeader(&header); err != nil {
+			t.Fatal(err)
 		}
+		if header.Type != packets.Disconnect {
+			t.Fatalf("expected DISCONNECT, got packet type %d", header.Type)
+		}
+		reply, err := peer.ReadPacket(&header)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reply.ReasonCode != code || reply.Properties.ReasonString != reason {
+			t.Fatalf("unexpected DISCONNECT: %#x %q", reply.ReasonCode, reply.Properties.ReasonString)
+		}
+	}
+	if err := peer.ReadFixedHeader(&header); err != io.EOF {
+		t.Fatalf("expected connection close, got %v (header %+v)", err, header)
 	}
 }
 
@@ -84,7 +112,7 @@ func TestRefusalPreservesRetainedMessageAndAllowsClear(t *testing.T) {
 	if err := s.Publish(topic, []byte("previous"), true, 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddHook(NewHook(Limits{"BSM": 2 * time.Second}), nil); err != nil {
+	if err := s.AddHook(NewHook(s, Limits{"BSM": 2 * time.Second}), nil); err != nil {
 		t.Fatal(err)
 	}
 	truncated := []byte{0, 20, 8, 0}
@@ -111,7 +139,7 @@ func TestRefusalPreservesRetainedMessageAndAllowsClear(t *testing.T) {
 func TestFreshPublishAcceptedAndRetained(t *testing.T) {
 	s := mqtt.New(&mqtt.Options{InlineClient: true})
 	defer s.Close()
-	h := NewHook(Limits{"BSM": 2 * time.Second})
+	h := NewHook(s, Limits{"BSM": 2 * time.Second})
 	// BSM fixture has secMark 59299ms -> fresh at 00:01:00.500 (1.201s old).
 	h.now = func() time.Time { return time.Date(2026, 1, 1, 0, 1, 0, 500000000, time.UTC) }
 	if err := s.AddHook(h, nil); err != nil {

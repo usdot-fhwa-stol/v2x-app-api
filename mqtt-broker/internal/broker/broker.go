@@ -160,7 +160,7 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 	}
 
 	if len(s.J2735MaxAge) > 0 {
-		if err := server.AddHook(freshness.NewHook(s.J2735MaxAge), nil); err != nil {
+		if err := server.AddHook(freshness.NewHook(server, s.J2735MaxAge), nil); err != nil {
 			return nil, fmt.Errorf("add J2735 freshness hook: %w", err)
 		}
 		log.Info("J2735 age limits enabled", "limits", s.J2735MaxAge)

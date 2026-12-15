@@ -152,11 +152,13 @@ start time, a TIM validity period and the provider's routing time do not establi
 generation time. Keep the broker and sender clocks synchronized. This check
 does not protect against forged timestamps or reject future dates.
 
-For MQTT 5 QoS 1 and 2 the broker replies with PUBACK or PUBREC. It uses
-`0x83` for a stale message and `0x99` for a malformed frame, invalid clock
-encoding or topic/type mismatch. MQTT 3 clients receive the normal QoS
-acknowledgment for discarded publishes. QoS 0 receives no reply. Debug logs
-record the reason without the payload.
+At every QoS level, the broker disconnects publishers of rejected messages
+without acknowledging, routing or retaining the publish. Existing retained
+messages stay intact. MQTT 5 clients receive DISCONNECT with reason code
+`0x83` (J2735 message age exceeded limit) or `0x99` (Invalid J2735 ASN.1 payload)
+for a malformed frame, invalid clock encoding or topic/type mismatch.
+For MQTT 3.x, the broker closes the connection without sending a packet.
+WARN logs include the client, topic and error without the payload.
 
 ## Retained messages
 
