@@ -255,6 +255,17 @@ func TestWideAreaPublishReachesEachClientOnce(t *testing.T) {
 	cell.expect(tim)
 }
 
+func TestOverlappingRetainedQueriesDeliverOnce(t *testing.T) {
+	s, _ := newServer(t)
+	tim := area + "-/-/TIM"
+	publish(t, s, tim, "tim", true)
+	for _, filter := range []string{"+/y/#", "-/-/#", "x/-/#"} {
+		car := dial(t, s, filter)
+		car.subscribe(area + filter)
+		car.expect(tim)
+	}
+}
+
 func TestRetainedWideAreaMessages(t *testing.T) {
 	s, _ := newServer(t)
 	tim := area + "-/-/Software/Application/v/j2735/TIM/1"

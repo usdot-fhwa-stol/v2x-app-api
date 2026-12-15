@@ -69,3 +69,20 @@ live delivery. This lets the regional branch track delivery per connection.
 
 A publish hook rejecting a QoS 2 message returns its reason in PUBREC.
 QoS 1 continues to use PUBACK.
+
+### 7. Restore sessions and retained deadlines
+
+Pebble saves granted subscriptions, the session expiry flag and the disconnect
+time. Restore skips rejected filters and filters without a session. Older records
+without a disconnect time start their offline timer at restore. The server
+recounts restored subscriptions, inflight packets and retained messages before
+expiring sessions. Retained messages keep their original publish time and use
+the shorter of the MQTT expiry interval and the configured limit.
+
+### 8. Delivery and disconnect handling
+
+If a full outbound queue drops a QoS publish, the server restores the send quota,
+decrements the inflight count and notifies storage. Natural session expiry sends
+a pending Will under the session lock. The Will delay ends at publication, when
+the retained lifetime begins. The publish denial test waits for disconnect
+processing to finish before checking the client state.

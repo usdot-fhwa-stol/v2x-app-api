@@ -189,7 +189,7 @@ func missesPlaceholdersFrom(geohash []string, from int) bool {
 		return false
 	}
 	for _, g := range geohash[from:] {
-		if g != "+" && g != "#" {
+		if g != "+" && g != "#" && g != Placeholder {
 			return true
 		}
 	}
@@ -211,7 +211,12 @@ func (l Layout) RetainedQueries(filter string) []string {
 	}
 	var out []string
 	for area := MinWideLevel; area < GeohashLevels; area++ {
-		if !missesPlaceholdersFrom(p.geohash, area) {
+		// Only replace a literal cell character. A '+' or '-' already
+		// matches the placeholder in the original or a more specific query.
+		if area >= len(p.geohash) || p.geohash[area] == "#" {
+			break
+		}
+		if p.geohash[area] == "+" || p.geohash[area] == Placeholder {
 			continue
 		}
 		g := append(make([]string, 0, GeohashLevels), p.geohash[:area]...)

@@ -4,9 +4,11 @@ package mqtt
 
 import (
 	"io"
+	"net"
 	"testing"
 	"time"
 
+	"github.com/mochi-mqtt/server/v2/hooks/storage"
 	"github.com/mochi-mqtt/server/v2/packets"
 	"github.com/stretchr/testify/require"
 )
@@ -173,6 +175,26 @@ func TestWillPermissionRecheckedAtDelivery(t *testing.T) {
 	require.Zero(t, s.Topics.Retained.Len())
 }
 
+func TestDelayedRetainedWillAtSessionExpiry(t *testing.T) {
+	s := newServer()
+	defer s.Close()
+	cl := s.NewClient(nil, "test", "car", false)
+	s.Clients.Add(cl)
+	cl.Properties.ProtocolVersion = 5
+	cl.Properties.Props = packets.Properties{SessionExpiryInterval: 10, SessionExpiryIntervalFlag: true}
+	cl.Properties.Will = Will{Flag: 1, TopicName: "status", Payload: []byte("offline"), Retain: true, WillDelayInterval: 10}
+	s.sendLWT(cl)
+	cl.Stop(nil)
+	due := cl.StopTime() + 10
+	s.clearExpiredClients(due)
+	require.Zero(t, s.Clients.Len())
+	require.Zero(t, s.loop.willDelayed.Len())
+	pk, ok := s.Topics.Retained.Get("status")
+	require.True(t, ok)
+	require.Equal(t, due, pk.Created)
+	require.Zero(t, pk.Expiry)
+}
+
 func TestReplayDropsRevokedPublish(t *testing.T) {
 	s := New(&Options{Logger: logger})
 	defer s.Close()
@@ -184,6 +206,87 @@ func TestReplayDropsRevokedPublish(t *testing.T) {
 	require.NoError(t, cl.ResendInflightMessages(true))
 	require.Zero(t, cl.State.Inflight.Len())
 	require.Zero(t, s.Info.Inflight)
+}
+
+func TestRestoreOnlyGrantedSubscriptionsForExistingSessions(t *testing.T) {
+	s := newServer()
+	defer s.Close()
+	cl := s.NewClient(nil, "test", "car", false)
+	s.Clients.Add(cl)
+	s.loadSubscriptions([]storage.Subscription{
+		{Client: cl.ID, Filter: "granted", Qos: 1},
+		{Client: cl.ID, Filter: "denied", Qos: packets.ErrNotAuthorized.Code},
+		{Client: "gone", Filter: "orphan"},
+	})
+	require.Empty(t, s.Topics.Subscribers("orphan").Subscriptions)
+	require.Empty(t, s.Topics.Subscribers("denied").Subscriptions)
+	require.Equal(t, 1, cl.State.Subscriptions.Len())
+	require.Contains(t, s.Topics.Subscribers("granted").Subscriptions, cl.ID)
+}
+
+func TestRestoreSessionExpiryFromStoredInterval(t *testing.T) {
+	s := newServer()
+	defer s.Close()
+	disconnected := time.Now().Unix() - 20
+	s.loadClients([]storage.Client{{
+		ID: "car", ProtocolVersion: 5, Disconnected: disconnected,
+		Properties: storage.ClientProperties{SessionExpiryInterval: 30},
+	}})
+	cl, ok := s.Clients.Get("car")
+	require.True(t, ok)
+	require.Equal(t, disconnected, cl.StopTime())
+	s.clearExpiredClients(disconnected + 30)
+	require.Zero(t, s.Clients.Len())
+}
+
+func TestRestoreRetainedExpiry(t *testing.T) {
+	s := newServer()
+	defer s.Close()
+	now := time.Now().Unix()
+	msg := storage.Message{
+		FixedHeader: packets.FixedHeader{Type: packets.Publish, Retain: true},
+		TopicName:   "tim", Payload: []byte("work zone"), Created: now - 10,
+		Properties: storage.MessageProperties{MessageExpiryInterval: 60},
+	}
+	s.loadRetained([]storage.Message{msg})
+	pk, ok := s.Topics.Retained.Get(msg.TopicName)
+	require.True(t, ok)
+	require.Equal(t, now+50, pk.Expiry)
+	s.clearExpiredRetainedMessages(now + 50)
+	require.Empty(t, s.Topics.Messages(msg.TopicName))
+
+	msg.Created = now - 61
+	s.loadRetained([]storage.Message{msg})
+	require.Empty(t, s.Topics.Messages(msg.TopicName))
+}
+
+type dropHook struct {
+	HookBase
+	dropped uint16
+}
+
+func (h *dropHook) ID() string                                { return "drop-hook" }
+func (h *dropHook) Provides(b byte) bool                      { return b == OnQosDropped }
+func (h *dropHook) OnQosDropped(_ *Client, pk packets.Packet) { h.dropped = pk.PacketID }
+
+func TestFullOutboundQueueRollsBackInflight(t *testing.T) {
+	s := newServer()
+	defer s.Close()
+	h := new(dropHook)
+	require.NoError(t, s.AddHook(h, nil))
+	r, w := net.Pipe()
+	defer r.Close()
+	defer w.Close()
+	cl := s.NewClient(r, "test", "car", false)
+	cl.State.outbound = make(chan *packets.Packet)
+	cl.State.Inflight.ResetSendQuota(1)
+	pk := *packets.TPacketData[packets.Publish].Get(packets.TPublishQos1).Packet
+	out, err := s.publishToClient(cl, packets.Subscription{Qos: 1}, pk)
+	require.ErrorIs(t, err, packets.ErrPendingClientWritesExceeded)
+	require.Zero(t, cl.State.Inflight.Len())
+	require.Zero(t, s.Info.Inflight)
+	require.Equal(t, out.PacketID, h.dropped)
+	require.Equal(t, int32(1), cl.State.Inflight.sendQuota)
 }
 
 func TestRetainedReplacementSurvivesConcurrentExpiry(t *testing.T) {
