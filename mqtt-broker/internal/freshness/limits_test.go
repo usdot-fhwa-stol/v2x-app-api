@@ -2,6 +2,7 @@ package freshness
 
 import (
 	"encoding/hex"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -67,25 +68,31 @@ func TestAgeAtPublish(t *testing.T) {
 		}{
 			{-100 * time.Millisecond, nil}, {2 * time.Second, nil}, {2*time.Second + time.Millisecond, ErrStale},
 		} {
-			if got := limits.Check(topic, data, sent.Add(tc.age)); got != tc.want {
+			if got := limits.Check(topic, data, sent.Add(tc.age)); !errors.Is(got, tc.want) {
 				t.Errorf("%s age %s: got %v, want %v", topic, tc.age, got, tc.want)
 			}
 		}
 	}
-	if limits.Check("v1/g32/d/q/c/19", data, sent) != ErrMalformed {
-		t.Error("topic and frame type mismatch accepted")
+	if err := limits.Check("v1/g32/d/q/c/19", data, sent); !errors.Is(err, ErrTypeMismatch) || !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "expects SPAT, frame is BSM (id=20)") {
+		t.Errorf("topic and frame type mismatch: got %v", err)
 	}
 	if limits.Check("v1/g32/d/q/c/32", nil, sent) != nil {
 		t.Error("unconfigured type checked")
 	}
-	if limits.Check("v1/g32/d/q/c/20", data[:len(data)-1], sent) != ErrMalformed {
-		t.Error("truncated frame accepted")
+	if err := limits.Check("v1/g32/d/q/c/20", data[:len(data)-1], sent); !errors.Is(err, ErrInvalidFrame) || !errors.Is(err, ErrMalformed) {
+		t.Errorf("truncated frame: got %v", err)
 	}
-	if limits.Check("v1/g32/d/q/c/20", append(data, 0), sent) != ErrMalformed {
-		t.Error("trailing data accepted")
+	if err := limits.Check("v1/g32/d/q/c/20", append(data, 0), sent); !errors.Is(err, ErrInvalidFrame) || !errors.Is(err, ErrMalformed) {
+		t.Errorf("trailing data: got %v", err)
 	}
-	if limits.Check("x/j2735/TIM/42", sample(t, "TIM"), sent) != ErrStale {
-		t.Error("old retained TIM accepted")
+	if err := limits.Check("v1/g32/d/q/c/20", []byte{0, 20, 1, 0}, sent); !errors.Is(err, ErrInvalidTimestamp) || !errors.Is(err, ErrMalformed) {
+		t.Errorf("truncated clock: got %v", err)
+	}
+	if err := limits.Check("v1/g32/d/q/c/20", []byte("001g"), sent); !errors.Is(err, ErrInvalidEnvelope) || !errors.Is(err, ErrMalformed) {
+		t.Errorf("bad hex envelope: got %v", err)
+	}
+	if err := limits.Check("x/j2735/TIM/42", sample(t, "TIM"), sent); !errors.Is(err, ErrStale) {
+		t.Errorf("old retained TIM: got %v", err)
 	}
 }
 

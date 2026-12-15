@@ -43,9 +43,11 @@ func TestRejectedPublishDisconnects(t *testing.T) {
 		code    byte
 		reason  string
 	}{
-		{"stale", sample(t, "BSM"), 0x83, "J2735 message age exceeded limit"},
-		{"malformed", []byte{0, 20, 8, 0}, 0x99, "Invalid J2735 ASN.1 payload"},
-		{"mismatch", sample(t, "SPAT1"), 0x99, "Invalid J2735 ASN.1 payload"},
+		{"stale", sample(t, "BSM"), 0x83, "J2735 message age 3.701s exceeds 2s limit"},
+		{"invalid_envelope", []byte("001g"), 0x99, "invalid J2735 envelope: malformed hex"},
+		{"invalid_frame", []byte{0, 20, 8, 0}, 0x99, "invalid J2735 UPER MessageFrame"},
+		{"invalid_timestamp", []byte{0, 20, 1, 0}, 0x99, "invalid J2735 timestamp: malformed UPER at count: truncated bit field"},
+		{"type_mismatch", sample(t, "SPAT1"), 0x90, "J2735 message type mismatch: topic expects BSM, frame is SPAT (id=19)"},
 	} {
 		for _, version := range []byte{5, 4, 3} {
 			for qos := byte(0); qos <= 2; qos++ {
@@ -185,6 +187,7 @@ func TestRejectionMetricsAndRecentHistory(t *testing.T) {
 	}{
 		{"c1", "obu-1", sample(t, "BSM")},
 		{"c2", "obu-2", []byte{0, 20, 8, 0}},
+		{"c3", "obu-3", sample(t, "SPAT1")},
 	} {
 		now = now.Add(time.Second)
 		client, server := net.Pipe()
@@ -202,11 +205,12 @@ func TestRejectionMetricsAndRecentHistory(t *testing.T) {
 		}
 	}
 
-	if len(m.events) != 2 || m.events[0] != (metricEvent{"BSM", "stale"}) || m.events[1] != (metricEvent{"BSM", "invalid"}) {
+	wantEvents := []metricEvent{{"BSM", "stale"}, {"BSM", "invalid_frame"}, {"BSM", "type_mismatch"}}
+	if len(m.events) != len(wantEvents) || m.events[0] != wantEvents[0] || m.events[1] != wantEvents[1] || m.events[2] != wantEvents[2] {
 		t.Fatalf("metrics = %+v", m.events)
 	}
 	all, total := h.RecentRejections("", 10)
-	if total != 2 || len(all) != 2 || all[0].ClientID != "c2" || all[0].Reason != "invalid" || all[1].ClientID != "c1" || all[1].Reason != "stale" {
+	if total != 3 || len(all) != 3 || all[0].ClientID != "c3" || all[0].Reason != "type_mismatch" || all[1].ClientID != "c2" || all[1].Reason != "invalid_frame" || all[2].ClientID != "c1" || all[2].Reason != "stale" {
 		t.Fatalf("recent = %+v (total %d)", all, total)
 	}
 	filtered, fTotal := h.RecentRejections("obu-1", 10)
@@ -214,7 +218,7 @@ func TestRejectionMetricsAndRecentHistory(t *testing.T) {
 		t.Fatalf("filtered = %+v (total %d)", filtered, fTotal)
 	}
 	limited, lTotal := h.RecentRejections("", 1)
-	if lTotal != 2 || len(limited) != 1 || limited[0].ClientID != "c2" {
+	if lTotal != 3 || len(limited) != 1 || limited[0].ClientID != "c3" {
 		t.Fatalf("limited = %+v (total %d)", limited, lTotal)
 	}
 }

@@ -12,12 +12,12 @@ import (
 // no usable timestamp and return nil, nil.
 func unwrap(payload []byte) ([]byte, error) {
 	if len(payload) == 0 {
-		return nil, ErrMalformed
+		return nil, envelopeErr("empty payload")
 	}
 	if payload[0] == '0' || payload[0] == '1' {
 		decoded := make([]byte, hex.DecodedLen(len(payload)))
 		if _, err := hex.Decode(decoded, payload); err != nil {
-			return nil, ErrMalformed
+			return nil, envelopeErr("malformed hex")
 		}
 		payload = decoded
 	}
@@ -43,24 +43,24 @@ func routedFrame(payload []byte) ([]byte, error) {
 	for len(payload) > 0 {
 		field, typ, n := protowire.ConsumeTag(payload)
 		if n < 0 || typ == protowire.StartGroupType {
-			return nil, ErrMalformed
+			return nil, envelopeErr("malformed routed protobuf")
 		}
 		payload = payload[n:]
 		if field == 1 {
 			if typ != protowire.BytesType {
-				return nil, ErrMalformed
+				return nil, envelopeErr("malformed routed protobuf")
 			}
 			frame, n = protowire.ConsumeBytes(payload)
 		} else {
 			n = protowire.ConsumeFieldValue(field, typ, payload)
 		}
 		if n < 0 {
-			return nil, ErrMalformed
+			return nil, envelopeErr("malformed routed protobuf")
 		}
 		payload = payload[n:]
 	}
 	if len(frame) == 0 {
-		return nil, ErrMalformed
+		return nil, envelopeErr("malformed routed protobuf")
 	}
 	return frame, nil
 }
@@ -74,7 +74,7 @@ func signedFrame(payload []byte) ([]byte, error) {
 		return nil, nil
 	}
 	if len(data) == 0 {
-		return nil, ErrMalformed
+		return nil, envelopeErr("malformed 1609.2 signedData")
 	}
 	// Canonical OER uses a short length below 128, then a count of length octets.
 	size := uint64(data[0])
@@ -82,7 +82,7 @@ func signedFrame(payload []byte) ([]byte, error) {
 	if size >= 128 {
 		n := int(size & 0x7f)
 		if n == 0 || n > 4 || n > len(data) || data[0] == 0 {
-			return nil, ErrMalformed
+			return nil, envelopeErr("malformed 1609.2 signedData")
 		}
 		size = 0
 		for _, b := range data[:n] {
@@ -90,11 +90,11 @@ func signedFrame(payload []byte) ([]byte, error) {
 		}
 		data = data[n:]
 		if size < 128 {
-			return nil, ErrMalformed
+			return nil, envelopeErr("malformed 1609.2 signedData")
 		}
 	}
 	if size == 0 || size >= uint64(len(data)) { // signedData continues after the frame
-		return nil, ErrMalformed
+		return nil, envelopeErr("malformed 1609.2 signedData")
 	}
 	return data[:size], nil
 }

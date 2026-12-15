@@ -1,6 +1,7 @@
 package freshness
 
 import (
+	"errors"
 	"sync"
 	"time"
 
@@ -64,10 +65,7 @@ func (h *Hook) OnPublish(cl *mqtt.Client, pk packets.Packet) (packets.Packet, er
 		return pk, packets.ErrRejectPacket
 	}
 	msgType := topicCode(pk.TopicName)
-	reason := "invalid"
-	if err == ErrStale {
-		reason = "stale"
-	}
+	reason, disconnectCode := classifyRejection(err)
 	if h.metrics != nil {
 		h.metrics.J2735Rejected(msgType, reason)
 	}
@@ -83,20 +81,35 @@ func (h *Hook) OnPublish(cl *mqtt.Client, pk packets.Packet) (packets.Packet, er
 		Error:           err.Error(),
 		RejectedAt:      now.UTC(),
 	})
-	h.Log.Warn("Disconnecting publisher after J2735 rejection", "client", cl.ID, "topic", pk.TopicName, "error", err)
+	h.Log.Warn("Disconnecting publisher after J2735 rejection", "client", cl.ID, "topic", pk.TopicName, "reason", reason, "error", err)
 	if cl.Properties.ProtocolVersion == 5 {
-		code := packets.ErrPayloadFormatInvalid
-		code.Reason = "Invalid J2735 ASN.1 payload"
-		if err == ErrStale {
-			code = packets.ErrImplementationSpecificError
-			code.Reason = "J2735 message age exceeded limit"
-		}
-		_ = h.server.DisconnectClient(cl, code)
+		_ = h.server.DisconnectClient(cl, disconnectCode)
 	} else {
 		cl.Stop(err)
 	}
 	// Returning the disconnect code would make Mochi send a PUBACK or PUBREC.
 	return pk, packets.ErrRejectPacket
+}
+
+func classifyRejection(err error) (string, packets.Code) {
+	var reason string
+	var code packets.Code
+	switch {
+	case errors.Is(err, ErrStale):
+		reason, code = "stale", packets.ErrImplementationSpecificError
+	case errors.Is(err, ErrTypeMismatch):
+		reason, code = "type_mismatch", packets.ErrTopicNameInvalid
+	case errors.Is(err, ErrInvalidEnvelope):
+		reason, code = "invalid_envelope", packets.ErrPayloadFormatInvalid
+	case errors.Is(err, ErrInvalidFrame):
+		reason, code = "invalid_frame", packets.ErrPayloadFormatInvalid
+	case errors.Is(err, ErrInvalidTimestamp):
+		reason, code = "invalid_timestamp", packets.ErrPayloadFormatInvalid
+	default:
+		reason, code = "invalid", packets.ErrPayloadFormatInvalid
+	}
+	code.Reason = err.Error()
+	return reason, code
 }
 
 func (h *Hook) record(r Rejection) {

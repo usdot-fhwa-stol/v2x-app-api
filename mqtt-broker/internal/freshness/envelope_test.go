@@ -3,6 +3,7 @@ package freshness
 import (
 	"bytes"
 	"encoding/hex"
+	"errors"
 	"testing"
 )
 
@@ -57,8 +58,8 @@ func TestUnwrapMalformed(t *testing.T) {
 		{3, 0x81, 0, 0x40, 3, 0x80, 0x85, 1, 0, 0, 0, 0, 0},
 		{3, 0x81, 0, 0x40, 3, 0x80, 4, 0, 20, 1, 0x42},
 	} {
-		if _, err := unwrap(payload); err != ErrMalformed {
-			t.Errorf("%x: got %v, want malformed", payload, err)
+		if _, err := unwrap(payload); !errors.Is(err, ErrInvalidEnvelope) || !errors.Is(err, ErrMalformed) {
+			t.Errorf("%x: got %v, want invalid envelope", payload, err)
 		}
 	}
 	// Unsupported profiles and unknown binary envelopes pass through (nil, nil).

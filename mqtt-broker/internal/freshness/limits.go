@@ -12,9 +12,29 @@ import (
 )
 
 var (
-	ErrStale     = errors.New("J2735 generation time exceeds age limit")
-	ErrMalformed = errors.New("invalid J2735 frame or timestamp")
+	ErrStale            = errors.New("J2735 generation time exceeds age limit")
+	ErrMalformed        = errors.New("invalid J2735 frame or timestamp")
+	ErrTypeMismatch     = errors.New("J2735 message type mismatch")
+	ErrInvalidEnvelope  = errors.New("invalid J2735 envelope")
+	ErrInvalidFrame     = errors.New("invalid J2735 UPER MessageFrame")
+	ErrInvalidTimestamp = errors.New("invalid J2735 timestamp")
 )
+
+type checkError struct {
+	sentinel  error
+	malformed bool
+	detail    string
+}
+
+func (e *checkError) Error() string { return e.detail }
+
+func (e *checkError) Is(target error) bool {
+	return target == e.sentinel || (e.malformed && target == ErrMalformed)
+}
+
+func envelopeErr(detail string) error {
+	return &checkError{sentinel: ErrInvalidEnvelope, malformed: true, detail: "invalid J2735 envelope: " + detail}
+}
 
 // Codes follow j2735_message_ids. Only types with a message clock belong here.
 var codes = map[int]string{
@@ -88,15 +108,25 @@ func (l Limits) Check(topic string, payload []byte, now time.Time) error {
 		return err
 	}
 	frame, err := wire.DecodeFrameUPER(data)
-	if err != nil || len(frame.Body) == 0 || codes[int(frame.Id)] != code {
-		return ErrMalformed
+	if err != nil {
+		return &checkError{sentinel: ErrInvalidFrame, malformed: true, detail: "invalid J2735 UPER MessageFrame"}
+	}
+	if len(frame.Body) == 0 {
+		return &checkError{sentinel: ErrInvalidFrame, malformed: true, detail: "invalid J2735 UPER MessageFrame: empty body"}
+	}
+	if actual := codes[int(frame.Id)]; actual != code {
+		detail := fmt.Sprintf("J2735 message type mismatch: topic expects %s, frame id=%d", code, frame.Id)
+		if actual != "" {
+			detail = fmt.Sprintf("J2735 message type mismatch: topic expects %s, frame is %s (id=%d)", code, actual, frame.Id)
+		}
+		return &checkError{sentinel: ErrTypeMismatch, malformed: true, detail: detail}
 	}
 	stamp, err := wire.Timestamp(frame, now.UTC())
 	if err != nil {
-		return ErrMalformed
+		return &checkError{sentinel: ErrInvalidTimestamp, malformed: true, detail: fmt.Sprintf("invalid J2735 timestamp: %v", err)}
 	}
-	if !stamp.IsZero() && now.Sub(stamp) > limit {
-		return ErrStale
+	if age := now.Sub(stamp); !stamp.IsZero() && age > limit {
+		return &checkError{sentinel: ErrStale, detail: fmt.Sprintf("J2735 message age %s exceeds %s limit", age.Round(time.Millisecond), limit)}
 	}
 	return nil
 }
