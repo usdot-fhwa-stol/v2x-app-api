@@ -1141,9 +1141,10 @@ func (s *Server) publishToClient(cl *Client, sub packets.Subscription, pk packet
 	default:
 		atomic.AddInt64(&s.Info.MessagesDropped, 1)
 		cl.ops.hooks.OnPublishDropped(cl, pk)
-		if out.FixedHeader.Qos > 0 {
-			cl.State.Inflight.Delete(out.PacketID) // packet was dropped due to irregular circumstances, so rollback inflight.
+		if out.FixedHeader.Qos > 0 && cl.State.Inflight.Delete(out.PacketID) {
+			atomic.AddInt64(&s.Info.Inflight, -1)
 			cl.State.Inflight.IncreaseSendQuota()
+			s.hooks.OnQosDropped(cl, out)
 		}
 		return out, packets.ErrPendingClientWritesExceeded
 	}
@@ -1161,7 +1162,11 @@ func (s *Server) publishRetainedToClient(cl *Client, sub packets.Subscription, e
 	}
 
 	sub.FwdRetainedFlag = true
+	now := time.Now().Unix()
 	for _, pkv := range s.hooks.OnSelectRetained(cl, sub, s.Topics.Messages(sub.Filter)) { // [MQTT-3.8.4-4]
+		if pkv.Expiry > 0 && pkv.Expiry <= now {
+			continue // The next expiry sweep may not have run yet.
+		}
 		_, err := s.publishToClient(cl, sub, pkv)
 		if err != nil {
 			s.Log.Debug("failed to publish retained message", "error", err, "client", cl.ID, "listener", cl.Net.Listener, "packet", pkv)
@@ -1450,13 +1455,22 @@ func (s *Server) processDisconnect(cl *Client, pk packets.Packet) error {
 // DiscardSession removes the specified session from memory and all storage
 // hooks. A reconnect that replaced cl must survive a late administrative delete.
 func (s *Server) DiscardSession(cl *Client) {
+	s.discardSession(cl, 0)
+}
+
+// A natural expiry publishes a pending Will. An administrative discard cancels it.
+func (s *Server) discardSession(cl *Client, expiredAt int64) {
 	mu := s.sessionLock(cl.ID)
 	mu.Lock()
 	defer mu.Unlock()
 	if current, _ := s.Clients.Get(cl.ID); current != cl {
 		return
 	}
-	s.loop.willDelayed.Delete(cl.ID)
+	if expiredAt != 0 {
+		s.sendPendingWill(cl.ID, expiredAt, true)
+	} else {
+		s.loop.willDelayed.Delete(cl.ID)
+	}
 	s.UnsubscribeClient(cl)
 	cl.ClearInflights()
 	s.hooks.OnClientExpired(cl)
@@ -1655,6 +1669,16 @@ func (s *Server) readStore() error {
 		s.Log.Debug("loaded $SYS info from store")
 	}
 
+	// Rebuild gauges from restored state before discarding expired sessions.
+	var subscriptions, inflight int64
+	for _, cl := range s.Clients.GetAll() {
+		subscriptions += int64(cl.State.Subscriptions.Len())
+		inflight += int64(cl.State.Inflight.Len())
+	}
+	s.Info.Subscriptions = subscriptions
+	s.Info.Inflight = inflight
+	s.Info.Retained = int64(s.Topics.Retained.Len())
+	s.clearExpiredClients(time.Now().Unix())
 	return nil
 }
 
@@ -1681,6 +1705,10 @@ func (s *Server) loadServerInfo(v system.Info) {
 // loadSubscriptions restores subscriptions from the datastore.
 func (s *Server) loadSubscriptions(v []storage.Subscription) {
 	for _, sub := range v {
+		cl, ok := s.Clients.Get(sub.Client)
+		if !ok || sub.Qos > packets.CodeGrantedQos2.Code {
+			continue // Older stores may contain orphaned or rejected filters.
+		}
 		sb := packets.Subscription{
 			Filter:            sub.Filter,
 			RetainHandling:    sub.RetainHandling,
@@ -1690,9 +1718,7 @@ func (s *Server) loadSubscriptions(v []storage.Subscription) {
 			Identifier:        sub.Identifier,
 		}
 		if s.Topics.Subscribe(sub.Client, sb) {
-			if cl, ok := s.Clients.Get(sub.Client); ok {
-				cl.State.Subscriptions.Add(sub.Filter, sb)
-			}
+			cl.State.Subscriptions.Add(sub.Filter, sb)
 		}
 	}
 }
@@ -1705,8 +1731,9 @@ func (s *Server) loadClients(v []storage.Client) {
 		cl.Properties.Clean = c.Clean
 		cl.Properties.ProtocolVersion = c.ProtocolVersion
 		cl.Properties.Props = packets.Properties{
-			SessionExpiryInterval:     c.Properties.SessionExpiryInterval,
-			SessionExpiryIntervalFlag: c.Properties.SessionExpiryIntervalFlag,
+			SessionExpiryInterval: c.Properties.SessionExpiryInterval,
+			// Older Pebble records saved the interval without its presence flag.
+			SessionExpiryIntervalFlag: c.Properties.SessionExpiryIntervalFlag || c.Properties.SessionExpiryInterval > 0,
 			AuthenticationMethod:      c.Properties.AuthenticationMethod,
 			AuthenticationData:        c.Properties.AuthenticationData,
 			RequestProblemInfoFlag:    c.Properties.RequestProblemInfoFlag,
@@ -1721,6 +1748,9 @@ func (s *Server) loadClients(v []storage.Client) {
 
 		// cancel the context, update cl.State such as disconnected time and stopCause.
 		cl.Stop(packets.ErrServerShuttingDown)
+		if c.Disconnected > 0 {
+			atomic.StoreInt64(&cl.State.disconnected, c.Disconnected)
+		}
 
 		expire := (cl.Properties.ProtocolVersion == 5 && cl.Properties.Props.SessionExpiryInterval == 0) || (cl.Properties.ProtocolVersion < 5 && cl.Properties.Clean)
 		s.hooks.OnDisconnect(cl, packets.ErrServerShuttingDown, expire)
@@ -1744,8 +1774,21 @@ func (s *Server) loadInflight(v []storage.Message) {
 
 // loadRetained restores retained messages from the datastore.
 func (s *Server) loadRetained(v []storage.Message) {
+	now := time.Now().Unix()
 	for _, msg := range v {
-		s.Topics.RetainMessage(msg.ToPacket())
+		pk := msg.ToPacket()
+		if pk.Properties.MessageExpiryInterval > 0 {
+			pk.ProtocolVersion = 5 // Only MQTT 5 publishes carry this property.
+		}
+		if ttl := minimum(s.Options.Capabilities.MaximumMessageExpiryInterval,
+			int64(pk.Properties.MessageExpiryInterval)); ttl > 0 {
+			pk.Expiry = pk.Created + ttl
+			if pk.Expiry <= now {
+				s.hooks.OnRetainedExpired(pk.TopicName)
+				continue
+			}
+		}
+		s.Topics.RetainMessage(pk)
 	}
 }
 
@@ -1763,8 +1806,8 @@ func (s *Server) clearExpiredClients(dt int64) {
 			expire = client.Properties.Props.SessionExpiryInterval
 		}
 
-		if disconnected+int64(expire) < dt {
-			s.DiscardSession(client) // [MQTT-4.1.0-2]
+		if disconnected+int64(expire) <= dt {
+			s.discardSession(client, dt) // [MQTT-4.1.0-2]
 		}
 	}
 }
@@ -1793,12 +1836,12 @@ func (s *Server) DeleteRetained(topic string, match func(packets.Packet) bool) b
 // clearExpiredRetainedMessage deletes retained messages from topics if they have expired.
 func (s *Server) clearExpiredRetainedMessages(now int64) {
 	for filter, pk := range s.Topics.Retained.GetAll() {
-		expired := pk.ProtocolVersion == 5 && pk.Expiry > 0 && pk.Expiry < now // [MQTT-3.3.2-5]
+		expired := pk.ProtocolVersion == 5 && pk.Expiry > 0 && pk.Expiry <= now // [MQTT-3.3.2-5]
 
 		// If the maximum message expiry interval is set (greater than 0), and the message
 		// retention period exceeds the maximum expiry, the message will be forcibly removed.
 		enforced := s.Options.Capabilities.MaximumMessageExpiryInterval > 0 &&
-			now-pk.Created > s.Options.Capabilities.MaximumMessageExpiryInterval
+			now-pk.Created >= s.Options.Capabilities.MaximumMessageExpiryInterval
 
 		if expired || enforced {
 			s.DeleteRetained(filter, func(current packets.Packet) bool {
@@ -1822,25 +1865,35 @@ func (s *Server) clearExpiredInflights(now int64) {
 // sendDelayedLWT sends any LWT messages which have reached their issue time.
 func (s *Server) sendDelayedLWT(dt int64) {
 	for id, pk := range s.loop.willDelayed.GetAll() {
-		if dt <= pk.Expiry {
+		if dt < pk.Expiry {
 			continue
 		}
 		mu := s.sessionLock(id)
 		mu.Lock()
-		// A reconnect may have cancelled or replaced the Will since GetAll.
-		if current, ok := s.loop.willDelayed.Get(id); ok && dt > current.Expiry {
-			s.loop.willDelayed.Delete(id)
-			if cl, ok := s.Clients.Get(id); ok && s.hooks.OnACLCheck(cl, current.TopicName, true) {
-				s.publishToSubscribers(current)
-				if current.FixedHeader.Retain {
-					s.retainMessage(cl, current)
-				}
-				cl.Properties.Will = Will{}
-				s.hooks.OnWillSent(cl, current)
-			}
-		}
+		s.sendPendingWill(id, dt, false)
 		mu.Unlock()
 	}
+}
+
+// Called with the session lock held. A reconnect may have replaced or cancelled the Will.
+func (s *Server) sendPendingWill(id string, now int64, sessionEnded bool) {
+	pk, ok := s.loop.willDelayed.Get(id)
+	if !ok || (!sessionEnded && now < pk.Expiry) {
+		return
+	}
+	s.loop.willDelayed.Delete(id)
+	cl, ok := s.Clients.Get(id)
+	if !ok || !s.hooks.OnACLCheck(cl, pk.TopicName, true) {
+		return
+	}
+	// The delay deadline is not a message expiry deadline.
+	pk.Created, pk.Expiry = now, 0
+	if pk.FixedHeader.Retain {
+		s.retainMessage(cl, pk)
+	}
+	s.publishToSubscribers(pk)
+	cl.Properties.Will = Will{}
+	s.hooks.OnWillSent(cl, pk)
 }
 
 // Int64toa converts an int64 to a string.
