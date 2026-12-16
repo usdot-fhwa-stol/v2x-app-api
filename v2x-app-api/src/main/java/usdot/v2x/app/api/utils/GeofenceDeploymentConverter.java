@@ -279,13 +279,13 @@ public class GeofenceDeploymentConverter {
             String packetIdHex = tim.getPacketID().getValue();
 
             // Extract msgCnt value
-            String msgCnt = "0"; // Default value
+            long msgCnt = 0; // Default value
             if (tim.getMsgCnt() != null) {
-                msgCnt = String.valueOf(tim.getMsgCnt().getValue());
+                msgCnt = tim.getMsgCnt().getValue();
             }
 
             // Create Geofence ID with packet ID and msgCnt (no prefix)
-            return packetIdHex + "_" + msgCnt;
+            return TimGeofenceId.of(packetIdHex, msgCnt);
         } catch (Exception e) {
             log.error("Error generating TIM Geofence ID: {}", e.getMessage(), e);
             throw new RuntimeException("Failed to generate TIM Geofence ID", e);
