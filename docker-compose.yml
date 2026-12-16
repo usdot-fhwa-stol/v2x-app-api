@@ -210,6 +210,28 @@ services:
     depends_on:
       - postgres
 
+  mqtt-broker-ui:
+    profiles:
+      - mqtt-broker-ui
+    image: v2x-mqtt-broker-ui:${IMAGE_TAG:-latest}
+    build:
+      context: ./mqtt-broker-ui
+    restart: ${RESTART_POLICY:-no}
+    environment:
+      PORT: 3000
+      V2X_API_BASE_URL: ${V2X_API_BASE_URL:-http://v2x-app-api:8080}
+      V2X_API_USERNAME: ${V2X_API_USERNAME:-}
+      V2X_API_PASSWORD: ${V2X_API_PASSWORD:-}
+    ports:
+      - "${MQTT_BROKER_UI_PORT:-3000}:3000"
+    logging:
+      options:
+        max-size: "10m"
+    networks:
+      - v2x-api-network
+    depends_on:
+      - v2x-app-api
+
   kafka-producer:
     profiles:
       - kafka-producer
