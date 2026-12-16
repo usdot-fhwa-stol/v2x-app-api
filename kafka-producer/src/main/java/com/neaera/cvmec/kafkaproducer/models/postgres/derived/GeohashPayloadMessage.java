@@ -8,8 +8,12 @@ import lombok.Setter;
 import lombok.ToString;
 
 /**
- * One deployment payload for one geohash, as read from
- * {@code geofence_geohashes} joined to {@code geofence_deployments}.
+ * An active deployment payload and the geohash kafka-producer should publish
+ * it to. Loaded from {@code geofence_geohashes} joined to
+ * {@code geofence_deployments}, then sent as a {@code GeoHashRoutedMsg}.
+ * The geohash is the outbound route, not the place a V2X message was
+ * received. One deployment covers many geohashes, so the join has one row
+ * per geohash.
  */
 @Getter
 @Setter

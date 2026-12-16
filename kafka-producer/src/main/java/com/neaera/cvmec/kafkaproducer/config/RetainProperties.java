@@ -9,10 +9,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Which deployment message types are sent with {@code retain = true}, so
- * jpo-mec-deposit publishes them as MQTT retained messages (one per topic; a
- * TIM topic that ends in a {@code packetId} level gets one per TIM), and how
- * often an unchanged one is sent again.
+ * Message types kafka-producer sends with {@code retain = true}, and how
+ * often it sends an unchanged one again. jpo-mec-deposit publishes a retained
+ * type as an MQTT retained message.
  */
 @Configuration
 @ConfigurationProperties(prefix = "kafka-producer.retain")
@@ -23,9 +22,15 @@ public class RetainProperties {
     private Set<String> messageTypes = new LinkedHashSet<>(Set.of("TIM"));
 
     /**
-     * How often an unchanged retained message is sent again. Retained
-     * messages are otherwise sent only when they are new or change; other
-     * message types are sent every second.
+     * How often an unchanged retained message is sent to Kafka again. A new
+     * or changed one is sent at once. Types that are not retained are sent
+     * every second.
+     * <p>
+     * This is not a Kafka consumer offset. MQTT retain is stored by the
+     * broker after jpo-mec-deposit publishes. The Kafka log also holds clears
+     * and older payloads, so the earliest offset replays those too. The
+     * refresh sends only messages still in the cache. Providers that do not
+     * retain still receive that periodic copy.
      */
     private Duration refreshInterval = Duration.ofMinutes(5);
 
