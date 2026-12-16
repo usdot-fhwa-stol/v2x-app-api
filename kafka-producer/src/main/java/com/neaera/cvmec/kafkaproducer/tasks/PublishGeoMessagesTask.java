@@ -1,6 +1,5 @@
 package com.neaera.cvmec.kafkaproducer.tasks;
 
-import com.neaera.cvmec.kafkaproducer.config.RetainProperties;
 import com.neaera.cvmec.kafkaproducer.services.GeohashCacheService;
 import com.neaera.cvmec.kafkaproducer.models.GeoHashRoutedMsg;
 import com.neaera.cvmec.kafkaproducer.services.KafkaProducerService;
@@ -22,22 +21,19 @@ import org.springframework.stereotype.Component;
 public class PublishGeoMessagesTask {
     private final GeohashCacheService geohashCacheService;
     private final KafkaProducerService kafkaProducerService;
-    private final RetainProperties retainProperties;
     private final Clock clock;
     private final ExecutorService messagePublishingExecutor;
 
     /**
      * @param geohashCacheService  the cached messages
      * @param kafkaProducerService sends them to Kafka
-     * @param retainProperties     the refresh interval for retained messages
-     * @param clock                the clock for expiry and refresh checks
+     * @param clock                the clock for expiry checks
      */
     @Autowired
     public PublishGeoMessagesTask(GeohashCacheService geohashCacheService, KafkaProducerService kafkaProducerService,
-            RetainProperties retainProperties, Clock clock) {
+            Clock clock) {
         this.geohashCacheService = geohashCacheService;
         this.kafkaProducerService = kafkaProducerService;
-        this.retainProperties = retainProperties;
         this.clock = clock;
         // Create a thread pool with optimal size for message publishing
         this.messagePublishingExecutor = Executors.newFixedThreadPool(
@@ -73,7 +69,7 @@ public class PublishGeoMessagesTask {
      * <li>sends a clear for each retained message that was removed, before
      * any new message for the same geohash;</li>
      * <li>sends every message that isn't retained, and each retained message
-     * that is new, changed, or not sent for the refresh interval.</li>
+     * that is new or changed.</li>
      * </ol>
      * A retained message is marked sent only once Kafka acknowledges it, so a
      * failed send is retried on the next tick; a failed clear is queued again,
@@ -99,8 +95,7 @@ public class PublishGeoMessagesTask {
                         }));
             }
 
-            List<GeoHashRoutedMsg> dueMessages = geohashCacheService.messagesDue(clock.instant(),
-                    retainProperties.getRefreshInterval());
+            List<GeoHashRoutedMsg> dueMessages = geohashCacheService.messagesDue();
 
             // Publish messages in parallel
             for (GeoHashRoutedMsg message : dueMessages) {
@@ -110,7 +105,7 @@ public class PublishGeoMessagesTask {
                         .thenCompose(sent -> sent)
                         .whenComplete((result, error) -> {
                             if (error == null) {
-                                geohashCacheService.markSent(message, clock.instant());
+                                geohashCacheService.markSent(message);
                             } else {
                                 log.error("Failed to publish message for geohash {}", message.getGeohash(), error);
                             }

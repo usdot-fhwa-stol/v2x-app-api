@@ -13,7 +13,6 @@ Sidecar service that reads active geofence payloads from PostgreSQL and publishe
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka brokers |
 | `SPRING_PROFILES_ACTIVE` | `default` | Set to `local` or `confluent` for profile-specific overrides. In Docker Compose, set via `KAFKA_PRODUCER_SPRING_PROFILES_ACTIVE` in `.env`. |
 | `KAFKA_PRODUCER_RETAIN_MESSAGE_TYPES` | `TIM` | Comma-separated message types (`geofence_deployments.msg_type`) sent with `retain = true` (`kafka-producer.retain.message-types`) |
-| `KAFKA_PRODUCER_RETAIN_REFRESH_INTERVAL` | `5m` | How often an unchanged retained message is sent again (`kafka-producer.retain.refresh-interval`) |
 
 Topic name is configured under `kafka-producer.kafka.topics.geo-hash-routed-msg` (default: `topic.GeoHashRoutedMsg`).
 
@@ -58,16 +57,17 @@ notification. The query leaves out inactive deployments and those past their
 2. sends a clear for each retained message removed from the cache (not for
    expired ones);
 3. sends every message that isn't retained, as before;
-4. sends each retained message only if it is new, has changed (payload or
-   `expires_at`), or was last sent at least `KAFKA_PRODUCER_RETAIN_REFRESH_INTERVAL`
-   ago. A rebuild with the same rows doesn't count as a change.
+4. sends each retained message only if it is new or has changed (payload or
+   `expires_at`). A rebuild with the same rows doesn't count as a change, and
+   an unchanged message is not sent again on an interval. The acknowledged set
+   is in memory, so a restart sends the current set once.
 
 A retained message counts as sent only when Kafka acknowledges it, so a failed
 send is retried on the next tick; a failed clear is queued again.
 
 jpo-mec-deposit sends each message to every provider, so ETX and NMI, which
-don't retain, also get the retained message types (TIMs) only on change and on
-each refresh, not every second.
+don't retain, also get the retained message types (TIMs) when they are new or
+changed, not every second.
 
 ## Profiles
 

@@ -5,7 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Provides the clock used for message timestamps, expiry and refresh checks,
+ * Provides the clock used for message timestamps and expiry checks,
  * so tests can replace it.
  */
 @Configuration

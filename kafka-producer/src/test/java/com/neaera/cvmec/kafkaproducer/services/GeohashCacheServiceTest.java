@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.neaera.cvmec.kafkaproducer.config.RetainProperties;
 import com.neaera.cvmec.kafkaproducer.models.GeoHashRoutedMsg;
 import com.neaera.cvmec.kafkaproducer.models.postgres.derived.GeohashPayloadMessage;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
@@ -137,7 +136,6 @@ class GeohashCacheServiceTest {
     // ------------------------------------------------- expiry and send on change
 
     private static final Instant NOW = Instant.parse("2026-12-09T12:00:00Z");
-    private static final Duration REFRESH = Duration.ofMinutes(5);
 
     @Test
     void evictExpiredRemovesExpiredMessagesAndQueuesNoClears() {
@@ -165,37 +163,35 @@ class GeohashCacheServiceTest {
     }
 
     @Test
-    void aRetainedMessageIsDueOnceThenAgainAfterTheRefreshInterval() {
+    void aRetainedMessageIsDueOnce() {
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
 
-        List<GeoHashRoutedMsg> first = cache.messagesDue(NOW, REFRESH);
+        List<GeoHashRoutedMsg> first = cache.messagesDue();
         assertEquals(1, first.size());
-        cache.markSent(first.get(0), NOW);
+        cache.markSent(first.get(0));
 
-        assertTrue(cache.messagesDue(NOW.plusSeconds(1), REFRESH).isEmpty());
-        assertTrue(cache.messagesDue(NOW.plus(REFRESH).minusSeconds(1), REFRESH).isEmpty());
-        assertEquals(1, cache.messagesDue(NOW.plus(REFRESH), REFRESH).size());
+        assertTrue(cache.messagesDue().isEmpty());
     }
 
     @Test
     void aRetainedMessageNotMarkedSentIsDueAgain() {
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
-        cache.messagesDue(NOW, REFRESH);
+        cache.messagesDue();
         // No markSent: the send failed.
-        assertEquals(1, cache.messagesDue(NOW.plusSeconds(1), REFRESH).size());
+        assertEquals(1, cache.messagesDue().size());
     }
 
     @Test
     void aChangedPayloadOrEndTimeIsDueAtOnce() {
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
-        cache.markSent(cache.messagesDue(NOW, REFRESH).get(0), NOW);
+        cache.markSent(cache.messagesDue().get(0));
 
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "0020", "TIM", END)));
-        assertEquals(1, cache.messagesDue(NOW.plusSeconds(1), REFRESH).size());
-        cache.markSent(cache.messagesDue(NOW.plusSeconds(1), REFRESH).get(0), NOW.plusSeconds(1));
+        assertEquals(1, cache.messagesDue().size());
+        cache.markSent(cache.messagesDue().get(0));
 
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "0020", "TIM", END.plusSeconds(3600))));
-        assertEquals(1, cache.messagesDue(NOW.plusSeconds(2), REFRESH).size());
+        assertEquals(1, cache.messagesDue().size());
     }
 
     @Test
@@ -204,11 +200,11 @@ class GeohashCacheServiceTest {
                 new GeohashPayloadMessage("dqcjq", "001f", "TIM", END),
                 new GeohashPayloadMessage("dqcjr", "0020", "TIM", null));
         cache.updateCache(rows);
-        cache.messagesDue(NOW, REFRESH).forEach(message -> cache.markSent(message, NOW));
+        cache.messagesDue().forEach(cache::markSent);
 
         cache.updateCache(List.copyOf(rows));
 
-        assertTrue(cache.messagesDue(NOW.plusSeconds(1), REFRESH).isEmpty());
+        assertTrue(cache.messagesDue().isEmpty());
         assertTrue(cache.drainPendingRetainedClears().isEmpty());
     }
 
@@ -216,20 +212,20 @@ class GeohashCacheServiceTest {
     void messagesThatAreNotRetainedAreDueEveryTick() {
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "0012", "MAP", null)));
         for (int tick = 0; tick < 3; tick++) {
-            List<GeoHashRoutedMsg> due = cache.messagesDue(NOW.plusSeconds(tick), REFRESH);
+            List<GeoHashRoutedMsg> due = cache.messagesDue();
             assertEquals(1, due.size());
-            cache.markSent(due.get(0), NOW.plusSeconds(tick));
+            cache.markSent(due.get(0));
         }
     }
 
     @Test
     void markSentIgnoresMessagesNoLongerCached() {
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
-        GeoHashRoutedMsg old = cache.messagesDue(NOW, REFRESH).get(0);
+        GeoHashRoutedMsg old = cache.messagesDue().get(0);
         cache.updateCache(List.of());
-        cache.markSent(old, NOW);
+        cache.markSent(old);
         cache.updateCache(List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END)));
-        assertEquals(1, cache.messagesDue(NOW.plusSeconds(1), REFRESH).size());
+        assertEquals(1, cache.messagesDue().size());
     }
 
     @Test

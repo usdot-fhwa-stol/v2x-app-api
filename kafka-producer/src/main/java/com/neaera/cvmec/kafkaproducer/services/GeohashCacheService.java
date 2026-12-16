@@ -3,7 +3,6 @@ package com.neaera.cvmec.kafkaproducer.services;
 import com.neaera.cvmec.kafkaproducer.config.RetainProperties;
 import com.neaera.cvmec.kafkaproducer.models.postgres.derived.GeohashPayloadMessage;
 import com.neaera.cvmec.kafkaproducer.models.GeoHashRoutedMsg;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,11 +38,12 @@ public class GeohashCacheService {
      */
     private final Set<SendKey> retriedClears = new HashSet<>();
     /**
-     * When each cached retained message was last sent, so unchanged ones are
-     * only sent again after the refresh interval. Keyed by content, so a
-     * rebuild with the same rows keeps them.
+     * Retained messages Kafka has acknowledged. An unchanged one is not sent
+     * again. Keyed by content, so a rebuild with the same rows stays
+     * acknowledged. The set is in memory, so a restart sends the current
+     * set once.
      */
-    private final Map<SendKey, Instant> lastSent = new ConcurrentHashMap<>();
+    private final Set<SendKey> sent = new HashSet<>();
     private final ReadWriteLock lock = new ReentrantReadWriteLock();
     private final RetainProperties retainProperties;
 
@@ -83,7 +83,7 @@ public class GeohashCacheService {
             }
 
             queueRetainedClears(retainedBefore);
-            lastSent.keySet().retainAll(cachedKeys());
+            sent.retainAll(cachedKeys());
 
             int totalMessages = geohashCache.values().stream().mapToInt(List::size).sum();
             log.info("Cache updated with {} GeoHashRoutedMsg messages across {} unique geohashes",
@@ -99,7 +99,7 @@ public class GeohashCacheService {
      * drops geohashes left with no messages. No clear is queued: an expired
      * retained message is removed from the broker by its own MQTT expiry. The
      * database query already leaves expired deployments out; this stops them
-     * between refreshes.
+     * between cache reloads.
      *
      * @param now the current time
      * @return the number of messages removed
@@ -119,8 +119,8 @@ public class GeohashCacheService {
                 }
             }
             if (removed > 0) {
-                lastSent.keySet().retainAll(cachedKeys());
-                log.info("Removed {} cached messages that reached their end time", removed);
+                sent.retainAll(cachedKeys());
+                log.debug("Removed {} cached messages that reached their end time", removed);
             }
             return removed;
         } finally {
@@ -130,25 +130,17 @@ public class GeohashCacheService {
 
     /**
      * Returns the messages to send on this tick: every message that isn't
-     * retained, and each retained message that has never been sent or was
-     * last sent at least {@code refresh} ago.
+     * retained, and each retained message Kafka has not acknowledged since
+     * it was cached or changed.
      *
-     * @param now     the current time
-     * @param refresh how often an unchanged retained message is sent again
      * @return the messages due
      */
-    public List<GeoHashRoutedMsg> messagesDue(Instant now, Duration refresh) {
+    public List<GeoHashRoutedMsg> messagesDue() {
         lock.readLock().lock();
         try {
             return geohashCache.values().stream()
                     .flatMap(List::stream)
-                    .filter(message -> {
-                        if (!message.isRetain()) {
-                            return true;
-                        }
-                        Instant sent = lastSent.get(SendKey.of(message));
-                        return sent == null || !sent.plus(refresh).isAfter(now);
-                    })
+                    .filter(message -> !message.isRetain() || !sent.contains(SendKey.of(message)))
                     .collect(Collectors.toList());
         } finally {
             lock.readLock().unlock();
@@ -161,9 +153,8 @@ public class GeohashCacheService {
      * for messages that aren't retained or are no longer cached.
      *
      * @param message the message sent
-     * @param now     when it was sent
      */
-    public void markSent(GeoHashRoutedMsg message, Instant now) {
+    public void markSent(GeoHashRoutedMsg message) {
         if (!message.isRetain()) {
             return;
         }
@@ -171,7 +162,7 @@ public class GeohashCacheService {
         try {
             SendKey key = SendKey.of(message);
             if (cachedKeys().contains(key)) {
-                lastSent.put(key, now);
+                sent.add(key);
             }
         } finally {
             lock.readLock().unlock();
@@ -211,7 +202,7 @@ public class GeohashCacheService {
         try {
             if (retriedClears.remove(SendKey.of(removed))) {
                 String geohash = removed.getGeohash();
-                lastSent.keySet().removeIf(key -> key.geohash().equals(geohash));
+                sent.removeIf(key -> key.geohash().equals(geohash));
             }
         } finally {
             lock.writeLock().unlock();
@@ -319,7 +310,7 @@ public class GeohashCacheService {
             Map<SendKey, GeoHashRoutedMsg> retainedBefore = retainedMessages();
             geohashCache.clear();
             queueRetainedClears(retainedBefore);
-            lastSent.clear();
+            sent.clear();
             retriedClears.retainAll(pendingRetainedClears.keySet());
             log.info("Cache cleared");
         } finally {

@@ -43,10 +43,16 @@ public class GeoHashRoutedMsg {
     }
 
     /**
-     * Creates the message that clears a removed retained message: the same
-     * payload and geohash (jpo-mec-deposit derives the topic from them), with
-     * an end time already passed, which jpo-mec-deposit treats as "clear
-     * only": no live publish, and an empty retained publish to that topic.
+     * Clear for a retained message removed before its end time: deleted,
+     * deactivated, or replaced. This is not how a deployment expires.
+     * Expiry is {@code expiresAt} on the normal message. The broker drops
+     * that retained copy when the MQTT message expiry passes, and no clear
+     * is sent.
+     * <p>
+     * The clear keeps the removed payload and geohash, because
+     * jpo-mec-deposit derives the topic from them, and sets the end time to
+     * the epoch. The depositor treats that as clear-only: it publishes an
+     * empty retained message and does not publish the payload.
      *
      * @param removed the retained message that was removed
      * @return the clear message

@@ -64,9 +64,7 @@ class PublishGeoMessagesTaskTest {
     @BeforeEach
     void setUp() {
         clock = new SteppingClock();
-        RetainProperties retain = new RetainProperties();
-        retain.setRefreshInterval(Duration.ofMinutes(5));
-        cache = new GeohashCacheService(retain);
+        cache = new GeohashCacheService(new RetainProperties());
         KafkaProducerService producer = mock(KafkaProducerService.class);
         when(producer.sendGeoHashRoutedMsgAsProtobuf(any())).thenAnswer(invocation -> {
             GeoHashRoutedMsg message = invocation.getArgument(0);
@@ -84,7 +82,7 @@ class PublishGeoMessagesTaskTest {
             return failSends || failClears ? CompletableFuture.failedFuture(new RuntimeException("broker down"))
                     : CompletableFuture.completedFuture(null);
         });
-        task = new PublishGeoMessagesTask(cache, producer, retain, clock);
+        task = new PublishGeoMessagesTask(cache, producer, clock);
     }
 
     @AfterEach
@@ -106,17 +104,15 @@ class PublishGeoMessagesTaskTest {
     }
 
     @Test
-    void retainedMessagesAreSentOnChangeAndOnRefreshOthersEveryTick() {
+    void retainedMessagesAreSentOnChangeOthersEveryTick() {
         cache.updateCache(List.of(
                 new GeohashPayloadMessage("dqcjq", "001f", "TIM", null),
                 new GeohashPayloadMessage("dqcjr", "0012", "MAP", null)));
 
         assertEquals(List.of("dqcjq", "dqcjr"), tick());
         assertEquals(List.of("dqcjr"), tick());
-        assertEquals(List.of("dqcjr"), tick());
 
         clock.advance(Duration.ofMinutes(5));
-        assertEquals(List.of("dqcjq", "dqcjr"), tick());
         assertEquals(List.of("dqcjr"), tick());
     }
 
@@ -196,7 +192,7 @@ class PublishGeoMessagesTaskTest {
         failClears = false;
 
         // The retried clear now follows the replacement on the broker, so the
-        // replacement is sent again right after it, not at the next refresh.
+        // replacement is sent again right after it.
         List<String> afterRetry = new ArrayList<>();
         tick();
         afterRetry.addAll(events);
