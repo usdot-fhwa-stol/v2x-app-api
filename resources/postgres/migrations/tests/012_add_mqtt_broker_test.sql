@@ -33,6 +33,7 @@ DO $$
 DECLARE
     role_id BIGINT;
     user_id BIGINT;
+    policy_id BIGINT;
 BEGIN
     INSERT INTO mqtt_broker_roles (name) VALUES ('vehicle') RETURNING id INTO role_id;
     INSERT INTO mqtt_broker_acl_rules (role_id, topic_filter, action, permission)
@@ -54,15 +55,17 @@ BEGIN
     VALUES (user_id, repeat('a', 64), 'pem', 'CN=obu-1', 'CN=ca', '01', now(), now() + interval '1 year');
     INSERT INTO mqtt_broker_trusted_cas (name, fingerprint_sha256, certificate_pem, subject, not_after)
     VALUES ('fleet-ca', repeat('b', 64), 'pem', 'CN=ca', now() + interval '1 year');
-    INSERT INTO mqtt_broker_retained_policies (topic_filter, ttl_seconds) VALUES ('TIM/#', 3600);
+    INSERT INTO mqtt_broker_retained_policies (topic_filter, ttl_seconds)
+    VALUES ('TIM/#', 3600)
+    RETURNING id INTO policy_id;
 
     -- the trigger overwrites any updated_at the statement sets
     UPDATE mqtt_broker_users SET enabled = FALSE, updated_at = '2000-01-01' WHERE id = user_id;
     IF (SELECT updated_at FROM mqtt_broker_users WHERE id = user_id) < '2001-01-01' THEN
         RAISE EXCEPTION 'updated_at trigger did not fire';
     END IF;
-    UPDATE mqtt_broker_retained_policies SET ttl_seconds = 60, updated_at = '2000-01-01';
-    IF (SELECT updated_at FROM mqtt_broker_retained_policies) < '2001-01-01' THEN
+    UPDATE mqtt_broker_retained_policies SET ttl_seconds = 60, updated_at = '2000-01-01' WHERE id = policy_id;
+    IF (SELECT updated_at FROM mqtt_broker_retained_policies WHERE id = policy_id) < '2001-01-01' THEN
         RAISE EXCEPTION 'retained policy updated_at trigger did not fire';
     END IF;
 END;
