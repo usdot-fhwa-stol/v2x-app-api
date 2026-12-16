@@ -1,0 +1,549 @@
+#!/usr/bin/env python3
+"""Throughput and latency test for the MQTT broker, with J2735 traffic.
+
+Publishers send UPER-encoded J2735 MessageFrames (j2735/*.hex) as raw bytes on
+the providers' topic layout, v1/g32/{geohash path}/{messageId}, spread over
+geohash cells in a few areas. Subscribers take an area each, the way a vehicle
+would (v1/g32/d/q/c/j/k/+/+/+), and monitors take everything (v1/g32/#).
+
+Every subscriber must receive exactly the messages its filters match, byte for
+byte. MQTT 5 publishes carry a send timestamp in a user property, so the
+report includes publish-to-delivery latency.
+
+The script makes its own broker roles and users through v2x-app-api's admin
+endpoints (bench-publisher, bench-subscriber) and removes them at the end.
+
+Needs Python 3.9+ and paho-mqtt 2.x (pip install 'paho-mqtt>=2,<3').
+06-throughput.sh runs it in a python container on the compose network.
+
+  python3 throughput.py --broker-host localhost --api-url http://localhost:8080
+  python3 throughput.py --rate 20000 --duration 30 --qos 0 --mix BSM=80,SPAT=20
+"""
+
+import argparse
+import collections
+import json
+import multiprocessing as mp
+import os
+import pathlib
+import queue
+import random
+import secrets
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+
+try:
+    import paho.mqtt.client as mqtt
+    from paho.mqtt.packettypes import PacketTypes
+    from paho.mqtt.properties import Properties
+except ImportError:
+    sys.exit("This script needs paho-mqtt 2.x: pip install 'paho-mqtt>=2,<3'")
+
+if not hasattr(mqtt, "CallbackAPIVersion"):
+    sys.exit("This script needs paho-mqtt 2.x, found an older version: pip install 'paho-mqtt>=2,<3'")
+
+# DSRCmsgID values from SAE J2735
+MESSAGE_IDS = {
+    "MAP": 18, "SPAT": 19, "BSM": 20, "RTCM": 28, "SRM": 29, "SSM": 30,
+    "TIM": 31, "PSM": 32, "RSM": 33, "SDSM": 41,
+}
+DEFAULT_MIX = "BSM=50,SPAT=20,PSM=10,MAP=5,TIM=5,SDSM=5,SRM=2,SSM=2,RSM=1"
+GEOHASH_ALPHABET = "0123456789bcdefghjkmnpqrstuvwxyz"
+TOPIC_PREFIX = "v1/g32"
+PUBLISHER_ROLE, SUBSCRIBER_ROLE = "bench-publisher", "bench-subscriber"
+PUBLISHER_USER, SUBSCRIBER_USER = "bench-pub", "bench-sub"
+LATENCY_SAMPLES = 50_000  # per subscriber
+
+
+# ---------------------------------------------------------------- inputs
+
+def parse_args():
+    env = os.environ.get
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--broker-host", default=env("BROKER_HOST", "localhost"))
+    p.add_argument("--broker-port", type=int, default=int(env("BROKER_PORT", "1883")))
+    p.add_argument("--api-url", default=env("API_URL", "http://localhost:8080"), help="v2x-app-api base URL")
+    p.add_argument("--admin-user", default=env("ADMIN_USER", "admin"), help="Keycloak user with ROLE_ADMIN")
+    p.add_argument("--admin-pass", default=env("ADMIN_PASS", "12345"))
+    p.add_argument("--rate", type=float, default=10_000, help="target messages per second, all publishers together")
+    p.add_argument("--duration", type=float, default=10, help="seconds of publishing")
+    p.add_argument("--publishers", type=int, default=8, help="publisher processes (one MQTT client each)")
+    p.add_argument("--area-subscribers", type=int, default=8, help="subscribers that each take one area")
+    p.add_argument("--monitors", type=int, default=1, help="subscribers to v1/g32/#")
+    p.add_argument("--areas", type=int, default=8, help="geohash areas (precision 5), at most 32")
+    p.add_argument("--cells-per-area", type=int, default=8, help="geohash cells (precision 7) per area")
+    p.add_argument("--geohash-base", default="dqcj", help="4-character geohash the areas sit in (default: Washington, DC)")
+    p.add_argument("--mix", default=DEFAULT_MIX, help=f"message types and weights (default {DEFAULT_MIX})")
+    p.add_argument("--sub-types", default="", help="types the area subscribers take, e.g. SPAT,MAP,TIM (default: all)")
+    p.add_argument("--qos", type=int, choices=(0, 1, 2), default=1)
+    p.add_argument("--mqtt-version", choices=("5", "3.1.1"), default="5", help="latency needs MQTT 5")
+    p.add_argument("--inflight", type=int, default=1000, help="unacknowledged QoS 1/2 publishes per publisher")
+    p.add_argument("--drain-timeout", type=float, default=15, help="seconds to wait for deliveries to stop changing")
+    p.add_argument("--samples", default=str(pathlib.Path(__file__).resolve().parent / "j2735"), help="directory of *.hex messages")
+    p.add_argument("--seed", type=int, default=2735)
+    p.add_argument("--keep", action="store_true", help="keep the bench roles and users afterwards")
+    args = p.parse_args()
+    if not 1 <= args.areas <= 32:
+        p.error("--areas must be 1 to 32")
+    if len(args.geohash_base) != 4 or any(c not in GEOHASH_ALPHABET for c in args.geohash_base):
+        p.error("--geohash-base must be 4 geohash characters")
+    if args.publishers < 1 or args.rate <= 0 or args.duration <= 0:
+        p.error("--publishers, --rate and --duration must be positive")
+    return args
+
+
+def load_samples(directory):
+    """{type: [payload bytes, ...]} from <TYPE>_*.hex files, checking each messageId."""
+    samples = collections.defaultdict(list)
+    for path in sorted(pathlib.Path(directory).glob("*.hex")):
+        name = path.stem.split("_")[0].rstrip("0123456789").upper()
+        if name not in MESSAGE_IDS:
+            sys.exit(f"{path.name}: unknown message type {name}")
+        data = bytes.fromhex("".join(path.read_text().split()))
+        # UPER MessageFrame: one extension bit, then a 15-bit messageId
+        message_id = int.from_bytes(data[:2], "big") & 0x7FFF
+        if message_id != MESSAGE_IDS[name]:
+            sys.exit(f"{path.name}: messageId {message_id}, expected {MESSAGE_IDS[name]} for {name}")
+        samples[name].append(data)
+    if not samples:
+        sys.exit(f"no *.hex messages in {directory}")
+    return dict(samples)
+
+
+def parse_mix(text, samples):
+    mix = {}
+    for item in filter(None, (part.strip() for part in text.split(","))):
+        name, _, weight = item.partition("=")
+        name = name.strip().upper()
+        if name not in samples:
+            sys.exit(f"--mix: no sample message for {name} (have {', '.join(sorted(samples))})")
+        mix[name] = float(weight or 1)
+    if not mix or sum(mix.values()) <= 0:
+        sys.exit("--mix needs at least one type with a positive weight")
+    return mix
+
+
+# ---------------------------------------------------------------- topics
+
+def geohash_path(geohash):
+    return "/".join(geohash)
+
+
+def topic_for(cell, name):
+    return f"{TOPIC_PREFIX}/{geohash_path(cell)}/{MESSAGE_IDS[name]}"
+
+
+def matches(topic_filter, topic):
+    f, t = topic_filter.split("/"), topic.split("/")
+    for i, part in enumerate(f):
+        if part == "#":
+            return True
+        if i >= len(t) or (part != "+" and part != t[i]):
+            return False
+    return len(f) == len(t)
+
+
+def build_layout(args, mix):
+    """Areas, cells, and the subscribers' filters."""
+    rng = random.Random(args.seed)
+    areas = rng.sample([args.geohash_base + c for c in GEOHASH_ALPHABET], args.areas)
+    cells = sorted({a + rng.choice(GEOHASH_ALPHABET) + rng.choice(GEOHASH_ALPHABET)
+                    for a in areas for _ in range(args.cells_per_area)})
+    sub_types = [t.strip().upper() for t in args.sub_types.split(",") if t.strip()]
+    for t in sub_types:
+        if t not in MESSAGE_IDS:
+            sys.exit(f"--sub-types: unknown type {t}")
+    subscribers = []
+    for i in range(args.area_subscribers):
+        area = areas[i % len(areas)]
+        base = f"{TOPIC_PREFIX}/{geohash_path(area)}/+/+"
+        filters = [f"{base}/{MESSAGE_IDS[t]}" for t in sub_types] or [f"{base}/+"]
+        subscribers.append({"name": f"area-{i}", "group": "area", "filters": filters})
+    for i in range(args.monitors):
+        subscribers.append({"name": f"monitor-{i}", "group": "monitor", "filters": [f"{TOPIC_PREFIX}/#"]})
+    return areas, cells, subscribers
+
+
+def build_plan(args, mix, samples, cells, index, size=8192):
+    """A repeating list of (topic, payload, type) for one publisher, drawn by weight."""
+    rng = random.Random(args.seed * 1000 + index)
+    names = list(mix)
+    weights = [mix[n] for n in names]
+    plan = []
+    for name in rng.choices(names, weights, k=size):
+        plan.append((topic_for(rng.choice(cells), name), rng.choice(samples[name]), name))
+    return plan
+
+
+# ---------------------------------------------------------------- admin API
+
+class Admin:
+    def __init__(self, api_url, user, password):
+        self.base = api_url.rstrip("/")
+        body = self._request("POST", f"{self.base}/auth/token", {"username": user, "password": password}, token=None)
+        self.token = body.get("access_token") if isinstance(body, dict) else None
+        if not self.token:
+            sys.exit(f"no access token from {self.base}/auth/token: {body}")
+
+    def _request(self, method, url, body=None, token="self"):
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(url, data=data, method=method)
+        if data is not None:
+            req.add_header("Content-Type", "application/json")
+        if token == "self":
+            req.add_header("Authorization", f"Bearer {self.token}")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                text = resp.read().decode()
+                return json.loads(text) if text else None
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"{method} {url}: HTTP {e.code} {e.read().decode()[:300]}") from None
+        except urllib.error.URLError as e:
+            sys.exit(f"{method} {url}: {e.reason}")
+
+    def broker(self, method, path, body=None):
+        return self._request(method, f"{self.base}/prd/v3/admin/broker{path}", body)
+
+    def delete_quietly(self, path):
+        try:
+            self.broker("DELETE", path)
+        except RuntimeError as e:
+            if "HTTP 404" not in str(e):
+                print(f"  cleanup: {e}", file=sys.stderr)
+
+
+def set_up_bench_users(admin):
+    creds = {PUBLISHER_USER: secrets.token_urlsafe(24), SUBSCRIBER_USER: secrets.token_urlsafe(24)}
+    admin.broker("POST", "/roles", {
+        "name": PUBLISHER_ROLE, "description": "throughput.py: publish J2735 on v1/g32",
+        "rules": [{"topicFilter": f"{TOPIC_PREFIX}/#", "action": "PUBLISH"}]})
+    admin.broker("POST", "/roles", {
+        "name": SUBSCRIBER_ROLE, "description": "throughput.py: subscribe to v1/g32",
+        "rules": [{"topicFilter": f"{TOPIC_PREFIX}/#", "action": "SUBSCRIBE"}]})
+    admin.broker("POST", "/users", {"username": PUBLISHER_USER, "password": creds[PUBLISHER_USER],
+                                    "roles": [PUBLISHER_ROLE], "description": "throughput.py publisher"})
+    admin.broker("POST", "/users", {"username": SUBSCRIBER_USER, "password": creds[SUBSCRIBER_USER],
+                                    "roles": [SUBSCRIBER_ROLE], "description": "throughput.py subscriber"})
+    return creds
+
+
+def remove_bench_users(admin):
+    for user in (PUBLISHER_USER, SUBSCRIBER_USER):
+        admin.delete_quietly(f"/users/{user}")
+    for role in (PUBLISHER_ROLE, SUBSCRIBER_ROLE):
+        admin.delete_quietly(f"/roles/{role}")
+
+
+# ---------------------------------------------------------------- MQTT clients
+
+def connect(client_id, cfg, username, password):
+    v5 = cfg["mqtt_version"] == "5"
+    kwargs = {} if v5 else {"clean_session": True}
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=client_id,
+                         protocol=mqtt.MQTTv5 if v5 else mqtt.MQTTv311, **kwargs)
+    client.username_pw_set(username, password)
+    client.max_inflight_messages_set(cfg["inflight"])
+    client.max_queued_messages_set(0)
+    ready, outcome = threading.Event(), {}
+
+    def on_connect(c, userdata, flags, reason_code, properties):
+        outcome["rc"] = reason_code
+        ready.set()
+
+    client.on_connect = on_connect
+    if v5:
+        client.connect(cfg["host"], cfg["port"], keepalive=60, clean_start=True)
+    else:
+        client.connect(cfg["host"], cfg["port"], keepalive=60)
+    client.loop_start()
+    if not ready.wait(15):
+        raise RuntimeError(f"{client_id}: no CONNACK within 15 s")
+    if outcome["rc"].is_failure:
+        raise RuntimeError(f"{client_id}: connection refused: {outcome['rc']}")
+    return client
+
+
+def publisher(index, cfg, plan, count, start_at, results):
+    sent = errors = 0
+    acked = [0]
+    counts = collections.Counter()
+    by_type = collections.Counter()
+    payload_bytes = 0
+    try:
+        client = connect(f"bench-pub-{index}", cfg, PUBLISHER_USER, cfg["pub_password"])
+    except Exception as e:  # report instead of crashing the run
+        results.put({"kind": "pub", "index": index, "error": str(e)})
+        return
+    client.on_publish = lambda c, u, mid, rc, props: acked.__setitem__(0, acked[0] + 1)
+    v5 = cfg["mqtt_version"] == "5"
+    rate = cfg["rate_per_publisher"]
+    while time.time() < start_at:
+        time.sleep(0.001)
+    start, start_wall = time.monotonic(), time.time()
+    for i in range(count):
+        delay = start + i / rate - time.monotonic()
+        if delay > 0.0005:
+            time.sleep(delay)
+        topic, payload, name = plan[i % len(plan)]
+        props = None
+        if v5:
+            props = Properties(PacketTypes.PUBLISH)
+            props.UserProperty = [("sent-ns", str(time.time_ns()))]
+        info = client.publish(topic, payload, cfg["qos"], properties=props)
+        if info.rc != mqtt.MQTT_ERR_SUCCESS:
+            errors += 1
+            continue
+        sent += 1
+        counts[topic] += 1
+        by_type[name] += 1
+        payload_bytes += len(payload)
+    end_wall = time.time()
+    # Wait until every message is written (QoS 0) or acknowledged (QoS 1/2)
+    deadline = time.monotonic() + 60
+    while acked[0] < sent and time.monotonic() < deadline:
+        time.sleep(0.01)
+    client.disconnect()
+    client.loop_stop()
+    results.put({"kind": "pub", "index": index, "sent": sent, "errors": errors, "unacked": sent - acked[0],
+                 "start": start_wall, "end": end_wall, "counts": dict(counts), "by_type": dict(by_type),
+                 "bytes": payload_bytes})
+
+
+def subscriber(spec, cfg, valid, counter, ready, stop, results):
+    rng = random.Random(spec["name"])
+    state = {"bad_payload": 0, "seen": 0, "sub_error": None}
+    latencies = []
+
+    def on_message(c, userdata, msg):
+        counter.value += 1
+        if msg.payload not in valid.get(msg.topic.rsplit("/", 1)[-1], ()):
+            state["bad_payload"] += 1
+        props = getattr(msg, "properties", None)
+        for key, value in (getattr(props, "UserProperty", None) or []):
+            if key == "sent-ns":
+                ms = (time.time_ns() - int(value)) / 1e6
+                state["seen"] += 1
+                if len(latencies) < LATENCY_SAMPLES:
+                    latencies.append(ms)
+                else:
+                    j = rng.randrange(state["seen"])
+                    if j < LATENCY_SAMPLES:
+                        latencies[j] = ms
+
+    def on_subscribe(c, userdata, mid, reason_codes, properties):
+        failed = [str(rc) for rc in reason_codes if rc.is_failure]
+        if failed:
+            state["sub_error"] = f"subscription refused: {', '.join(failed)}"
+        ready.set()
+
+    try:
+        client = connect(f"bench-{spec['name']}", cfg, SUBSCRIBER_USER, cfg["sub_password"])
+    except Exception as e:
+        results.put({"kind": "sub", "name": spec["name"], "error": str(e)})
+        ready.set()
+        return
+    client.on_message = on_message
+    client.on_subscribe = on_subscribe
+    client.subscribe([(f, cfg["qos"]) for f in spec["filters"]])
+    stop.wait()
+    client.disconnect()
+    client.loop_stop()
+    results.put({"kind": "sub", "name": spec["name"], "error": state["sub_error"],
+                 "received": counter.value, "bad_payload": state["bad_payload"], "latencies": latencies})
+
+
+# ---------------------------------------------------------------- report
+
+def percentile(sorted_values, p):
+    if not sorted_values:
+        return float("nan")
+    k = min(len(sorted_values) - 1, max(0, round(p / 100 * (len(sorted_values) - 1))))
+    return sorted_values[k]
+
+
+def status_counters(admin):
+    try:
+        status = admin.broker("GET", "/status") or {}
+    except RuntimeError:
+        return {}
+    return {k: v for k, v in status.items() if k.startswith(("messages", "bytes"))}
+
+
+def main():
+    args = parse_args()
+    samples = load_samples(args.samples)
+    mix = parse_mix(args.mix, samples)
+    areas, cells, subs = build_layout(args, mix)
+    v5 = args.mqtt_version == "5"
+    per_pub = round(args.rate * args.duration / args.publishers)
+
+    print(f"Broker {args.broker_host}:{args.broker_port}, MQTT {args.mqtt_version}, QoS {args.qos}")
+    print(f"Traffic: {per_pub * args.publishers:,} messages over {args.duration:g} s from {args.publishers} publishers "
+          f"(target {args.rate:,.0f} msg/s), {len(cells)} cells in {len(areas)} areas around geohash {args.geohash_base}")
+    print("Mix: " + ", ".join(f"{n} {w:g} ({MESSAGE_IDS[n]}, {'/'.join(str(len(s)) for s in samples[n])} B)"
+                              for n, w in mix.items()))
+    print(f"Subscribers: {args.area_subscribers} by area (e.g. {subs[0]['filters'][0] if subs else '-'}), "
+          f"{args.monitors} monitor(s) on {TOPIC_PREFIX}/#")
+
+    admin = Admin(args.api_url, args.admin_user, args.admin_pass)
+    creds = set_up_bench_users(admin)
+    failures = []
+    pubs, subs_out = [], {}
+    try:
+        time.sleep(1.5)  # the broker reloads within a second of a configuration change
+        before = status_counters(admin)
+        cfg = {"host": args.broker_host, "port": args.broker_port, "qos": args.qos, "mqtt_version": args.mqtt_version,
+               "inflight": args.inflight, "pub_password": creds[PUBLISHER_USER],
+               "sub_password": creds[SUBSCRIBER_USER], "rate_per_publisher": args.rate / args.publishers}
+        valid = {str(MESSAGE_IDS[n]): set(payloads) for n, payloads in samples.items()}
+        results = mp.Queue()
+        stop = mp.Event()
+
+        sub_procs, counters, readies = [], [], []
+        for spec in subs:
+            counter, ready = mp.Value("q", 0, lock=False), mp.Event()
+            proc = mp.Process(target=subscriber, args=(spec, cfg, valid, counter, ready, stop, results), daemon=True)
+            proc.start()
+            sub_procs.append(proc)
+            counters.append(counter)
+            readies.append(ready)
+        for ready in readies:
+            if not ready.wait(20):
+                failures.append("a subscriber did not subscribe within 20 s")
+                break
+
+        start_at = time.time() + 1.0
+        pub_procs = [mp.Process(target=publisher, daemon=True,
+                                args=(i, cfg, build_plan(args, mix, samples, cells, i), per_pub, start_at, results))
+                     for i in range(args.publishers)]
+        for proc in pub_procs:
+            proc.start()
+        while len(pubs) < len(pub_procs):
+            try:
+                r = results.get(timeout=args.duration + 120)
+            except queue.Empty:
+                failures.append("publishers did not finish")
+                break
+            if r["kind"] == "pub":
+                pubs.append(r)
+            else:  # a subscriber that failed early
+                subs_out[r["name"]] = r
+        for proc in pub_procs:
+            proc.join(5)
+
+        topic_counts = collections.Counter()
+        by_type = collections.Counter()
+        sent = sent_bytes = errors = unacked = 0
+        first_publish, last_publish = float("inf"), 0.0
+        for r in pubs:
+            if r.get("error"):
+                failures.append(f"publisher {r['index']}: {r['error']}")
+                continue
+            topic_counts.update(r["counts"])
+            by_type.update(r["by_type"])
+            sent += r["sent"]
+            sent_bytes += r["bytes"]
+            errors += r["errors"]
+            unacked += r["unacked"]
+            first_publish = min(first_publish, r["start"])
+            last_publish = max(last_publish, r["end"])
+        expected = [sum(n for topic, n in topic_counts.items() if any(matches(f, topic) for f in s["filters"]))
+                    for s in subs]
+
+        # Wait for every subscriber to have its messages, or for deliveries to stop changing
+        last, last_change = None, time.time()
+        while True:
+            now_counts = [c.value for c in counters]
+            if all(n >= e for n, e in zip(now_counts, expected)):
+                break
+            if now_counts != last:
+                last, last_change = now_counts, time.time()
+            elif time.time() - last_change > args.drain_timeout:
+                break
+            time.sleep(0.05)
+        delivered_at = time.time()
+        stop.set()
+        while len(subs_out) < len(sub_procs):
+            try:
+                r = results.get(timeout=20)
+            except queue.Empty:
+                failures.append("a subscriber did not report")
+                break
+            if r["kind"] == "sub":
+                subs_out[r["name"]] = r
+        after = status_counters(admin)
+    finally:
+        if not args.keep:
+            remove_bench_users(admin)
+
+    # ---- report
+    have_publishes = last_publish > 0
+    pub_seconds = last_publish - first_publish if have_publishes else 0.0
+    print(f"\nPublished {sent:,} messages ({sent_bytes / 1e6:.1f} MB of J2735 payload) in {pub_seconds:.1f} s: "
+          f"{sent / pub_seconds if pub_seconds else 0:,.0f} msg/s")
+    for name in sorted(by_type, key=by_type.get, reverse=True):
+        print(f"  {name:<5} {by_type[name]:>9,}  ({by_type[name] / max(sent, 1):5.1%})")
+    if errors:
+        failures.append(f"{errors:,} publishes failed in the client")
+    if unacked:
+        failures.append(f"{unacked:,} publishes were never written or acknowledged")
+
+    total_expected = total_received = bad = 0
+    latencies = collections.defaultdict(list)
+    groups = collections.defaultdict(lambda: [0, 0, 0])
+    for spec, exp in zip(subs, expected):
+        r = subs_out.get(spec["name"], {})
+        if r.get("error"):
+            failures.append(f"{spec['name']}: {r['error']}")
+        got = r.get("received", 0)
+        bad += r.get("bad_payload", 0)
+        latencies[spec["group"]].extend(r.get("latencies", []))
+        g = groups[spec["group"]]
+        g[0] += 1
+        g[1] += got
+        g[2] += exp
+        total_expected += exp
+        total_received += got
+        if got != exp:
+            failures.append(f"{spec['name']} ({', '.join(spec['filters'])}): received {got:,} of {exp:,}")
+    span = delivered_at - first_publish if have_publishes else 0.0
+    print(f"\nDelivered {total_received:,} of {total_expected:,} expected messages in {span:.1f} s "
+          f"({total_received / span if span > 0 else 0:,.0f} msg/s out)")
+    for group, (n, got, exp) in groups.items():
+        print(f"  {n} {group} subscriber(s): {got:,} of {exp:,}")
+    if bad:
+        failures.append(f"{bad:,} delivered payloads differed from the published bytes")
+    else:
+        print("  every payload arrived byte-for-byte")
+
+    if any(latencies.values()):
+        print("\nLatency, publish to delivery (ms, sampled; includes time in the Python clients):")
+        for group, values in latencies.items():
+            values.sort()
+            if values:
+                print(f"  {group:<8} " + "  ".join(f"p{p} {percentile(values, p):7.2f}" for p in (50, 90, 95, 99))
+                      + f"  max {values[-1]:7.2f}")
+    elif v5:
+        print("\nLatency: no samples")
+
+    if before and after:
+        print("\nBroker counters during the run: " + ", ".join(
+            f"{k} +{after.get(k, 0) - before.get(k, 0):,}" for k in sorted(after)))
+        dropped = after.get("messagesDropped", 0) - before.get("messagesDropped", 0)
+        if dropped:
+            failures.append(f"the broker dropped {dropped:,} messages")
+
+    print()
+    if failures:
+        for f in failures:
+            print(f"FAIL {f}")
+        return 1
+    print("PASS every subscriber received every matching message")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
