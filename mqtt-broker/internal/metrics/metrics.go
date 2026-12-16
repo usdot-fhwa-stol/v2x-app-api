@@ -18,6 +18,10 @@ type Metrics struct {
 	aclDenied        *prometheus.CounterVec
 	retainedExpired  prometheus.Counter
 	configReloads    *prometheus.CounterVec
+	widePublishes    prometheus.Counter
+	wideAdded        prometheus.Counter
+	regionalRejected prometheus.Counter
+	wideRetained     *prometheus.CounterVec
 	listenerBytesIn  *prometheus.CounterVec
 	listenerBytesOut *prometheus.CounterVec
 	listenerPubsIn   *prometheus.CounterVec
@@ -47,6 +51,22 @@ func New(info func() *system.Info) *Metrics {
 			Namespace: namespace, Name: "config_reloads_total",
 			Help: "Configuration reloads from the database by result.",
 		}, []string{"result"}),
+		widePublishes: prometheus.NewCounter(prometheus.CounterOpts{
+			Namespace: namespace, Name: "wide_area_publishes_total",
+			Help: "Regional wide-area publishes routed to the cells in their area.",
+		}),
+		wideAdded: prometheus.NewCounter(prometheus.CounterOpts{
+			Namespace: namespace, Name: "wide_area_subscribers_added_total",
+			Help: "Subscribers added to wide-area publishes because they subscribe to a cell inside the area.",
+		}),
+		regionalRejected: prometheus.NewCounter(prometheus.CounterOpts{
+			Namespace: namespace, Name: "regional_publishes_rejected_total",
+			Help: "Publishes to regional topics refused because the geohash levels were invalid.",
+		}),
+		wideRetained: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "wide_area_retained_total",
+			Help: "Retained wide-area messages added to new cell subscriptions, or skipped because the session already had them.",
+		}, []string{"result"}),
 		listenerBytesIn: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Name: "listener_bytes_received_total",
 			Help: "Bytes received on a listener (tcp, tls, ws, or other).",
@@ -73,6 +93,7 @@ func New(info func() *system.Info) *Metrics {
 		}),
 	}
 	reg.MustRegister(m.authResults, m.aclDenied, m.retainedExpired, m.configReloads, m.ConfigVersion,
+		m.widePublishes, m.wideAdded, m.regionalRejected, m.wideRetained,
 		m.listenerBytesIn, m.listenerBytesOut, m.listenerPubsIn, m.listenerPubsOut, m.disconnects,
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		&infoCollector{info: info})
@@ -89,6 +110,21 @@ func (m *Metrics) ACLDenied(action string) { m.aclDenied.WithLabelValues(action)
 
 // RetainedExpired counts a retained message deleted by policy.
 func (m *Metrics) RetainedExpired(string) { m.retainedExpired.Inc() }
+
+// WideAreaPublish implements regional.Metrics.
+func (m *Metrics) WideAreaPublish(subscribersAdded int) {
+	m.widePublishes.Inc()
+	m.wideAdded.Add(float64(subscribersAdded))
+}
+
+// RegionalRejected implements regional.Metrics.
+func (m *Metrics) RegionalRejected() { m.regionalRejected.Inc() }
+
+// WideAreaRetained implements regional.Metrics.
+func (m *Metrics) WideAreaRetained(sent, skipped int) {
+	m.wideRetained.WithLabelValues("sent").Add(float64(sent))
+	m.wideRetained.WithLabelValues("skipped").Add(float64(skipped))
+}
 
 // ListenerReceived counts bytes and publishes read on a listener.
 func (m *Metrics) ListenerReceived(listener string, publishes, bytes int64) {
