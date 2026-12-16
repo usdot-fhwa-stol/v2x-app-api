@@ -46,7 +46,7 @@ retained messages, status) go from the API to the broker's internal admin API.
 
 ```mermaid
 flowchart LR
-    Admin[Admin / Bruno] -- "HTTPS, Keycloak JWT" --> API[v2x-app-api<br/>/prd/v3/admin/broker/**]
+    Admin[Admin / API client] -- "HTTPS, Keycloak JWT" --> API[v2x-app-api<br/>/prd/v3/admin/broker/**]
     API -- "JPA writes" --> PG[(Postgres<br/>mqtt_broker_* tables)]
     PG -- "NOTIFY mqtt_broker_config" --> Broker[V2X-MB<br/>Mochi MQTT]
     Broker -- "SELECT (snapshot)" --> PG
@@ -181,9 +181,9 @@ change or producer restart. Therefore:
 
 ## Regional wide-area publishing
 
-ETX lets a sender publish to a whole level-6 or level-7 geohash area by filling the
-trailing geohash levels of a `vzimp/1/Regional/...` topic with `-`. The broker routes
-these itself (`internal/regional`):
+Regional topics let a sender publish to a whole level-6 or level-7 geohash area by
+filling trailing geohash levels with `-` (under configured regional prefixes). The
+broker routes these itself (`internal/regional`):
 
 - **Subscribers.** A hook keeps an index of the subscriptions MQTT matching would
   miss: filters with a literal geohash character at level 7 or 8, grouped by their
