@@ -60,8 +60,12 @@ flowchart LR
   broker holds a dedicated `LISTEN` connection; on a notification it waits 250 ms for
   related changes, then loads every table in one read-only `REPEATABLE READ`
   transaction and swaps in a new immutable snapshot. It also reloads every 5 minutes
-  and whenever the `LISTEN` connection reconnects, so a missed notification can't
-  leave it stale for long. If a reload fails, the broker keeps the last good snapshot.
+  and whenever the `LISTEN` connection reconnects, bounding worst-case snapshot
+  staleness to 5 minutes when Postgres is reachable. If a reload fails, the broker keeps
+  the last good snapshot, increments the reload-failure metric (which operators alert
+  on), and logs the error. Administrators verify that a change took effect via
+  `GET /prd/v3/admin/broker/status` (which reports the active snapshot's load timestamp
+  and counts) and `/readyz`.
 - **No database on the hot path.** Connect, publish and delivery checks read the
   in-memory snapshot. If Postgres goes down, connected clients keep working and new
   clients authenticate against the last snapshot.
@@ -70,6 +74,13 @@ flowchart LR
   network. The API passes the results through, adding Keycloak auth and audit logs.
 
 ## Authentication
+
+**Listeners and transport security:** Plaintext TCP (`:1883`) is enabled by default for
+local development and trusted internal networks; TLS (`:8883`) activates when
+`MQTT_BROKER_TLS_CERT_FILE` and `MQTT_BROKER_TLS_KEY_FILE` are configured, and
+WebSocket (`:8083`) is disabled by default (`MQTT_BROKER_WS_ADDRESS` empty). Production
+deployments carrying credentials or sensitive V2X payloads must require TLS (either via
+`:8883` or a TLS-terminating proxy) and disable or firewall plaintext `:1883`.
 
 Checked in this order when a client connects:
 
@@ -81,7 +92,11 @@ Checked in this order when a client connects:
    alongside must match. The TLS layer only requests the certificate
    (`RequestClientCert` / `RequireAnyClientCert`); the broker does the verification
    itself, so self-signed pinned certificates work and trusted CAs change without a
-   restart.
+   restart. **No silent fallback on certificate failure:** if a client presents a
+   certificate that is expired, untrusted, unknown, or mismatched with the username,
+   authentication fails immediately rather than falling back to username/password.
+   Password authentication on the TLS listener is used only when no client certificate
+   is presented (`MQTT_BROKER_TLS_CLIENT_AUTH=optional`).
 2. **Username and password.** bcrypt hashes, compatible with Spring's
    `BCryptPasswordEncoder`, which the API uses to write them. Verified hashes are cached
    in memory as an HMAC of the password under a per-process random key, so reconnect
@@ -91,10 +106,23 @@ Checked in this order when a client connects:
 3. **Anonymous**, only with `MQTT_BROKER_ALLOW_ANONYMOUS=true`; such clients get the
    rules of the `MQTT_BROKER_ANONYMOUS_ROLE` role.
 
-Each authenticated client records a credential tag (a hash of its user's password
-hash, enabled flag and pinned certificates). After every reload the broker disconnects
-clients whose user was deleted or disabled or whose tag changed: changing a password
-or unpinning a certificate takes effect immediately.
+**Credential lifecycle and revocation:**
+
+- **Reload-driven revocation:** Each authenticated session records a credential tag
+  covering its user's password hash, enabled flag, pinned certificates, and (for
+  CA-authenticated sessions) the authenticating trusted CA's fingerprint/enabled state.
+  After every reload the broker disconnects clients whose user was deleted or disabled,
+  whose password/pinned certs changed, or whose authenticating trusted CA was disabled
+  or removed.
+- **In-session certificate expiration:** Certificate-authenticated sessions record the
+  leaf certificate's `NotAfter` timestamp on connect and are disconnected once the
+  certificate expires, rather than staying connected indefinitely.
+- **Revocation during PostgreSQL outage:** Because the broker preserves availability by
+  continuing to serve from its last immutable snapshot while Postgres is unreachable,
+  database-backed revocations cannot propagate until Postgres recovers. For urgent
+  revocation during a database outage, administrators disconnect the active client
+  directly via `DELETE /prd/v3/admin/broker/clients/{id}` (and stop new logins once
+  Postgres is restored).
 
 ## Authorization
 
@@ -131,7 +159,25 @@ publish time.
 
 Mochi's default 24-hour cap on message expiry would also delete retained messages, so
 the broker sets it from `MQTT_BROKER_MAX_MESSAGE_EXPIRY` (0, no cap, by default). A
-publisher's MQTT 5 message expiry interval still applies.
+publisher's MQTT 5 message expiry interval still applies (taking the shorter of the
+MQTT 5 expiry and any configured broker policy TTL).
+
+**Interaction with `kafka-producer` and TIM deployments:** `kafka-producer` publishes
+retained TIM messages only when a deployment is created, changes, or on producer
+startup (it does not periodically republish unchanged retained messages), and clears
+them with an empty retained payload when the deployment expires. Consequently, a fixed
+broker TTL shorter than an active TIM's lifetime would evict the retained message while
+the deployment is still active, leaving new subscribers without it until the next
+change or producer restart. Therefore:
+
+- **Safe default for TIM topics:** Do not configure a fixed broker retained TTL policy
+  on TIM topics (leave them without a broker TTL policy so lifecycle is governed by
+  deployment expiration clears and/or per-message MQTT 5 `MessageExpiryInterval`
+  derived from deployment end time). Reserve broker retained TTL policies for topics
+  whose publishers do not emit explicit clears or per-message expiry.
+- **Recovery:** If retained TIMs are lost (for example, after a misconfigured TTL or
+  wiped `/data` storage), restarting `kafka-producer` republishes all active retained
+  deployments from PostgreSQL.
 
 ## Regional wide-area publishing
 
@@ -151,15 +197,21 @@ these itself (`internal/regional`):
   the retained wide-area messages sent (topic and payload hash, cleared on disconnect)
   keeps a moving client from receiving the same message again.
 - **Authorization.** Mochi checks each delivery against the published topic, so for
-  wide-area topics the read check accepts any `SUBSCRIBE` rule that intersects the
-  area's cells, unless a `DENY` rule covers the whole area.
+  wide-area topics the read check must verify that **at least one cell in the published
+  region is effectively authorized** for the client after applying all `DENY` rules
+  (not merely that some `ALLOW` rule intersects the region while no single `DENY` rule
+  covers the entire region). For example, if a client has both `ALLOW` and `DENY` on
+  cell A and no other permissions in region A–Z, delivery is denied. Both live and
+  retained wide-area delivery paths must enforce this check and cover it in tests.
 
 Mochi only offered the subscriber hook for shared subscriptions and had no hook for
 retained messages on subscribe, so the broker consumes a patched fork of Mochi v2.7.9
-hosted in a separate repository and wired in via `mqtt-broker/go.mod`'s `replace`
-directive. The patches are kept small (session ownership, routing/retained hooks,
-QoS queue cleanup, and a data race fix) so they can be offered upstream, after which
-the fork override can be removed.
+hosted in a separate `usdot-fhwa-stol` repository (pinned to an immutable release tag
+in `mqtt-broker/go.mod`'s `replace` directive once published). Patches are kept minimal
+(session ownership, routing/retained hooks, QoS queue cleanup, and a data race fix) and
+maintained by the `v2x-app-api` maintainers, who track upstream Mochi security releases
+and cherry-pick fixes until equivalent hooks land upstream and the fork override can be
+dropped.
 
 ## J2735 message freshness
 
@@ -181,10 +233,25 @@ malformed J2735 publishes before delivery (`internal/freshness`):
 
 `mqtt-broker-ui/` provides a lightweight SvelteKit (`adapter-node`) web UI dedicated to
 broker administration (status, clients, retained messages, roles/users/certificates,
-retained policies, and metrics). API credentials stay server-side: the Node server
-exchanges them at `/auth/token` via `/api/token` and proxies only allowlisted
-`/api/broker/**` paths to `v2x-app-api`'s `/prd/v3/admin/broker/**` endpoints. It runs
-as an opt-in Docker Compose service under the `mqtt-broker-ui` profile.
+retained policies, and metrics). It runs as an opt-in Docker Compose service under the
+`mqtt-broker-ui` profile.
+
+**Authentication, token handling, and network exposure:**
+
+- **Operator authentication required:** The UI must never hand out an upstream
+  `ROLE_ADMIN` bearer token to unauthenticated callers. Operators must authenticate
+  with their own Keycloak admin account (via OIDC / server-side login session backed by
+  an `HttpOnly`, `Secure`, `SameSite=Lax` session cookie).
+- **Upstream tokens stay server-side:** The SvelteKit server holds the operator's
+  Keycloak token in the server-side session (refreshing it server-side) and attaches
+  `Authorization: Bearer ...` when proxying allowlisted `/api/broker/**` calls to
+  `v2x-app-api`'s `/prd/v3/admin/broker/**` endpoints. No upstream bearer token is
+  returned to browser JavaScript.
+- **Auditability:** Because calls use the signed-in operator's Keycloak token rather
+  than a shared service account, `v2x-app-api` audit logs (`created_by`, `updated_by`,
+  and request logs) attribute every change to the individual administrator.
+- **Network exposure:** Bind the UI to an internal management network or behind an
+  authenticating HTTPS reverse proxy; do not expose it directly on the public internet.
 
 ## Throughput and latency
 
@@ -195,8 +262,15 @@ as an opt-in Docker Compose service under the `mqtt-broker-ui` profile.
   rather than slowing others down (`mqtt_broker_messages_dropped_total`).
 - Retained persistence is asynchronous by default (`MQTT_BROKER_PERSISTENCE_SYNC=false`).
   Sessions aren't persisted unless `MQTT_BROKER_PERSISTENCE=full`.
+- **Baseline acceptance targets** (verified with `mqtt-broker/scripts/throughput.py` on
+  the target deployment host before production rollout): sustain target concurrent
+  client count and publish/fan-out rate with 0 unexpected message drops under steady
+  load, bounded RSS/goroutine count without growth over soak runs, and p99 end-to-end
+  broker delivery latency within V2X operational budgets (e.g., < 50 ms on a local
+  network).
 - The broker is a single node. Horizontal scaling (clustering or bridging) is out of
-  scope for now; measure with your own message sizes and client counts before sizing it.
+  scope for now; restarts and upgrades incur brief broker downtime, and operators
+  should measure with their own message sizes and client counts before sizing.
 
 ## Security
 
@@ -223,16 +297,27 @@ as an opt-in Docker Compose service under the `mqtt-broker-ui` profile.
 - Logs: JSON (or text) via `log/slog`, with connection rejections at `info` and
   reasons such as `bad_password` or `unknown_certificate`.
 - TLS certificate and key files are reloaded when they change.
+- **Failure and recovery:**
+  - *Single-node downtime:* Broker crashes, restarts, or upgrades disconnect active
+    clients until the container restarts and clients reconnect.
+  - *Broker restart:* With `MQTT_BROKER_PERSISTENCE=retained` (default), Pebble
+    restores retained messages from `/data` on startup and reloads config from Postgres.
+  - *Corrupted `/data` storage:* Stop the broker, wipe or recreate the
+    `mqtt_broker_data` volume, start the broker, and restart `kafka-producer` to
+    republish active retained TIM deployments from PostgreSQL.
+  - *PostgreSQL outage:* Broker continues authenticating and routing using the last
+    immutable snapshot; config changes resume automatically on reconnect.
 
 ## Testing
 
 - Go unit tests (`go test -race ./...`): topic matching and specificity, ACL
-  compilation and substitution, retained expiry with a fake clock, authentication
-  (password, certificate, CN, revocation), the admin API and settings.
+  compilation and substitution (including regional effective-`DENY` precedence),
+  retained expiry with a fake clock, authentication (password, certificate, CN,
+  revocation, CA removal, cert expiration), the admin API and settings.
 - Java tests: topic filter and certificate validation, the admin service (Mockito and
   H2), the runtime client (MockRestServiceServer) and the controllers.
-- [`012_add_mqtt_broker_test.sql`](../../resources/postgres/migrations/tests/012_add_mqtt_broker_test.sql)
-  checks the migration against Postgres.
+- `resources/postgres/migrations/tests/012_add_mqtt_broker_test.sql` (added in the
+  schema PR) checks migration 012 against Postgres.
 - `mqtt-broker-ui/`: `svelte-check`, `vitest` (`brokerApi.test.ts`), and production
   `vite build`.
 
