@@ -117,6 +117,49 @@ same one. With `MQTT_BROKER_TLS_CLIENT_AUTH=optional` (the default) a client wit
 accepted certificate can still log in with a password; with `required` it can't.
 Certificates are checked against their validity dates.
 
+## Rejecting old J2735 publishes
+
+Set `MQTT_BROKER_J2735_MAX_AGE` and restart the broker. The default is empty.
+Only listed message types are checked. Use comma-separated codes and positive
+Go durations. Unknown codes, duplicate entries and invalid durations prevent startup.
+
+```dotenv
+MQTT_BROKER_J2735_MAX_AGE=BSM=2s,PSM=2s,SPAT=5s,SDSM=5s,TIM=30m
+```
+
+These values illustrate the syntax. Choose limits for the actual update rates
+and clock accuracy. At publish time, the broker checks the generation time
+before retaining or forwarding a message. A message exactly at the limit passes.
+An empty retained publish still clears the topic. Configure retained expiry
+separately to remove messages that age out after acceptance.
+
+The broker recognizes `v1/g32/{geohash path}/{messageId}`,
+`{TYPE}/unsigned/J2735/...` and `.../j2735/{TYPE}[/{packetId}]`. It reads
+binary or hex UPER MessageFrames, the embedded frame in the provider's routed
+protobuf, and the SHA-256 IEEE 1609.2 signedData profile with embedded
+unsecuredData. It does not verify signatures. The decoder reads the frame
+and fields through the clock. It does not validate the rest of the body.
+
+| Clock | Supported codes | Interpretation |
+| --- | --- | --- |
+| Milliseconds within a minute | BSM, CCM, PSM | Use the most recent matching UTC minute, allowing one second of positive skew. Whole-minute replays cannot be distinguished. Use limits well below a minute. |
+| Minute of year | MAP, CSR, EVA, NMEA, PDM, PVD, RSA, RTCM, TIM | Use the end of the indicated minute to avoid premature rejection. Infer the current or previous UTC year. |
+| Minute of year and/or milliseconds | ICA, SPAT, SRM, SSM | Use available precision. A single SPAT intersection can refine the frame time. Multiple intersections use only the frame time. |
+| Calendar time | PDRM, TAM, SDSM, MSCM, RUCCM, RUCRM, TLSM | Apply the encoded UTC offset when present. Assume UTC otherwise. RUCCM requires a single charger. |
+
+Missing or unavailable clocks and unsupported envelopes pass through. An event's
+start time, a TIM validity period and the provider's routing time do not establish
+generation time. Keep the broker and sender clocks synchronized. This check
+does not protect against forged timestamps or reject future dates.
+
+At every QoS level, the broker disconnects publishers of rejected messages
+without acknowledging, routing or retaining the publish. Existing retained
+messages stay intact. MQTT 5 clients receive DISCONNECT with reason code
+`0x83` (J2735 message age exceeded limit) or `0x99` (Invalid J2735 ASN.1 payload)
+for a malformed frame, invalid clock encoding or topic/type mismatch.
+For MQTT 3.x, the broker closes the connection without sending a packet.
+WARN logs include the client, topic and error without the payload.
+
 ## Retained messages
 
 A retained message policy deletes retained messages on matching topics `ttlSeconds`
@@ -206,6 +249,7 @@ such as work-zone TIMs:
 | `MQTT_BROKER_PERSISTENCE_SYNC` | `false` | fsync every write (slower, survives power loss). |
 | `MQTT_BROKER_MAX_CLIENTS` | `0` | Most clients connected at once; 0 is unlimited. |
 | `MQTT_BROKER_MAX_PACKET_SIZE` | `1048576` | Largest packet, in bytes. |
+| `MQTT_BROKER_J2735_MAX_AGE` | empty | Optional [per-type publish age limits](#rejecting-old-j2735-publishes). |
 | `MQTT_BROKER_MAX_INFLIGHT` | `8192` | QoS 1 and 2 messages in flight per client. |
 | `MQTT_BROKER_RECEIVE_MAXIMUM` | `1024` | MQTT 5 receive maximum. |
 | `MQTT_BROKER_MAX_CLIENT_WRITES_PENDING` | `8192` | Messages queued for a slow client before new ones are dropped. |

@@ -22,6 +22,7 @@ import (
 
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/auth"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/clientstats"
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/freshness"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/metrics"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/regional"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/reload"
@@ -51,6 +52,7 @@ type Broker struct {
 	auth      *auth.Hook
 	traffic   *clientstats.Hook
 	retention *retention.Hook
+	freshness *freshness.Hook
 	config    *reload.Manager
 	metrics   *metrics.Metrics
 	db        *store.Store
@@ -156,6 +158,14 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 			return nil, fmt.Errorf("add regional hook: %w", err)
 		}
 		log.Info("regional wide-area publishing enabled", "prefixes", s.Regional.Prefixes)
+	}
+
+	if len(s.J2735MaxAge) > 0 {
+		b.freshness = freshness.NewHook(server, s.J2735MaxAge, b.metrics)
+		if err := server.AddHook(b.freshness, nil); err != nil {
+			return nil, fmt.Errorf("add J2735 freshness hook: %w", err)
+		}
+		log.Info("J2735 age limits enabled", "limits", s.J2735MaxAge)
 	}
 
 	b.config.OnChange(func(old, cur *snapshot.Snapshot) {
@@ -389,6 +399,15 @@ func (b *Broker) Clients(username string, limit int) ([]Client, int) {
 		out = append(out, b.describe(all[id], false))
 	}
 	return out, len(ids)
+}
+
+// Rejection describes a recent J2735 publish rejection that disconnected a client.
+type Rejection = freshness.Rejection
+
+// Rejections returns recent J2735 rejections newest-first, optionally filtered
+// by username, up to limit, and the total matching count.
+func (b *Broker) Rejections(username string, limit int) ([]Rejection, int) {
+	return b.freshness.RecentRejections(username, limit)
 }
 
 // Client returns one client with its subscriptions.
