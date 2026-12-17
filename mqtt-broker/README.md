@@ -190,14 +190,14 @@ vzimp/1/Regional/{g1}/{g2}/.../{g8}/{clientType}/{clientSubtype}/{vendorId}/{mes
 ```
 
 A sender reaches a whole area by filling the last geohash levels with `-`:
-`d/n/h/1/d/p/-/-` is the level-6 area `dnh1dp` (about 1.2 × 0.6 km), and
+`d/n/h/1/d/p/-/-` is the level-6 area `dnh1dp` (about 1.2 Ã— 0.6 km), and
 `d/n/h/1/d/p/x/-` is the level-7 area `dnh1dpx` (about 150 m square). In MQTT `-` is
 only a literal, so the broker adds the clients subscribed to any cell inside the area:
 
 | Subscription | Level-6 publish `p/-/-` | Level-7 publish `p/x/-` |
 | ------------ | ----------------------- | ----------------------- |
 | One cell, `.../p/x/y/...` | yes | yes |
-| A level-7 area, `.../p/x/+/...` (for example a 3×3 grid of them) | yes | yes |
+| A level-7 area, `.../p/x/+/...` (for example a 3Ã—3 grid of them) | yes | yes |
 | `.../p/+/+/...` or `vzimp/1/Regional/#` | yes (MQTT matching) | yes (MQTT matching) |
 | A cell or area outside, `.../q/...` or `.../p/z/+/...` | no | no |
 
@@ -314,9 +314,9 @@ only bash, curl and Docker. Run them from the repository root:
 | `03-certificates.sh` | TLS; pinned-certificate and common-name login; untrusted and mismatched certificates |
 | `04-retained.sh` | Retained delivery, expiry after the policy's TTL, listing and deleting through the API |
 | `05-runtime.sh` | Status, clients, disconnecting a client, rule changes on live connections, disabling a user |
-| `06-throughput.sh` | Runs [`throughput.py`](scripts/throughput.py): J2735 traffic (BSM, SPAT, MAP, TIM and more, as UPER bytes from [`scripts/j2735`](scripts/j2735)) on `v1/g32/{geohash}/{messageId}` topics at a fixed rate. Every message must arrive byte for byte; reports latency and broker counters. `--wide-rate` and `--grid` add wide-area TIMs and 3×3 grid subscribers on `vzimp/1/Regional`. Pass `--help` for its options |
-| `07-regional.sh` | Runs [`regional.py`](scripts/regional.py) with MQTT 5 and 3.1.1 clients: wide-area publishes reach 3×3 level-7 and single-cell subscribers once each, ACL rules for areas, invalid topics refused, retained wide-area messages sent once per session, persistent sessions get messages published while offline. When the broker has a TLS certificate it also checks routing over TLS |
-| `08-regional-restart.sh` | Restarts the broker between two `regional.py` phases: a retained wide-area TIM survives, and a persistent 3×3 session is restored and receives a wide-area TIM published while it was offline. Runs the broker with `MQTT_BROKER_PERSISTENCE=full` for the test and puts the original setting back; other clients are disconnected for a few seconds |
+| `06-throughput.sh` | Runs [`throughput.py`](scripts/throughput.py): J2735 traffic (BSM, SPAT, MAP, TIM and more, as UPER bytes from [`scripts/j2735`](scripts/j2735)) on `v1/g32/{geohash}/{messageId}` topics at a fixed rate. Every message must arrive byte for byte; reports latency and broker counters. `--wide-rate` and `--grid` add wide-area TIMs and 3Ã—3 grid subscribers on `vzimp/1/Regional`. Pass `--help` for its options |
+| `07-regional.sh` | Runs [`regional.py`](scripts/regional.py) with MQTT 5 and 3.1.1 clients: wide-area publishes reach 3Ã—3 level-7 and single-cell subscribers once each, ACL rules for areas, invalid topics refused, retained wide-area messages sent once per session, persistent sessions get messages published while offline. When the broker has a TLS certificate it also checks routing over TLS |
+| `08-regional-restart.sh` | Restarts the broker between two `regional.py` phases: a retained wide-area TIM survives, and a persistent 3Ã—3 session is restored and receives a wide-area TIM published while it was offline. Runs the broker with `MQTT_BROKER_PERSISTENCE=full` for the test and puts the original setting back; other clients are disconnected for a few seconds |
 | `cleanup.sh` | Removes everything the scripts created |
 
 `03-certificates.sh` needs the broker started with a server certificate and common-name
@@ -325,15 +325,16 @@ development certificates in `resources/mqtt-broker/certs` (`ca`, `server`, `clie
 and `rogue`, each a `.pem` and `.key`). Settings such as `API_URL`, `ADMIN_USER` and
 `CERTS_DIR` are listed in [`scripts/lib.sh`](scripts/lib.sh).
 
-The broker needs Go 1.26. Mochi is used from a patched copy in
-[`third_party/mochi`](third_party/mochi) (see its [`PATCHES.md`](third_party/mochi/PATCHES.md)).
-Its dependencies are permissively licensed: Mochi MQTT (MIT),
-pgx (MIT), Prometheus client_golang (Apache-2.0), golang.org/x/crypto (BSD-3-Clause) and
-Pebble (BSD-3-Clause).
 The throughput check rejects duplicate publisher and sequence IDs as well as
 incorrect delivery totals. MQTT 5 carries the ID in user properties. MQTT 3.1.1
 uses a 12-byte benchmark header before the UPER sample, removed before byte
 comparison. Use MQTT 5 for unmodified wire payloads.
+
+The broker uses Go 1.26 and the [Mochi fork](https://github.com/usdot-fhwa-stol/server/tree/v2.7.9-v2x.2)
+pinned in `go.mod`.
+Its dependencies are permissively licensed: Mochi MQTT (MIT),
+pgx (MIT), Prometheus client_golang (Apache-2.0), golang.org/x/crypto (BSD-3-Clause) and
+Pebble (BSD-3-Clause).
 
 ### MQTT client IDs
 

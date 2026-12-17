@@ -34,7 +34,7 @@ def normalize_readers(source):
 
 def normalize_runtime(source):
     source = re.sub(r"\bany\b", "hasAddition", source)
-    start = source.index("if width == 0", source.index("func ReadCharacters"))
+    start = source.index("if length < 0", source.index("func ReadCharacters"))
     end = source.index("permitted :=", start)
     reserve = source[start:end].replace('return ""', 'return false')
     source = source[:start] + 'if !reserveCharacters(b,length,width) {return ""}\n' + source[end:]
@@ -57,4 +57,3 @@ if __name__ == "__main__":
                             (RUNTIME / "uper.go", normalize_runtime),
                             (RUNTIME / "values.go", lambda s: s.replace("value string, alphabet string", "value, alphabet string"))):
         path.write_text(transform(path.read_text(encoding="utf-8")), encoding="utf-8")
-
