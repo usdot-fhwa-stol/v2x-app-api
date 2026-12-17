@@ -448,3 +448,18 @@ func TestSessionOwner(t *testing.T) {
 		t.Fatal("anonymous client resumed another session")
 	}
 }
+
+func TestRotationDuringLogin(t *testing.T) {
+	rows := baseRows(t)
+	f := newFixture(t, Options{}, rows)
+	cl := f.client("c", "tcp", 4)
+	old := f.snap.Load()
+	rows.Users[0].PasswordHash = hash(t, "new password")
+	f.load(rows)
+	if f.hook.accept(cl, connect("alice", "correct horse"), old, "alice", MethodPassword, old.Users["alice"].CredentialTag) {
+		t.Fatal("accepted credentials from superseded snapshot")
+	}
+	if _, ok := f.hook.Session(cl); ok {
+		t.Fatal("rejected login retained a session")
+	}
+}

@@ -58,22 +58,7 @@ func relative(c *rt.Context, b *rt.Buffer, id Frame_IntegerId, now time.Time) ti
 	}
 	switch id {
 	case 19: // SPaT: only a single intersection can refine the frame clock.
-		if flags&2 != 0 {
-			skipDescriptiveName(b)
-		}
-		if b.ReadLong(5) == 0 {
-			b.ReadBit() // IntersectionState extension marker
-			i := ReadIntersectionClockUPER(c, b)
-			if i.Minute != nil && minute >= 0 && minute < 527040 && int64(*i.Minute) != minute {
-				break
-			}
-			if i.Minute != nil {
-				minute = int64(*i.Minute)
-			}
-			if i.Millis != nil {
-				millis = int64(*i.Millis)
-			}
-		}
+		minute, millis = intersectionTime(c, b, flags, minute)
 	case 23:
 		if flags&8 != 0 {
 			millis = int64(ReadVehicleClockUPER(c, b).Millis)
@@ -147,18 +132,8 @@ func absolute(c *rt.Context, b *rt.Buffer, id Frame_IntegerId) time.Time {
 	case 42: // MSCM
 		b.ReadLong(1 + 8)
 	case 48: // RUCCM: only a single charger gives an unambiguous clock.
-		b.ReadBit()
-		if b.ReadBit() || rt.Constrained(b, b.ReadLong(10), 1, 999) != 1 {
+		if !singleChargerClock(b) {
 			return time.Time{}
-		}
-		b.ReadBit()
-		flags := b.ReadLong(2)
-		if flags&1 == 0 {
-			return time.Time{}
-		}
-		rt.ReadSizedOctets(b, rt.Bounds{})
-		if flags&2 != 0 {
-			skipDescriptiveName(b)
 		}
 	case 49: // RUCRM: fee report user data or itemized payment report
 		b.ReadLong(1 + 1)
@@ -170,24 +145,7 @@ func absolute(c *rt.Context, b *rt.Buffer, id Frame_IntegerId) time.Time {
 		}
 		b.ReadBit()
 	case 50: // TLSM: variable identifier, optional position, two status fields
-		b.ReadBit()
-		flags := b.ReadLong(2)
-		b.ReadBit() // both TrafficLightID alternatives are length-prefixed
-		rt.ReadSizedOctets(b, rt.Bounds{})
-		if flags&2 != 0 {
-			b.ReadLong(32)
-		}
-		if flags&1 != 0 {
-			b.ReadLong(31)
-		}
-		for range 2 {
-			if b.ReadBit() {
-				rt.ReadSizedBits(b, rt.Bounds{})
-			} else {
-				b.ReadLong(8)
-			}
-		}
-		b.ReadLong(16 + 16)
+		skipLightStatus(b)
 	}
 	return dateTime(c, ReadCalendarClockUPER(c, b))
 }
@@ -210,4 +168,63 @@ func dateTime(c *rt.Context, d CalendarClock) time.Time {
 		millis = int64(*d.Millis)
 	}
 	return atMinute(t, millis)
+}
+
+func intersectionTime(c *rt.Context, b *rt.Buffer, flags, minute int64) (int64, int64) {
+	millis := int64(-1)
+	if flags&2 != 0 {
+		skipDescriptiveName(b)
+	}
+	if b.ReadLong(5) == 0 {
+		b.ReadBit() // IntersectionState extension marker
+		i := ReadIntersectionClockUPER(c, b)
+		if i.Minute != nil && minute >= 0 && minute < 527040 && int64(*i.Minute) != minute {
+			return minute, -1
+		}
+		if i.Minute != nil {
+			minute = int64(*i.Minute)
+		}
+		if i.Millis != nil {
+			millis = int64(*i.Millis)
+		}
+	}
+	return minute, millis
+}
+
+func singleChargerClock(b *rt.Buffer) bool {
+	b.ReadBit()
+	if b.ReadBit() || rt.Constrained(b, b.ReadLong(10), 1, 999) != 1 {
+		return false
+	}
+	b.ReadBit()
+	flags := b.ReadLong(2)
+	if flags&1 == 0 {
+		return false
+	}
+	rt.ReadSizedOctets(b, rt.Bounds{})
+	if flags&2 != 0 {
+		skipDescriptiveName(b)
+	}
+	return true
+}
+
+func skipLightStatus(b *rt.Buffer) {
+	b.ReadBit()
+	flags := b.ReadLong(2)
+	b.ReadBit() // both TrafficLightID alternatives are length-prefixed
+	rt.ReadSizedOctets(b, rt.Bounds{})
+	if flags&2 != 0 {
+		b.ReadLong(32)
+	}
+	if flags&1 != 0 {
+		b.ReadLong(31)
+	}
+	for range 2 {
+		if b.ReadBit() {
+			rt.ReadSizedBits(b, rt.Bounds{})
+		} else {
+			b.ReadLong(8)
+		}
+	}
+	b.ReadLong(16 + 16)
 }

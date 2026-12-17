@@ -54,8 +54,8 @@ type Metrics interface {
 
 type noMetrics struct{}
 
-func (noMetrics) AuthResult(string, string) {}
-func (noMetrics) ACLDenied(string)          {}
+func (noMetrics) AuthResult(string, string) { /* Metrics are optional. */ }
+func (noMetrics) ACLDenied(string)          { /* Metrics are optional. */ }
 
 // Hook is the Mochi hook that authenticates clients and checks every
 // publish, subscribe and delivery against the client's ACL rules.
@@ -96,11 +96,14 @@ type Session struct {
 	certRootCA      [32]byte
 	hasCertRootCA   bool
 	certNotAfter    time.Time
+	timerMu         sync.Mutex
 	certExpiryTimer *time.Timer
 	rules           atomic.Pointer[compiledRules]
 }
 
 func (s *Session) stopExpiryTimer() {
+	s.timerMu.Lock()
+	defer s.timerMu.Unlock()
 	if s.certExpiryTimer != nil {
 		s.certExpiryTimer.Stop()
 	}
@@ -167,24 +170,9 @@ func (h *Hook) OnConnectAuthenticate(cl *mqtt.Client, pk packets.Packet) bool {
 	certRequired := h.opts.CertRequiredListeners[cl.Net.Listener]
 
 	if chain := peerCertificates(cl); len(chain) > 0 {
-		user, rootCA, hasRootCA := h.userForCertificate(snap, chain)
-		switch {
-		case user == nil:
-			// Fail closed when a client presents a certificate that cannot be authenticated;
-			// password login on optional TLS is only allowed when no certificate is presented.
-			h.reject(cl, MethodCertificate, "unknown_certificate")
-			return false
-		case username != "" && username != user.Username:
-			h.reject(cl, MethodCertificate, "username_mismatch")
-			return false
-		case !user.Enabled:
-			h.reject(cl, MethodCertificate, "disabled")
-			return false
-		default:
-			cl.Properties.Username = []byte(user.Username)
-			return h.acceptCert(cl, pk, snap, user.Username, user.CredentialTag, rootCA, hasRootCA, chain[0].NotAfter)
-		}
-	} else if certRequired {
+		return h.authenticateCertificate(cl, pk, snap, chain)
+	}
+	if certRequired {
 		h.reject(cl, MethodCertificate, "no_certificate")
 		return false
 	}
@@ -224,17 +212,19 @@ func (h *Hook) accept(cl *mqtt.Client, pk packets.Packet, snap *snapshot.Snapsho
 	})
 }
 
-func (h *Hook) acceptCert(cl *mqtt.Client, pk packets.Packet, snap *snapshot.Snapshot, username, tag string, rootCA [32]byte, hasRootCA bool, notAfter time.Time) bool {
+func (h *Hook) acceptCert(cl *mqtt.Client, pk packets.Packet, snap *snapshot.Snapshot, user *snapshot.User, rootCA [32]byte, hasRootCA bool, notAfter time.Time) bool {
 	s := &Session{
-		Username:      username,
+		Username:      user.Username,
 		ClientID:      cl.ID,
 		Method:        MethodCertificate,
 		ConnectedAt:   h.now(),
-		credentialTag: tag,
+		credentialTag: user.CredentialTag,
 		certRootCA:    rootCA,
 		hasCertRootCA: hasRootCA,
 		certNotAfter:  notAfter,
 	}
+	s.timerMu.Lock()
+	defer s.timerMu.Unlock()
 	if !h.acceptSession(cl, pk, snap, s) {
 		return false
 	}
@@ -271,7 +261,14 @@ func (h *Hook) acceptSession(cl *mqtt.Client, pk packets.Packet, snap *snapshot.
 		h.reject(cl, s.Method, "will_not_authorized")
 		return false
 	}
+	// Register before checking the snapshot again. A later reload will
+	// see this session, even if password verification took several seconds.
 	h.sessions.Store(cl, s)
+	if current := h.snapshot(); current != snap && !h.stillAuthorized(current, s, pk) {
+		h.sessions.CompareAndDelete(cl, s)
+		h.reject(cl, s.Method, "configuration_changed")
+		return false
+	}
 	h.metrics.AuthResult(s.Method, "success")
 	h.log.Debug("client authenticated", "client", cl.ID, "username", s.Username, "method", s.Method, "remote", cl.Net.Remote)
 	return true
@@ -482,16 +479,7 @@ func (h *Hook) ConfigChanged(_, cur *snapshot.Snapshot) {
 		if s.Username == "" || cl.Closed() {
 			return true
 		}
-		u := cur.Users[s.Username]
-		revoked := u == nil || !u.Enabled || (s.credentialTag != "" && s.credentialTag != u.CredentialTag)
-		if !revoked && s.hasCertRootCA {
-			_, caStillTrusted := cur.TrustedCAFingerprints[s.certRootCA]
-			revoked = !caStillTrusted
-		}
-		if !revoked && !s.certNotAfter.IsZero() && h.now().After(s.certNotAfter) {
-			revoked = true
-		}
-		if !revoked {
+		if !h.revoked(cur, s) {
 			return true
 		}
 		h.log.Info("disconnecting client: user removed, disabled or credentials changed",
@@ -512,4 +500,43 @@ func Disconnect(server *mqtt.Server, cl *mqtt.Client, reason packets.Code) {
 	} else {
 		cl.Stop(reason)
 	}
+}
+
+func (h *Hook) authenticateCertificate(cl *mqtt.Client, pk packets.Packet, snap *snapshot.Snapshot, chain []*x509.Certificate) bool {
+	username := string(pk.Connect.Username)
+	user, rootCA, hasRootCA := h.userForCertificate(snap, chain)
+	switch {
+	case user == nil:
+		// Fail closed when a client presents a certificate that cannot be authenticated;
+		// password login on optional TLS is only allowed when no certificate is presented.
+		h.reject(cl, MethodCertificate, "unknown_certificate")
+		return false
+	case username != "" && username != user.Username:
+		h.reject(cl, MethodCertificate, "username_mismatch")
+		return false
+	case !user.Enabled:
+		h.reject(cl, MethodCertificate, "disabled")
+		return false
+	default:
+		cl.Properties.Username = []byte(user.Username)
+		return h.acceptCert(cl, pk, snap, user, rootCA, hasRootCA, chain[0].NotAfter)
+	}
+}
+func (h *Hook) stillAuthorized(cur *snapshot.Snapshot, s *Session, pk packets.Packet) bool {
+	if cur == nil || (s.Username != "" && h.revoked(cur, s)) {
+		return false
+	}
+	return !pk.Connect.WillFlag || h.rules(s, cur).CanPublish(pk.Connect.WillTopic)
+}
+func (h *Hook) revoked(cur *snapshot.Snapshot, s *Session) bool {
+	u := cur.Users[s.Username]
+	revoked := u == nil || !u.Enabled || (s.credentialTag != "" && s.credentialTag != u.CredentialTag)
+	if !revoked && s.hasCertRootCA {
+		_, caStillTrusted := cur.TrustedCAFingerprints[s.certRootCA]
+		revoked = !caStillTrusted
+	}
+	if !revoked && !s.certNotAfter.IsZero() && h.now().After(s.certNotAfter) {
+		revoked = true
+	}
+	return revoked
 }

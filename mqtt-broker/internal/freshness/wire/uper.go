@@ -12,6 +12,10 @@ package wire
 
 import rt "asn1jvm.local/asn1go-runtime"
 
+const ia5Alphabet = "\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\x7f"
+const invalidChoice = "invalid UPER choice index"
+const invalidSubtype = "value violates its ASN.1 subtype constraint"
+
 func DecodeFrameUPER(payload []byte) (*Frame, error) {
 	state := new(rt.Context)
 	state.Push("ClockFields.Frame")
@@ -153,10 +157,10 @@ func ReadFrameUPER(state *rt.Context, bits *rt.Buffer) Frame {
 	var sequence1 Frame
 	extensions2 := bits.ReadBit()
 	state.Push("id")
-	sequence1.Id = ReadFrame_IntegerIdUPER(state, bits)
+	sequence1.Id = ReadFrameIntegerIdUPER(state, bits)
 	state.Pop()
 	state.Push("body")
-	sequence1.Body = ReadFrame_OctetStringBodyUPER(state, bits)
+	sequence1.Body = ReadFrameOctetStringBodyUPER(state, bits)
 	state.Pop()
 	if extensions2 {
 		rt.ReadAdditions(bits, 0)
@@ -173,13 +177,13 @@ func ReadVehicleClockUPER(state *rt.Context, bits *rt.Buffer) VehicleClock {
 	defer state.Leave()
 	var sequence1 VehicleClock
 	state.Push("count")
-	sequence1.Count = ReadVehicleClock_IntegerCountUPER(state, bits)
+	sequence1.Count = ReadVehicleClockIntegerCountUPER(state, bits)
 	state.Pop()
 	state.Push("vehicle")
-	sequence1.Vehicle = ReadVehicleClock_OctetStringVehicleUPER(state, bits)
+	sequence1.Vehicle = ReadVehicleClockOctetStringVehicleUPER(state, bits)
 	state.Pop()
 	state.Push("millis")
-	sequence1.Millis = ReadVehicleClock_IntegerMillisUPER(state, bits)
+	sequence1.Millis = ReadVehicleClockIntegerMillisUPER(state, bits)
 	state.Pop()
 	value := sequence1
 	return value
@@ -195,37 +199,37 @@ func ReadCalendarClockUPER(state *rt.Context, bits *rt.Buffer) CalendarClock {
 	present2 := bits.ReadLong(7)
 	if present2&int64(64) != 0 {
 		state.Push("year")
-		sequence1.Year = rt.Ptr(ReadCalendarClock_IntegerYearUPER(state, bits))
+		sequence1.Year = rt.Ptr(ReadCalendarClockIntegerYearUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(32) != 0 {
 		state.Push("month")
-		sequence1.Month = rt.Ptr(ReadCalendarClock_IntegerMonthUPER(state, bits))
+		sequence1.Month = rt.Ptr(ReadCalendarClockIntegerMonthUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(16) != 0 {
 		state.Push("day")
-		sequence1.Day = rt.Ptr(ReadCalendarClock_IntegerDayUPER(state, bits))
+		sequence1.Day = rt.Ptr(ReadCalendarClockIntegerDayUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(8) != 0 {
 		state.Push("hour")
-		sequence1.Hour = rt.Ptr(ReadCalendarClock_IntegerHourUPER(state, bits))
+		sequence1.Hour = rt.Ptr(ReadCalendarClockIntegerHourUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(4) != 0 {
 		state.Push("minute")
-		sequence1.Minute = rt.Ptr(ReadCalendarClock_IntegerMinuteUPER(state, bits))
+		sequence1.Minute = rt.Ptr(ReadCalendarClockIntegerMinuteUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(2) != 0 {
 		state.Push("millis")
-		sequence1.Millis = rt.Ptr(ReadCalendarClock_IntegerMillisUPER(state, bits))
+		sequence1.Millis = rt.Ptr(ReadCalendarClockIntegerMillisUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(1) != 0 {
 		state.Push("offset")
-		sequence1.Offset = rt.Ptr(ReadCalendarClock_IntegerOffsetUPER(state, bits))
+		sequence1.Offset = rt.Ptr(ReadCalendarClockIntegerOffsetUPER(state, bits))
 		state.Pop()
 	}
 	value := sequence1
@@ -242,41 +246,41 @@ func ReadIntersectionClockUPER(state *rt.Context, bits *rt.Buffer) IntersectionC
 	present2 := bits.ReadLong(6)
 	if present2&int64(32) != 0 {
 		state.Push("name")
-		sequence1.Name = rt.Ptr(ReadIntersectionClock_CharacterStringNameUPER(state, bits))
+		sequence1.Name = rt.Ptr(ReadIntersectionClockCharacterStringNameUPER(state, bits))
 		state.Pop()
 	}
 	state.Push("junction")
-	sequence1.Junction = ReadIntersectionClock_SequenceJunctionUPER(state, bits)
+	sequence1.Junction = ReadIntersectionClockSequenceJunctionUPER(state, bits)
 	state.Pop()
 	state.Push("revision")
-	sequence1.Revision = ReadIntersectionClock_IntegerRevisionUPER(state, bits)
+	sequence1.Revision = ReadIntersectionClockIntegerRevisionUPER(state, bits)
 	state.Pop()
 	state.Push("status")
-	sequence1.Status = ReadIntersectionClock_BitStringStatusUPER(state, bits)
+	sequence1.Status = ReadIntersectionClockBitStringStatusUPER(state, bits)
 	state.Pop()
 	if present2&int64(16) != 0 {
 		state.Push("minute")
-		sequence1.Minute = rt.Ptr(ReadIntersectionClock_IntegerMinuteUPER(state, bits))
+		sequence1.Minute = rt.Ptr(ReadIntersectionClockIntegerMinuteUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(8) != 0 {
 		state.Push("millis")
-		sequence1.Millis = rt.Ptr(ReadIntersectionClock_IntegerMillisUPER(state, bits))
+		sequence1.Millis = rt.Ptr(ReadIntersectionClockIntegerMillisUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(4) != 0 {
 		state.Push("lanes")
-		sequence1.Lanes = rt.Ptr(ReadIntersectionClock_NullLanesUPER(state, bits))
+		sequence1.Lanes = rt.Ptr(ReadIntersectionClockNullLanesUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(2) != 0 {
 		state.Push("assistance")
-		sequence1.Assistance = rt.Ptr(ReadIntersectionClock_NullAssistanceUPER(state, bits))
+		sequence1.Assistance = rt.Ptr(ReadIntersectionClockNullAssistanceUPER(state, bits))
 		state.Pop()
 	}
 	if present2&int64(1) != 0 {
 		state.Push("regional")
-		sequence1.Regional = rt.Ptr(ReadIntersectionClock_NullRegionalUPER(state, bits))
+		sequence1.Regional = rt.Ptr(ReadIntersectionClockNullRegionalUPER(state, bits))
 		state.Pop()
 	}
 	value := sequence1
@@ -294,16 +298,16 @@ func ReadTollClockUPER(state *rt.Context, bits *rt.Buffer) TollClock {
 	sequence1.Tariff = ReadTariffUPER(state, bits)
 	state.Pop()
 	state.Push("flagsAndCounter")
-	sequence1.FlagsAndCounter = ReadTollClock_IntegerFlagsAndCounterUPER(state, bits)
+	sequence1.FlagsAndCounter = ReadTollClockIntegerFlagsAndCounterUPER(state, bits)
 	state.Pop()
 	state.Push("total")
-	sequence1.Total = ReadTollClock_IntegerTotalUPER(state, bits)
+	sequence1.Total = ReadTollClockIntegerTotalUPER(state, bits)
 	state.Pop()
 	state.Push("part")
-	sequence1.Part = ReadTollClock_IntegerPartUPER(state, bits)
+	sequence1.Part = ReadTollClockIntegerPartUPER(state, bits)
 	state.Pop()
 	state.Push("charger")
-	sequence1.Charger = ReadTollClock_SequenceChargerUPER(state, bits)
+	sequence1.Charger = ReadTollClockSequenceChargerUPER(state, bits)
 	state.Pop()
 	state.Push("clock")
 	sequence1.Clock = ReadCalendarClockUPER(state, bits)
@@ -321,7 +325,7 @@ func ReadTariffUPER(state *rt.Context, bits *rt.Buffer) Tariff {
 	var sequence1 Tariff
 	extensions2 := bits.ReadBit()
 	state.Push("plan")
-	sequence1.Plan = ReadTariff_ChoicePlanUPER(state, bits)
+	sequence1.Plan = ReadTariffChoicePlanUPER(state, bits)
 	state.Pop()
 	if extensions2 {
 		rt.ReadAdditions(bits, 0)
@@ -340,16 +344,16 @@ func ReadDestinationUPER(state *rt.Context, bits *rt.Buffer) Destination {
 	extensions2 := bits.ReadBit()
 	present3 := bits.ReadLong(2)
 	state.Push("number")
-	sequence1.Number = ReadDestination_IntegerNumberUPER(state, bits)
+	sequence1.Number = ReadDestinationIntegerNumberUPER(state, bits)
 	state.Pop()
 	if present3&int64(2) != 0 {
 		state.Push("letter")
-		sequence1.Letter = rt.Ptr(ReadDestination_IntegerLetterUPER(state, bits))
+		sequence1.Letter = rt.Ptr(ReadDestinationIntegerLetterUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(1) != 0 {
 		state.Push("point")
-		sequence1.Point = rt.Ptr(ReadDestination_IntegerPointUPER(state, bits))
+		sequence1.Point = rt.Ptr(ReadDestinationIntegerPointUPER(state, bits))
 		state.Pop()
 	}
 	if extensions2 {
@@ -376,18 +380,18 @@ func ReadRatesUPER(state *rt.Context, bits *rt.Buffer) Rates {
 		switch index4 {
 		case 0:
 			state.Push("byClass")
-			choice1.ByClass = rt.Ptr(ReadRates_SequenceOfByClassUPER(state, bits))
+			choice1.ByClass = rt.Ptr(ReadRatesSequenceOfByClassUPER(state, bits))
 			state.Pop()
 		case 1:
 			state.Push("byAxles")
-			choice1.ByAxles = rt.Ptr(ReadRates_SequenceOfByAxlesUPER(state, bits))
+			choice1.ByAxles = rt.Ptr(ReadRatesSequenceOfByAxlesUPER(state, bits))
 			state.Pop()
 		case 2:
 			state.Push("byWeight")
-			choice1.ByWeight = rt.Ptr(ReadRates_SequenceOfByWeightUPER(state, bits))
+			choice1.ByWeight = rt.Ptr(ReadRatesSequenceOfByWeightUPER(state, bits))
 			state.Pop()
 		default:
-			state.Fail(rt.ErrMalformedUPER, "invalid UPER choice index")
+			state.Fail(rt.ErrMalformedUPER, invalidChoice)
 		}
 	}
 	value := choice1
@@ -412,8 +416,8 @@ func ReadPriceUPER(state *rt.Context, bits *rt.Buffer) Price {
 	defer state.Leave()
 	value := Price(rt.ReadOctets(bits, rt.Constrained(bits, bits.ReadLong(0), 4, 4)))
 	rt.CheckSize(state, int64(len(value)), rt.Bounds{Min: "4", Max: "4", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(len(value))).Cmp(rt.IntegerLiteral("4")) == 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+	if state.Err() == nil && rt.Int(int64(len(value))).Cmp(rt.IntegerLiteral("4")) != 0 {
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
@@ -454,12 +458,12 @@ func ReadExtrasUPER(state *rt.Context, bits *rt.Buffer) Extras {
 	}
 	if present3&int64(2) != 0 {
 		state.Push("other")
-		sequence1.Other = rt.Ptr(ReadExtras_SequenceOtherUPER(state, bits))
+		sequence1.Other = rt.Ptr(ReadExtrasSequenceOtherUPER(state, bits))
 		state.Pop()
 	}
 	if present3&int64(1) != 0 {
 		state.Push("engine")
-		sequence1.Engine = rt.Ptr(ReadExtras_IntegerEngineUPER(state, bits))
+		sequence1.Engine = rt.Ptr(ReadExtrasIntegerEngineUPER(state, bits))
 		state.Pop()
 	}
 	if extensions2 {
@@ -469,7 +473,7 @@ func ReadExtrasUPER(state *rt.Context, bits *rt.Buffer) Extras {
 	return value
 }
 
-func ReadFrame_IntegerIdUPER(state *rt.Context, bits *rt.Buffer) Frame_IntegerId {
+func ReadFrameIntegerIdUPER(state *rt.Context, bits *rt.Buffer) Frame_IntegerId {
 	if !state.Enter() {
 		var zero Frame_IntegerId
 		return zero
@@ -478,12 +482,12 @@ func ReadFrame_IntegerIdUPER(state *rt.Context, bits *rt.Buffer) Frame_IntegerId
 	value := Frame_IntegerId(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "32767", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "32767", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("32767")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadFrame_OctetStringBodyUPER(state *rt.Context, bits *rt.Buffer) Frame_OctetStringBody {
+func ReadFrameOctetStringBodyUPER(state *rt.Context, bits *rt.Buffer) Frame_OctetStringBody {
 	if !state.Enter() {
 		var zero Frame_OctetStringBody
 		return zero
@@ -494,7 +498,7 @@ func ReadFrame_OctetStringBodyUPER(state *rt.Context, bits *rt.Buffer) Frame_Oct
 	return value
 }
 
-func ReadVehicleClock_IntegerCountUPER(state *rt.Context, bits *rt.Buffer) VehicleClock_IntegerCount {
+func ReadVehicleClockIntegerCountUPER(state *rt.Context, bits *rt.Buffer) VehicleClock_IntegerCount {
 	if !state.Enter() {
 		var zero VehicleClock_IntegerCount
 		return zero
@@ -503,12 +507,12 @@ func ReadVehicleClock_IntegerCountUPER(state *rt.Context, bits *rt.Buffer) Vehic
 	value := VehicleClock_IntegerCount(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "127", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "127", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("127")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadVehicleClock_OctetStringVehicleUPER(state *rt.Context, bits *rt.Buffer) VehicleClock_OctetStringVehicle {
+func ReadVehicleClockOctetStringVehicleUPER(state *rt.Context, bits *rt.Buffer) VehicleClock_OctetStringVehicle {
 	if !state.Enter() {
 		var zero VehicleClock_OctetStringVehicle
 		return zero
@@ -516,13 +520,13 @@ func ReadVehicleClock_OctetStringVehicleUPER(state *rt.Context, bits *rt.Buffer)
 	defer state.Leave()
 	value := VehicleClock_OctetStringVehicle(rt.ReadOctets(bits, rt.Constrained(bits, bits.ReadLong(0), 4, 4)))
 	rt.CheckSize(state, int64(len(value)), rt.Bounds{Min: "4", Max: "4", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(len(value))).Cmp(rt.IntegerLiteral("4")) == 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+	if state.Err() == nil && rt.Int(int64(len(value))).Cmp(rt.IntegerLiteral("4")) != 0 {
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadVehicleClock_IntegerMillisUPER(state *rt.Context, bits *rt.Buffer) VehicleClock_IntegerMillis {
+func ReadVehicleClockIntegerMillisUPER(state *rt.Context, bits *rt.Buffer) VehicleClock_IntegerMillis {
 	if !state.Enter() {
 		var zero VehicleClock_IntegerMillis
 		return zero
@@ -531,12 +535,12 @@ func ReadVehicleClock_IntegerMillisUPER(state *rt.Context, bits *rt.Buffer) Vehi
 	value := VehicleClock_IntegerMillis(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "65535", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65535")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadCalendarClock_IntegerYearUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerYear {
+func ReadCalendarClockIntegerYearUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerYear {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerYear
 		return zero
@@ -545,12 +549,12 @@ func ReadCalendarClock_IntegerYearUPER(state *rt.Context, bits *rt.Buffer) Calen
 	value := CalendarClock_IntegerYear(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "4095", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "4095", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("4095")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadCalendarClock_IntegerMonthUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMonth {
+func ReadCalendarClockIntegerMonthUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMonth {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerMonth
 		return zero
@@ -559,12 +563,12 @@ func ReadCalendarClock_IntegerMonthUPER(state *rt.Context, bits *rt.Buffer) Cale
 	value := CalendarClock_IntegerMonth(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "12", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "12", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("12")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadCalendarClock_IntegerDayUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerDay {
+func ReadCalendarClockIntegerDayUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerDay {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerDay
 		return zero
@@ -573,12 +577,12 @@ func ReadCalendarClock_IntegerDayUPER(state *rt.Context, bits *rt.Buffer) Calend
 	value := CalendarClock_IntegerDay(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "31", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "31", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("31")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadCalendarClock_IntegerHourUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerHour {
+func ReadCalendarClockIntegerHourUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerHour {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerHour
 		return zero
@@ -587,12 +591,12 @@ func ReadCalendarClock_IntegerHourUPER(state *rt.Context, bits *rt.Buffer) Calen
 	value := CalendarClock_IntegerHour(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "31", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "31", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("31")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadCalendarClock_IntegerMinuteUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMinute {
+func ReadCalendarClockIntegerMinuteUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMinute {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerMinute
 		return zero
@@ -601,12 +605,12 @@ func ReadCalendarClock_IntegerMinuteUPER(state *rt.Context, bits *rt.Buffer) Cal
 	value := CalendarClock_IntegerMinute(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "60", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "60", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("60")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadCalendarClock_IntegerMillisUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMillis {
+func ReadCalendarClockIntegerMillisUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerMillis {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerMillis
 		return zero
@@ -615,12 +619,12 @@ func ReadCalendarClock_IntegerMillisUPER(state *rt.Context, bits *rt.Buffer) Cal
 	value := CalendarClock_IntegerMillis(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "65535", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65535")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadCalendarClock_IntegerOffsetUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerOffset {
+func ReadCalendarClockIntegerOffsetUPER(state *rt.Context, bits *rt.Buffer) CalendarClock_IntegerOffset {
 	if !state.Enter() {
 		var zero CalendarClock_IntegerOffset
 		return zero
@@ -629,27 +633,27 @@ func ReadCalendarClock_IntegerOffsetUPER(state *rt.Context, bits *rt.Buffer) Cal
 	value := CalendarClock_IntegerOffset(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "-840", Max: "840", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "-840", Max: "840", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("-840")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("840")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadIntersectionClock_CharacterStringNameUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_CharacterStringName {
+func ReadIntersectionClockCharacterStringNameUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_CharacterStringName {
 	if !state.Enter() {
 		var zero IntersectionClock_CharacterStringName
 		return zero
 	}
 	defer state.Leave()
-	value := IntersectionClock_CharacterStringName(rt.ReadCharacters(bits, rt.Constrained(bits, bits.ReadLong(6), 1, 63), 7, "\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\x7f", false))
-	rt.CheckString(state, string(value), "\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\x7f")
+	value := IntersectionClock_CharacterStringName(rt.ReadCharacters(bits, rt.Constrained(bits, bits.ReadLong(6), 1, 63), 7, ia5Alphabet, false))
+	rt.CheckString(state, string(value), ia5Alphabet)
 	rt.CheckSize(state, rt.StringSize(string(value)), rt.Bounds{Min: "1", Max: "63", Extensible: false})
 	if state.Err() == nil && !((rt.InAlphabet(string(value), "ia5String")) && (rt.Int(rt.StringSize(string(value))).Cmp(rt.IntegerLiteral("1")) >= 0 && rt.Int(rt.StringSize(string(value))).Cmp(rt.IntegerLiteral("63")) <= 0)) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadIntersectionClock_SequenceJunctionUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_SequenceJunction {
+func ReadIntersectionClockSequenceJunctionUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_SequenceJunction {
 	if !state.Enter() {
 		var zero IntersectionClock_SequenceJunction
 		return zero
@@ -659,17 +663,17 @@ func ReadIntersectionClock_SequenceJunctionUPER(state *rt.Context, bits *rt.Buff
 	present2 := bits.ReadLong(1)
 	if present2&int64(1) != 0 {
 		state.Push("region")
-		sequence1.Region = rt.Ptr(ReadIntersectionClock_SequenceJunction_IntegerRegionUPER(state, bits))
+		sequence1.Region = rt.Ptr(ReadIntersectionClockSequenceJunctionIntegerRegionUPER(state, bits))
 		state.Pop()
 	}
 	state.Push("number")
-	sequence1.Number = ReadIntersectionClock_SequenceJunction_IntegerNumberUPER(state, bits)
+	sequence1.Number = ReadIntersectionClockSequenceJunctionIntegerNumberUPER(state, bits)
 	state.Pop()
 	value := sequence1
 	return value
 }
 
-func ReadIntersectionClock_IntegerRevisionUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerRevision {
+func ReadIntersectionClockIntegerRevisionUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerRevision {
 	if !state.Enter() {
 		var zero IntersectionClock_IntegerRevision
 		return zero
@@ -678,12 +682,12 @@ func ReadIntersectionClock_IntegerRevisionUPER(state *rt.Context, bits *rt.Buffe
 	value := IntersectionClock_IntegerRevision(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "127", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "127", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("127")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadIntersectionClock_BitStringStatusUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_BitStringStatus {
+func ReadIntersectionClockBitStringStatusUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_BitStringStatus {
 	if !state.Enter() {
 		var zero IntersectionClock_BitStringStatus
 		return zero
@@ -691,13 +695,13 @@ func ReadIntersectionClock_BitStringStatusUPER(state *rt.Context, bits *rt.Buffe
 	defer state.Leave()
 	value := bits.ReadBits(rt.Constrained(bits, bits.ReadLong(0), 16, 16))
 	rt.CheckSize(state, int64(value.BitLen), rt.Bounds{Min: "16", Max: "16", Extensible: false})
-	if state.Err() == nil && !(rt.Int(int64(value.BitLen)).Cmp(rt.IntegerLiteral("16")) == 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+	if state.Err() == nil && rt.Int(int64(value.BitLen)).Cmp(rt.IntegerLiteral("16")) != 0 {
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadIntersectionClock_IntegerMinuteUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerMinute {
+func ReadIntersectionClockIntegerMinuteUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerMinute {
 	if !state.Enter() {
 		var zero IntersectionClock_IntegerMinute
 		return zero
@@ -706,12 +710,12 @@ func ReadIntersectionClock_IntegerMinuteUPER(state *rt.Context, bits *rt.Buffer)
 	value := IntersectionClock_IntegerMinute(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "527040", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "527040", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("527040")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadIntersectionClock_IntegerMillisUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerMillis {
+func ReadIntersectionClockIntegerMillisUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_IntegerMillis {
 	if !state.Enter() {
 		var zero IntersectionClock_IntegerMillis
 		return zero
@@ -720,12 +724,12 @@ func ReadIntersectionClock_IntegerMillisUPER(state *rt.Context, bits *rt.Buffer)
 	value := IntersectionClock_IntegerMillis(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "65535", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65535")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadIntersectionClock_NullLanesUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullLanes {
+func ReadIntersectionClockNullLanesUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullLanes {
 	if !state.Enter() {
 		var zero IntersectionClock_NullLanes
 		return zero
@@ -735,7 +739,7 @@ func ReadIntersectionClock_NullLanesUPER(state *rt.Context, bits *rt.Buffer) Int
 	return value
 }
 
-func ReadIntersectionClock_NullAssistanceUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullAssistance {
+func ReadIntersectionClockNullAssistanceUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullAssistance {
 	if !state.Enter() {
 		var zero IntersectionClock_NullAssistance
 		return zero
@@ -745,7 +749,7 @@ func ReadIntersectionClock_NullAssistanceUPER(state *rt.Context, bits *rt.Buffer
 	return value
 }
 
-func ReadIntersectionClock_NullRegionalUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullRegional {
+func ReadIntersectionClockNullRegionalUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_NullRegional {
 	if !state.Enter() {
 		var zero IntersectionClock_NullRegional
 		return zero
@@ -755,7 +759,7 @@ func ReadIntersectionClock_NullRegionalUPER(state *rt.Context, bits *rt.Buffer) 
 	return value
 }
 
-func ReadTollClock_IntegerFlagsAndCounterUPER(state *rt.Context, bits *rt.Buffer) TollClock_IntegerFlagsAndCounter {
+func ReadTollClockIntegerFlagsAndCounterUPER(state *rt.Context, bits *rt.Buffer) TollClock_IntegerFlagsAndCounter {
 	if !state.Enter() {
 		var zero TollClock_IntegerFlagsAndCounter
 		return zero
@@ -764,12 +768,12 @@ func ReadTollClock_IntegerFlagsAndCounterUPER(state *rt.Context, bits *rt.Buffer
 	value := TollClock_IntegerFlagsAndCounter(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "1023", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "1023", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("1023")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadTollClock_IntegerTotalUPER(state *rt.Context, bits *rt.Buffer) TollClock_IntegerTotal {
+func ReadTollClockIntegerTotalUPER(state *rt.Context, bits *rt.Buffer) TollClock_IntegerTotal {
 	if !state.Enter() {
 		var zero TollClock_IntegerTotal
 		return zero
@@ -780,7 +784,7 @@ func ReadTollClock_IntegerTotalUPER(state *rt.Context, bits *rt.Buffer) TollCloc
 	return value
 }
 
-func ReadTollClock_IntegerPartUPER(state *rt.Context, bits *rt.Buffer) TollClock_IntegerPart {
+func ReadTollClockIntegerPartUPER(state *rt.Context, bits *rt.Buffer) TollClock_IntegerPart {
 	if !state.Enter() {
 		var zero TollClock_IntegerPart
 		return zero
@@ -791,7 +795,7 @@ func ReadTollClock_IntegerPartUPER(state *rt.Context, bits *rt.Buffer) TollClock
 	return value
 }
 
-func ReadTollClock_SequenceChargerUPER(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger {
+func ReadTollClockSequenceChargerUPER(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger {
 	if !state.Enter() {
 		var zero TollClock_SequenceCharger
 		return zero
@@ -801,14 +805,14 @@ func ReadTollClock_SequenceChargerUPER(state *rt.Context, bits *rt.Buffer) TollC
 	extensions2 := bits.ReadBit()
 	present3 := bits.ReadLong(1)
 	state.Push("identifier")
-	sequence1.Identifier = ReadTollClock_SequenceCharger_OctetStringIdentifierUPER(state, bits)
+	sequence1.Identifier = ReadTollClockSequenceChargerOctetStringIdentifierUPER(state, bits)
 	state.Pop()
 	state.Push("point")
-	sequence1.Point = ReadTollClock_SequenceCharger_IntegerPointUPER(state, bits)
+	sequence1.Point = ReadTollClockSequenceChargerIntegerPointUPER(state, bits)
 	state.Pop()
 	if present3&int64(1) != 0 {
 		state.Push("name")
-		sequence1.Name = rt.Ptr(ReadTollClock_SequenceCharger_CharacterStringNameUPER(state, bits))
+		sequence1.Name = rt.Ptr(ReadTollClockSequenceChargerCharacterStringNameUPER(state, bits))
 		state.Pop()
 	}
 	if extensions2 {
@@ -818,7 +822,7 @@ func ReadTollClock_SequenceChargerUPER(state *rt.Context, bits *rt.Buffer) TollC
 	return value
 }
 
-func ReadTariff_ChoicePlanUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan {
+func ReadTariffChoicePlanUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan
 		return zero
@@ -839,25 +843,25 @@ func ReadTariff_ChoicePlanUPER(state *rt.Context, bits *rt.Buffer) Tariff_Choice
 			state.Pop()
 		case 1:
 			state.Push("lanes")
-			choice1.Lanes = rt.Ptr(ReadTariff_ChoicePlan_SequenceOfLanesUPER(state, bits))
+			choice1.Lanes = rt.Ptr(ReadTariffChoicePlanSequenceOfLanesUPER(state, bits))
 			state.Pop()
 		case 2:
 			state.Push("network")
-			choice1.Network = rt.Ptr(ReadTariff_ChoicePlan_SequenceOfNetworkUPER(state, bits))
+			choice1.Network = rt.Ptr(ReadTariffChoicePlanSequenceOfNetworkUPER(state, bits))
 			state.Pop()
 		case 3:
 			state.Push("timed")
-			choice1.Timed = rt.Ptr(ReadTariff_ChoicePlan_SequenceTimedUPER(state, bits))
+			choice1.Timed = rt.Ptr(ReadTariffChoicePlanSequenceTimedUPER(state, bits))
 			state.Pop()
 		default:
-			state.Fail(rt.ErrMalformedUPER, "invalid UPER choice index")
+			state.Fail(rt.ErrMalformedUPER, invalidChoice)
 		}
 	}
 	value := choice1
 	return value
 }
 
-func ReadDestination_IntegerNumberUPER(state *rt.Context, bits *rt.Buffer) Destination_IntegerNumber {
+func ReadDestinationIntegerNumberUPER(state *rt.Context, bits *rt.Buffer) Destination_IntegerNumber {
 	if !state.Enter() {
 		var zero Destination_IntegerNumber
 		return zero
@@ -868,7 +872,7 @@ func ReadDestination_IntegerNumberUPER(state *rt.Context, bits *rt.Buffer) Desti
 	return value
 }
 
-func ReadDestination_IntegerLetterUPER(state *rt.Context, bits *rt.Buffer) Destination_IntegerLetter {
+func ReadDestinationIntegerLetterUPER(state *rt.Context, bits *rt.Buffer) Destination_IntegerLetter {
 	if !state.Enter() {
 		var zero Destination_IntegerLetter
 		return zero
@@ -877,12 +881,12 @@ func ReadDestination_IntegerLetterUPER(state *rt.Context, bits *rt.Buffer) Desti
 	value := Destination_IntegerLetter(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "65", Max: "90", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "65", Max: "90", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("90")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadDestination_IntegerPointUPER(state *rt.Context, bits *rt.Buffer) Destination_IntegerPoint {
+func ReadDestinationIntegerPointUPER(state *rt.Context, bits *rt.Buffer) Destination_IntegerPoint {
 	if !state.Enter() {
 		var zero Destination_IntegerPoint
 		return zero
@@ -891,12 +895,12 @@ func ReadDestination_IntegerPointUPER(state *rt.Context, bits *rt.Buffer) Destin
 	value := Destination_IntegerPoint(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "1", Max: "2048", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "1", Max: "2048", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("1")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("2048")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadRates_SequenceOfByClassUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass {
+func ReadRatesSequenceOfByClassUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByClass
 		return zero
@@ -907,7 +911,7 @@ func ReadRates_SequenceOfByClassUPER(state *rt.Context, bits *rt.Buffer) Rates_S
 	i3 := int64(0)
 	for (i3 < count2) && state.Err() == nil {
 		state.Item(int64(i3))
-		items1 = append(items1, ReadRates_SequenceOfByClass_SequenceItemUPER(state, bits))
+		items1 = append(items1, ReadRatesSequenceOfByClassSequenceItemUPER(state, bits))
 		state.Pop()
 		i3++
 		count2 += rt.ReadListFragment(bits, i3, count2)
@@ -917,7 +921,7 @@ func ReadRates_SequenceOfByClassUPER(state *rt.Context, bits *rt.Buffer) Rates_S
 	return value
 }
 
-func ReadRates_SequenceOfByAxlesUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles {
+func ReadRatesSequenceOfByAxlesUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByAxles
 		return zero
@@ -928,7 +932,7 @@ func ReadRates_SequenceOfByAxlesUPER(state *rt.Context, bits *rt.Buffer) Rates_S
 	i3 := int64(0)
 	for (i3 < count2) && state.Err() == nil {
 		state.Item(int64(i3))
-		items1 = append(items1, ReadRates_SequenceOfByAxles_SequenceItemUPER(state, bits))
+		items1 = append(items1, ReadRatesSequenceOfByAxlesSequenceItemUPER(state, bits))
 		state.Pop()
 		i3++
 		count2 += rt.ReadListFragment(bits, i3, count2)
@@ -938,7 +942,7 @@ func ReadRates_SequenceOfByAxlesUPER(state *rt.Context, bits *rt.Buffer) Rates_S
 	return value
 }
 
-func ReadRates_SequenceOfByWeightUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight {
+func ReadRatesSequenceOfByWeightUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight
 		return zero
@@ -949,7 +953,7 @@ func ReadRates_SequenceOfByWeightUPER(state *rt.Context, bits *rt.Buffer) Rates_
 	i3 := int64(0)
 	for (i3 < count2) && state.Err() == nil {
 		state.Item(int64(i3))
-		items1 = append(items1, ReadRates_SequenceOfByWeight_ChoiceItemUPER(state, bits))
+		items1 = append(items1, ReadRatesSequenceOfByWeightChoiceItemUPER(state, bits))
 		state.Pop()
 		i3++
 		count2 += rt.ReadListFragment(bits, i3, count2)
@@ -959,7 +963,7 @@ func ReadRates_SequenceOfByWeightUPER(state *rt.Context, bits *rt.Buffer) Rates_
 	return value
 }
 
-func ReadExtras_SequenceOtherUPER(state *rt.Context, bits *rt.Buffer) Extras_SequenceOther {
+func ReadExtrasSequenceOtherUPER(state *rt.Context, bits *rt.Buffer) Extras_SequenceOther {
 	if !state.Enter() {
 		var zero Extras_SequenceOther
 		return zero
@@ -968,85 +972,13 @@ func ReadExtras_SequenceOtherUPER(state *rt.Context, bits *rt.Buffer) Extras_Seq
 	var sequence1 Extras_SequenceOther
 	extensions2 := bits.ReadBit()
 	present3 := bits.ReadLong(16)
-	if present3&int64(32768) != 0 {
-		state.Push("a")
-		sequence1.A = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(16384) != 0 {
-		state.Push("b")
-		sequence1.B = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(8192) != 0 {
-		state.Push("c")
-		sequence1.C = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(4096) != 0 {
-		state.Push("d")
-		sequence1.D = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(2048) != 0 {
-		state.Push("e")
-		sequence1.E = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(1024) != 0 {
-		state.Push("f")
-		sequence1.F = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(512) != 0 {
-		state.Push("g")
-		sequence1.G = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(256) != 0 {
-		state.Push("h")
-		sequence1.H = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(128) != 0 {
-		state.Push("i")
-		sequence1.I = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(64) != 0 {
-		state.Push("j")
-		sequence1.J = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(32) != 0 {
-		state.Push("k")
-		sequence1.K = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(16) != 0 {
-		state.Push("l")
-		sequence1.L = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(8) != 0 {
-		state.Push("m")
-		sequence1.M = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(4) != 0 {
-		state.Push("n")
-		sequence1.N = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(2) != 0 {
-		state.Push("o")
-		sequence1.O = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
-	}
-	if present3&int64(1) != 0 {
-		state.Push("p")
-		sequence1.P = rt.Ptr(ReadPriceUPER(state, bits))
-		state.Pop()
+
+	for i, field := range []**Price{&sequence1.A, &sequence1.B, &sequence1.C, &sequence1.D, &sequence1.E, &sequence1.F, &sequence1.G, &sequence1.H, &sequence1.I, &sequence1.J, &sequence1.K, &sequence1.L, &sequence1.M, &sequence1.N, &sequence1.O, &sequence1.P} {
+		if present3&(1<<(15-i)) != 0 {
+			state.Push(string(rune('a' + i)))
+			*field = rt.Ptr(ReadPriceUPER(state, bits))
+			state.Pop()
+		}
 	}
 	if extensions2 {
 		rt.ReadAdditions(bits, 0)
@@ -1055,7 +987,7 @@ func ReadExtras_SequenceOtherUPER(state *rt.Context, bits *rt.Buffer) Extras_Seq
 	return value
 }
 
-func ReadExtras_IntegerEngineUPER(state *rt.Context, bits *rt.Buffer) Extras_IntegerEngine {
+func ReadExtrasIntegerEngineUPER(state *rt.Context, bits *rt.Buffer) Extras_IntegerEngine {
 	if !state.Enter() {
 		var zero Extras_IntegerEngine
 		return zero
@@ -1064,12 +996,12 @@ func ReadExtras_IntegerEngineUPER(state *rt.Context, bits *rt.Buffer) Extras_Int
 	value := Extras_IntegerEngine(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "255", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "255", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("255")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadIntersectionClock_SequenceJunction_IntegerRegionUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_SequenceJunction_IntegerRegion {
+func ReadIntersectionClockSequenceJunctionIntegerRegionUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_SequenceJunction_IntegerRegion {
 	if !state.Enter() {
 		var zero IntersectionClock_SequenceJunction_IntegerRegion
 		return zero
@@ -1078,12 +1010,12 @@ func ReadIntersectionClock_SequenceJunction_IntegerRegionUPER(state *rt.Context,
 	value := IntersectionClock_SequenceJunction_IntegerRegion(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "65535", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65535")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadIntersectionClock_SequenceJunction_IntegerNumberUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_SequenceJunction_IntegerNumber {
+func ReadIntersectionClockSequenceJunctionIntegerNumberUPER(state *rt.Context, bits *rt.Buffer) IntersectionClock_SequenceJunction_IntegerNumber {
 	if !state.Enter() {
 		var zero IntersectionClock_SequenceJunction_IntegerNumber
 		return zero
@@ -1092,12 +1024,12 @@ func ReadIntersectionClock_SequenceJunction_IntegerNumberUPER(state *rt.Context,
 	value := IntersectionClock_SequenceJunction_IntegerNumber(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "65535", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65535")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadTollClock_SequenceCharger_OctetStringIdentifierUPER(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_OctetStringIdentifier {
+func ReadTollClockSequenceChargerOctetStringIdentifierUPER(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_OctetStringIdentifier {
 	if !state.Enter() {
 		var zero TollClock_SequenceCharger_OctetStringIdentifier
 		return zero
@@ -1108,7 +1040,7 @@ func ReadTollClock_SequenceCharger_OctetStringIdentifierUPER(state *rt.Context, 
 	return value
 }
 
-func ReadTollClock_SequenceCharger_IntegerPointUPER(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_IntegerPoint {
+func ReadTollClockSequenceChargerIntegerPointUPER(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_IntegerPoint {
 	if !state.Enter() {
 		var zero TollClock_SequenceCharger_IntegerPoint
 		return zero
@@ -1117,27 +1049,27 @@ func ReadTollClock_SequenceCharger_IntegerPointUPER(state *rt.Context, bits *rt.
 	value := TollClock_SequenceCharger_IntegerPoint(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "1", Max: "2048", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "1", Max: "2048", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("1")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("2048")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadTollClock_SequenceCharger_CharacterStringNameUPER(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_CharacterStringName {
+func ReadTollClockSequenceChargerCharacterStringNameUPER(state *rt.Context, bits *rt.Buffer) TollClock_SequenceCharger_CharacterStringName {
 	if !state.Enter() {
 		var zero TollClock_SequenceCharger_CharacterStringName
 		return zero
 	}
 	defer state.Leave()
-	value := TollClock_SequenceCharger_CharacterStringName(rt.ReadCharacters(bits, rt.Constrained(bits, bits.ReadLong(6), 1, 63), 7, "\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\x7f", false))
-	rt.CheckString(state, string(value), "\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\x7f")
+	value := TollClock_SequenceCharger_CharacterStringName(rt.ReadCharacters(bits, rt.Constrained(bits, bits.ReadLong(6), 1, 63), 7, ia5Alphabet, false))
+	rt.CheckString(state, string(value), ia5Alphabet)
 	rt.CheckSize(state, rt.StringSize(string(value)), rt.Bounds{Min: "1", Max: "63", Extensible: false})
 	if state.Err() == nil && !((rt.InAlphabet(string(value), "ia5String")) && (rt.Int(rt.StringSize(string(value))).Cmp(rt.IntegerLiteral("1")) >= 0 && rt.Int(rt.StringSize(string(value))).Cmp(rt.IntegerLiteral("63")) <= 0)) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadTariff_ChoicePlan_SequenceOfLanesUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfLanes {
+func ReadTariffChoicePlanSequenceOfLanesUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfLanes {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfLanes
 		return zero
@@ -1148,7 +1080,7 @@ func ReadTariff_ChoicePlan_SequenceOfLanesUPER(state *rt.Context, bits *rt.Buffe
 	i3 := int64(0)
 	for (i3 < count2) && state.Err() == nil {
 		state.Item(int64(i3))
-		items1 = append(items1, ReadTariff_ChoicePlan_SequenceOfLanes_SequenceItemUPER(state, bits))
+		items1 = append(items1, ReadTariffChoicePlanSequenceOfLanesSequenceItemUPER(state, bits))
 		state.Pop()
 		i3++
 		count2 += rt.ReadListFragment(bits, i3, count2)
@@ -1158,7 +1090,7 @@ func ReadTariff_ChoicePlan_SequenceOfLanesUPER(state *rt.Context, bits *rt.Buffe
 	return value
 }
 
-func ReadTariff_ChoicePlan_SequenceOfNetworkUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork {
+func ReadTariffChoicePlanSequenceOfNetworkUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfNetwork
 		return zero
@@ -1169,7 +1101,7 @@ func ReadTariff_ChoicePlan_SequenceOfNetworkUPER(state *rt.Context, bits *rt.Buf
 	i3 := int64(0)
 	for (i3 < count2) && state.Err() == nil {
 		state.Item(int64(i3))
-		items1 = append(items1, ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItemUPER(state, bits))
+		items1 = append(items1, ReadTariffChoicePlanSequenceOfNetworkChoiceItemUPER(state, bits))
 		state.Pop()
 		i3++
 		count2 += rt.ReadListFragment(bits, i3, count2)
@@ -1179,7 +1111,7 @@ func ReadTariff_ChoicePlan_SequenceOfNetworkUPER(state *rt.Context, bits *rt.Buf
 	return value
 }
 
-func ReadTariff_ChoicePlan_SequenceTimedUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceTimed {
+func ReadTariffChoicePlanSequenceTimedUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceTimed {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceTimed
 		return zero
@@ -1188,7 +1120,7 @@ func ReadTariff_ChoicePlan_SequenceTimedUPER(state *rt.Context, bits *rt.Buffer)
 	var sequence1 Tariff_ChoicePlan_SequenceTimed
 	extensions2 := bits.ReadBit()
 	state.Push("duration")
-	sequence1.Duration = ReadTariff_ChoicePlan_SequenceTimed_IntegerDurationUPER(state, bits)
+	sequence1.Duration = ReadTariffChoicePlanSequenceTimedIntegerDurationUPER(state, bits)
 	state.Pop()
 	state.Push("rates")
 	sequence1.Rates = ReadRatesUPER(state, bits)
@@ -1200,7 +1132,7 @@ func ReadTariff_ChoicePlan_SequenceTimedUPER(state *rt.Context, bits *rt.Buffer)
 	return value
 }
 
-func ReadRates_SequenceOfByClass_SequenceItemUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass_SequenceItem {
+func ReadRatesSequenceOfByClassSequenceItemUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass_SequenceItem {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByClass_SequenceItem
 		return zero
@@ -1210,7 +1142,7 @@ func ReadRates_SequenceOfByClass_SequenceItemUPER(state *rt.Context, bits *rt.Bu
 	extensions2 := bits.ReadBit()
 	present3 := bits.ReadLong(1)
 	state.Push("class")
-	sequence1.Class = ReadRates_SequenceOfByClass_SequenceItem_EnumeratedClassUPER(state, bits)
+	sequence1.Class = ReadRatesSequenceOfByClassSequenceItemEnumeratedClassUPER(state, bits)
 	state.Pop()
 	state.Push("price")
 	sequence1.Price = ReadPriceUPER(state, bits)
@@ -1227,7 +1159,7 @@ func ReadRates_SequenceOfByClass_SequenceItemUPER(state *rt.Context, bits *rt.Bu
 	return value
 }
 
-func ReadRates_SequenceOfByAxles_SequenceItemUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles_SequenceItem {
+func ReadRatesSequenceOfByAxlesSequenceItemUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles_SequenceItem {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByAxles_SequenceItem
 		return zero
@@ -1236,7 +1168,7 @@ func ReadRates_SequenceOfByAxles_SequenceItemUPER(state *rt.Context, bits *rt.Bu
 	var sequence1 Rates_SequenceOfByAxles_SequenceItem
 	extensions2 := bits.ReadBit()
 	state.Push("axles")
-	sequence1.Axles = ReadRates_SequenceOfByAxles_SequenceItem_IntegerAxlesUPER(state, bits)
+	sequence1.Axles = ReadRatesSequenceOfByAxlesSequenceItemIntegerAxlesUPER(state, bits)
 	state.Pop()
 	state.Push("price")
 	sequence1.Price = ReadPriceUPER(state, bits)
@@ -1248,7 +1180,7 @@ func ReadRates_SequenceOfByAxles_SequenceItemUPER(state *rt.Context, bits *rt.Bu
 	return value
 }
 
-func ReadRates_SequenceOfByWeight_ChoiceItemUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem {
+func ReadRatesSequenceOfByWeightChoiceItemUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight_ChoiceItem
 		return zero
@@ -1265,21 +1197,21 @@ func ReadRates_SequenceOfByWeight_ChoiceItemUPER(state *rt.Context, bits *rt.Buf
 		switch index4 {
 		case 0:
 			state.Push("total")
-			choice1.Total = rt.Ptr(ReadRates_SequenceOfByWeight_ChoiceItem_SequenceTotalUPER(state, bits))
+			choice1.Total = rt.Ptr(ReadRatesSequenceOfByWeightChoiceItemSequenceTotalUPER(state, bits))
 			state.Pop()
 		case 1:
 			state.Push("axle")
-			choice1.Axle = rt.Ptr(ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxleUPER(state, bits))
+			choice1.Axle = rt.Ptr(ReadRatesSequenceOfByWeightChoiceItemSequenceAxleUPER(state, bits))
 			state.Pop()
 		default:
-			state.Fail(rt.ErrMalformedUPER, "invalid UPER choice index")
+			state.Fail(rt.ErrMalformedUPER, invalidChoice)
 		}
 	}
 	value := choice1
 	return value
 }
 
-func ReadTariff_ChoicePlan_SequenceOfLanes_SequenceItemUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfLanes_SequenceItem {
+func ReadTariffChoicePlanSequenceOfLanesSequenceItemUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfLanes_SequenceItem {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfLanes_SequenceItem
 		return zero
@@ -1288,7 +1220,7 @@ func ReadTariff_ChoicePlan_SequenceOfLanes_SequenceItemUPER(state *rt.Context, b
 	var sequence1 Tariff_ChoicePlan_SequenceOfLanes_SequenceItem
 	extensions2 := bits.ReadBit()
 	state.Push("lane")
-	sequence1.Lane = ReadTariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLaneUPER(state, bits)
+	sequence1.Lane = ReadTariffChoicePlanSequenceOfLanesSequenceItemIntegerLaneUPER(state, bits)
 	state.Pop()
 	state.Push("rates")
 	sequence1.Rates = ReadRatesUPER(state, bits)
@@ -1300,7 +1232,7 @@ func ReadTariff_ChoicePlan_SequenceOfLanes_SequenceItemUPER(state *rt.Context, b
 	return value
 }
 
-func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItemUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem {
+func ReadTariffChoicePlanSequenceOfNetworkChoiceItemUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem
 		return zero
@@ -1317,21 +1249,21 @@ func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItemUPER(state *rt.Context, b
 		switch index4 {
 		case 0:
 			state.Push("entry")
-			choice1.Entry = rt.Ptr(ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntryUPER(state, bits))
+			choice1.Entry = rt.Ptr(ReadTariffChoicePlanSequenceOfNetworkChoiceItemSequenceEntryUPER(state, bits))
 			state.Pop()
 		case 1:
 			state.Push("exit")
-			choice1.Exit = rt.Ptr(ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExitUPER(state, bits))
+			choice1.Exit = rt.Ptr(ReadTariffChoicePlanSequenceOfNetworkChoiceItemSequenceExitUPER(state, bits))
 			state.Pop()
 		default:
-			state.Fail(rt.ErrMalformedUPER, "invalid UPER choice index")
+			state.Fail(rt.ErrMalformedUPER, invalidChoice)
 		}
 	}
 	value := choice1
 	return value
 }
 
-func ReadTariff_ChoicePlan_SequenceTimed_IntegerDurationUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceTimed_IntegerDuration {
+func ReadTariffChoicePlanSequenceTimedIntegerDurationUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceTimed_IntegerDuration {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceTimed_IntegerDuration
 		return zero
@@ -1340,12 +1272,12 @@ func ReadTariff_ChoicePlan_SequenceTimed_IntegerDurationUPER(state *rt.Context, 
 	value := Tariff_ChoicePlan_SequenceTimed_IntegerDuration(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "1", Max: "1440", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "1", Max: "1440", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("1")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("1440")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadRates_SequenceOfByClass_SequenceItem_EnumeratedClassUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass_SequenceItem_EnumeratedClass {
+func ReadRatesSequenceOfByClassSequenceItemEnumeratedClassUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByClass_SequenceItem_EnumeratedClass {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByClass_SequenceItem_EnumeratedClass
 		return zero
@@ -1357,7 +1289,7 @@ func ReadRates_SequenceOfByClass_SequenceItem_EnumeratedClassUPER(state *rt.Cont
 	return value
 }
 
-func ReadRates_SequenceOfByAxles_SequenceItem_IntegerAxlesUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles_SequenceItem_IntegerAxles {
+func ReadRatesSequenceOfByAxlesSequenceItemIntegerAxlesUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByAxles_SequenceItem_IntegerAxles {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByAxles_SequenceItem_IntegerAxles
 		return zero
@@ -1368,7 +1300,7 @@ func ReadRates_SequenceOfByAxles_SequenceItem_IntegerAxlesUPER(state *rt.Context
 	return value
 }
 
-func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceTotalUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal {
+func ReadRatesSequenceOfByWeightChoiceItemSequenceTotalUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal
 		return zero
@@ -1377,7 +1309,7 @@ func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceTotalUPER(state *rt.Context
 	var sequence1 Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal
 	extensions2 := bits.ReadBit()
 	state.Push("limit")
-	sequence1.Limit = ReadRates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimitUPER(state, bits)
+	sequence1.Limit = ReadRatesSequenceOfByWeightChoiceItemSequenceTotalIntegerLimitUPER(state, bits)
 	state.Pop()
 	state.Push("unit")
 	sequence1.Unit = ReadUnitUPER(state, bits)
@@ -1392,7 +1324,7 @@ func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceTotalUPER(state *rt.Context
 	return value
 }
 
-func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxleUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle {
+func ReadRatesSequenceOfByWeightChoiceItemSequenceAxleUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle
 		return zero
@@ -1401,10 +1333,10 @@ func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxleUPER(state *rt.Context,
 	var sequence1 Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle
 	extensions2 := bits.ReadBit()
 	state.Push("limit")
-	sequence1.Limit = ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimitUPER(state, bits)
+	sequence1.Limit = ReadRatesSequenceOfByWeightChoiceItemSequenceAxleIntegerLimitUPER(state, bits)
 	state.Pop()
 	state.Push("axle")
-	sequence1.Axle = ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxleUPER(state, bits)
+	sequence1.Axle = ReadRatesSequenceOfByWeightChoiceItemSequenceAxleIntegerAxleUPER(state, bits)
 	state.Pop()
 	state.Push("unit")
 	sequence1.Unit = ReadUnitUPER(state, bits)
@@ -1419,7 +1351,7 @@ func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxleUPER(state *rt.Context,
 	return value
 }
 
-func ReadTariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLaneUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLane {
+func ReadTariffChoicePlanSequenceOfLanesSequenceItemIntegerLaneUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLane {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLane
 		return zero
@@ -1428,12 +1360,12 @@ func ReadTariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLaneUPER(state *r
 	value := Tariff_ChoicePlan_SequenceOfLanes_SequenceItem_IntegerLane(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "255", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "255", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("255")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntryUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntry {
+func ReadTariffChoicePlanSequenceOfNetworkChoiceItemSequenceEntryUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntry {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntry
 		return zero
@@ -1454,7 +1386,7 @@ func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceEntryUPER(state 
 	return value
 }
 
-func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExitUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit {
+func ReadTariffChoicePlanSequenceOfNetworkChoiceItemSequenceExitUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit
 		return zero
@@ -1465,7 +1397,7 @@ func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExitUPER(state *
 	present3 := bits.ReadLong(1)
 	if present3&int64(1) != 0 {
 		state.Push("origin")
-		sequence1.Origin = rt.Ptr(ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOriginUPER(state, bits))
+		sequence1.Origin = rt.Ptr(ReadTariffChoicePlanSequenceOfNetworkChoiceItemSequenceExitIntegerOriginUPER(state, bits))
 		state.Pop()
 	}
 	state.Push("rates")
@@ -1478,7 +1410,7 @@ func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExitUPER(state *
 	return value
 }
 
-func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimitUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimit {
+func ReadRatesSequenceOfByWeightChoiceItemSequenceTotalIntegerLimitUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimit {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimit
 		return zero
@@ -1487,12 +1419,12 @@ func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimitUPER(stat
 	value := Rates_SequenceOfByWeight_ChoiceItem_SequenceTotal_IntegerLimit(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "16777215", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "16777215", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("16777215")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimitUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimit {
+func ReadRatesSequenceOfByWeightChoiceItemSequenceAxleIntegerLimitUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimit {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimit
 		return zero
@@ -1501,12 +1433,12 @@ func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimitUPER(state
 	value := Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerLimit(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "16777215", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "16777215", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("16777215")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxleUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxle {
+func ReadRatesSequenceOfByWeightChoiceItemSequenceAxleIntegerAxleUPER(state *rt.Context, bits *rt.Buffer) Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxle {
 	if !state.Enter() {
 		var zero Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxle
 		return zero
@@ -1515,12 +1447,12 @@ func ReadRates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxleUPER(state 
 	value := Rates_SequenceOfByWeight_ChoiceItem_SequenceAxle_IntegerAxle(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "0", Max: "65535", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "0", Max: "65535", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("0")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("65535")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }
 
-func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOriginUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOrigin {
+func ReadTariffChoicePlanSequenceOfNetworkChoiceItemSequenceExitIntegerOriginUPER(state *rt.Context, bits *rt.Buffer) Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOrigin {
 	if !state.Enter() {
 		var zero Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOrigin
 		return zero
@@ -1529,7 +1461,7 @@ func ReadTariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOrig
 	value := Tariff_ChoicePlan_SequenceOfNetwork_ChoiceItem_SequenceExit_IntegerOrigin(rt.Int64(state, rt.ReadInteger(bits, rt.Bounds{Min: "1", Max: "2048", Extensible: false})))
 	rt.CheckInteger(state, rt.Int(int64(value)), rt.Bounds{Min: "1", Max: "2048", Extensible: false})
 	if state.Err() == nil && !(rt.Int(int64(value)).Cmp(rt.IntegerLiteral("1")) >= 0 && rt.Int(int64(value)).Cmp(rt.IntegerLiteral("2048")) <= 0) {
-		state.Fail(rt.ErrConstraint, "value violates its ASN.1 subtype constraint")
+		state.Fail(rt.ErrConstraint, invalidSubtype)
 	}
 	return value
 }

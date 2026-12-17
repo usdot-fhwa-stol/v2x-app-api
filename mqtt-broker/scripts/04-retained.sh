@@ -28,7 +28,7 @@ expect_contains "MQTT 3.1.1 subscriber gets retained messages too" "test/tim/kep
 
 section "Expiry"
 wait=$((published + 11 - $(date +%s)))
-if [ "$wait" -gt 0 ]; then
+if [[ "$wait" -gt 0 ]]; then
     echo "  waiting $wait s for the 10 s policy..."
     sleep "$wait"
 fi

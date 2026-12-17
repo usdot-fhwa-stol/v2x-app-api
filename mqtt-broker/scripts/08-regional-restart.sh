@@ -11,7 +11,7 @@
 source "$(dirname "$0")/lib.sh"
 
 container=$(broker_container)
-if [ -z "$container" ]; then
+if [[ -z "$container" ]]; then
     echo "The mqtt-broker container isn't running. Start the stack with: docker compose up -d" >&2
     exit 1
 fi
@@ -22,23 +22,23 @@ persistence=$(broker_env MQTT_BROKER_PERSISTENCE)
 
 # wait_healthy NAME: waits up to 60 s for the broker container to report healthy
 wait_healthy() {
-    local id status
+    local label=$1 id status
     for _ in $(seq 60); do
         id=$(docker ps -q --filter label=com.docker.compose.service=mqtt-broker --filter "label=com.docker.compose.project=$project" | head -1)
         status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null)
-        if [ "$status" = healthy ] || [ "$status" = running ]; then
+        if [[ "$status" = healthy ]] || [[ "$status" = running ]]; then
             sleep 2  # the broker loads its configuration from Postgres
-            pass "$1"
+            pass "$label"
             return 0
         fi
         sleep 1
     done
-    fail "$1" "broker status: ${status:-missing}"
+    fail "$label" "broker status: ${status:-missing}"
     return 1
 }
 
 section "Broker persistence"
-if [ "$persistence" != full ]; then
+if [[ "$persistence" != full ]]; then
     echo "  MQTT_BROKER_PERSISTENCE is ${persistence:-unset}; recreating the broker with full for this test"
     MQTT_BROKER_PERSISTENCE=full compose up -d --no-build mqtt-broker >/dev/null 2>&1
     wait_healthy "broker running with MQTT_BROKER_PERSISTENCE=full" || { summary; exit 1; }
@@ -56,7 +56,7 @@ wait_healthy "broker restarted"
 section "After the restart"
 run_python regional.py --versions 5 --no-tls --phase after-restart
 
-if [ "$persistence" != full ]; then
+if [[ "$persistence" != full ]]; then
     section "Putting the broker's persistence setting back"
     compose up -d --no-build mqtt-broker >/dev/null 2>&1
     wait_healthy "broker running with MQTT_BROKER_PERSISTENCE=${persistence:-its default}"
