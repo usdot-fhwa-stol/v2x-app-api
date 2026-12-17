@@ -5,8 +5,8 @@ import (
 	"sync"
 
 	"github.com/cespare/xxhash/v2"
-	mqtt "github.com/mochi-mqtt/server/v2"
-	"github.com/mochi-mqtt/server/v2/packets"
+	mqtt "github.com/usdot-fhwa-stol/server/v2"
+	"github.com/usdot-fhwa-stol/server/v2/packets"
 
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/topic"
 )
