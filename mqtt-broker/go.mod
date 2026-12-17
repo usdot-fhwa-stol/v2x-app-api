@@ -43,5 +43,5 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-// TODO: Replace with the published USDOT Mochi MQTT v2.7.9 fork tag once created.
-replace github.com/mochi-mqtt/server/v2 => github.com/usdot-fhwa-stol/mochi-mqtt-server/v2 v2.7.9-v2x.1
+// Patched Mochi MQTT v2.7.9 fork (https://github.com/usdot-fhwa-stol/server).
+replace github.com/mochi-mqtt/server/v2 => github.com/usdot-fhwa-stol/server/v2 v2.7.9-v2x.1

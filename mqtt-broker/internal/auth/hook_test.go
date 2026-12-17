@@ -319,13 +319,18 @@ func TestCertificateAuthentication(t *testing.T) {
 		t.Error("a certificate for car-7 must not log in as alice")
 	}
 
-	if !f.hook.OnConnectAuthenticate(f.tlsClient(p, "c3", "tls", &byCN), connect("", "")) {
+	caClient := f.tlsClient(p, "c3", "tls", &byCN)
+	if !f.hook.OnConnectAuthenticate(caClient, connect("", "")) {
 		t.Error("CA-signed certificate with a known common name refused")
 	}
 
-	// An unknown certificate falls back to password login, unless the listener requires certificates.
-	if !f.hook.OnConnectAuthenticate(f.tlsClient(p, "c4", "tls", &unknownCN), connect("alice", "correct horse")) {
-		t.Error("password login refused alongside an unknown certificate")
+	// Presenting an unrecognised certificate fails closed (no silent password fallback).
+	if f.hook.OnConnectAuthenticate(f.tlsClient(p, "c4", "tls", &unknownCN), connect("alice", "correct horse")) {
+		t.Error("unknown certificate silently fell back to password login")
+	}
+	// Password login still works on an optional-TLS listener when no client certificate is presented.
+	if !f.hook.OnConnectAuthenticate(f.tlsClient(p, "c4b", "tls", nil), connect("alice", "correct horse")) {
+		t.Error("password login refused on optional TLS listener without client certificate")
 	}
 	if f.hook.OnConnectAuthenticate(f.tlsClient(p, "c5", "tls-required", &unknownCN), connect("alice", "correct horse")) {
 		t.Error("unknown certificate accepted on a certificate-only listener")
@@ -346,6 +351,30 @@ func TestCertificateAuthentication(t *testing.T) {
 	f.load(rows)
 	if !cl.Closed() {
 		t.Error("client still connected after its certificate was removed")
+	}
+
+	// Removing the trusted CA disconnects active CA-authenticated clients.
+	f.server.Clients.Add(caClient)
+	rows.CAs = nil
+	f.load(rows)
+	if !caClient.Closed() {
+		t.Error("CA-authenticated client still connected after trusted CA was removed")
+	}
+
+	// Expiring a certificate during an active session rejects ACL checks and disconnects the client.
+	rows.Certs = []snapshot.CertRow{{UserID: 3, Fingerprint: fingerprint(pinned)}}
+	f.load(rows)
+	expClient := f.tlsClient(p, "c8", "tls", &pinned)
+	if !f.hook.OnConnectAuthenticate(expClient, connect("", "")) {
+		t.Fatal("pinned certificate refused before expiry test")
+	}
+	f.server.Clients.Add(expClient)
+	f.hook.now = func() time.Time { return time.Now().Add(48 * time.Hour) }
+	if f.hook.OnACLCheck(expClient, "BSM/car-7/x", true) {
+		t.Error("ACL allowed after leaf certificate expired")
+	}
+	if !expClient.Closed() {
+		t.Error("client still connected after leaf certificate expired")
 	}
 }
 

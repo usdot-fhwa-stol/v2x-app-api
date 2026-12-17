@@ -84,12 +84,22 @@ type pwEntry struct {
 
 // Session is what the broker knows about an authenticated client.
 type Session struct {
-	Username      string // empty for anonymous clients
-	ClientID      string
-	Method        string
-	ConnectedAt   time.Time
-	credentialTag string // the user's CredentialTag at login; empty if unknown
-	rules         atomic.Pointer[compiledRules]
+	Username        string // empty for anonymous clients
+	ClientID        string
+	Method          string
+	ConnectedAt     time.Time
+	credentialTag   string // the user's CredentialTag at login; empty if unknown
+	certRootCA      [32]byte
+	hasCertRootCA   bool
+	certNotAfter    time.Time
+	certExpiryTimer *time.Timer
+	rules           atomic.Pointer[compiledRules]
+}
+
+func (s *Session) stopExpiryTimer() {
+	if s.certExpiryTimer != nil {
+		s.certExpiryTimer.Stop()
+	}
 }
 
 type compiledRules struct {
@@ -150,13 +160,13 @@ func (h *Hook) OnConnectAuthenticate(cl *mqtt.Client, pk packets.Packet) bool {
 	certRequired := h.opts.CertRequiredListeners[cl.Net.Listener]
 
 	if chain := peerCertificates(cl); len(chain) > 0 {
-		user := h.userForCertificate(snap, chain)
+		user, rootCA, hasRootCA := h.userForCertificate(snap, chain)
 		switch {
-		case user == nil && certRequired:
+		case user == nil:
+			// Fail closed when a client presents a certificate that cannot be authenticated;
+			// password login on optional TLS is only allowed when no certificate is presented.
 			h.reject(cl, MethodCertificate, "unknown_certificate")
 			return false
-		case user == nil:
-			// An unrecognised certificate doesn't block password login.
 		case username != "" && username != user.Username:
 			h.reject(cl, MethodCertificate, "username_mismatch")
 			return false
@@ -165,7 +175,7 @@ func (h *Hook) OnConnectAuthenticate(cl *mqtt.Client, pk packets.Packet) bool {
 			return false
 		default:
 			cl.Properties.Username = []byte(user.Username)
-			return h.accept(cl, pk, snap, user.Username, MethodCertificate, user.CredentialTag)
+			return h.acceptCert(cl, pk, snap, user.Username, user.CredentialTag, rootCA, hasRootCA, chain[0].NotAfter)
 		}
 	} else if certRequired {
 		h.reject(cl, MethodCertificate, "no_certificate")
@@ -198,25 +208,65 @@ func (h *Hook) OnConnectAuthenticate(cl *mqtt.Client, pk packets.Packet) bool {
 }
 
 func (h *Hook) accept(cl *mqtt.Client, pk packets.Packet, snap *snapshot.Snapshot, username, method, tag string) bool {
-	// Mochi serializes authentication and session attachment for this ID.
-	if old, ok := h.server.Clients.Get(cl.ID); ok && (string(old.Properties.Username) != username || (username == "" && !pk.Connect.Clean)) {
-		h.reject(cl, method, "session_owner_mismatch")
-		return false
-	}
-	s := &Session{
+	return h.acceptSession(cl, pk, snap, &Session{
 		Username:      username,
 		ClientID:      cl.ID,
 		Method:        method,
 		ConnectedAt:   h.now(),
 		credentialTag: tag,
+	})
+}
+
+func (h *Hook) acceptCert(cl *mqtt.Client, pk packets.Packet, snap *snapshot.Snapshot, username, tag string, rootCA [32]byte, hasRootCA bool, notAfter time.Time) bool {
+	s := &Session{
+		Username:      username,
+		ClientID:      cl.ID,
+		Method:        MethodCertificate,
+		ConnectedAt:   h.now(),
+		credentialTag: tag,
+		certRootCA:    rootCA,
+		hasCertRootCA: hasRootCA,
+		certNotAfter:  notAfter,
+	}
+	if !h.acceptSession(cl, pk, snap, s) {
+		return false
+	}
+	if !notAfter.IsZero() {
+		delay := notAfter.Sub(h.now())
+		if delay <= 0 {
+			h.sessions.Delete(cl)
+			Disconnect(h.server, cl, packets.ErrNotAuthorized)
+			return false
+		}
+		s.certExpiryTimer = time.AfterFunc(delay, func() {
+			if v, ok := h.sessions.Load(cl); !ok || v.(*Session) != s {
+				return
+			}
+			if cl.Closed() {
+				h.sessions.Delete(cl)
+				return
+			}
+			h.log.Info("disconnecting client: certificate expired", "client", cl.ID, "username", s.Username)
+			h.sessions.Delete(cl)
+			Disconnect(h.server, cl, packets.ErrNotAuthorized)
+		})
+	}
+	return true
+}
+
+func (h *Hook) acceptSession(cl *mqtt.Client, pk packets.Packet, snap *snapshot.Snapshot, s *Session) bool {
+	// Mochi serializes authentication and session attachment for this ID.
+	if old, ok := h.server.Clients.Get(cl.ID); ok && (string(old.Properties.Username) != s.Username || (s.Username == "" && !pk.Connect.Clean)) {
+		h.reject(cl, s.Method, "session_owner_mismatch")
+		return false
 	}
 	if pk.Connect.WillFlag && !h.rules(s, snap).CanPublish(pk.Connect.WillTopic) {
-		h.reject(cl, method, "will_not_authorized")
+		h.reject(cl, s.Method, "will_not_authorized")
 		return false
 	}
 	h.sessions.Store(cl, s)
-	h.metrics.AuthResult(method, "success")
-	h.log.Debug("client authenticated", "client", cl.ID, "username", username, "method", method, "remote", cl.Net.Remote)
+	h.metrics.AuthResult(s.Method, "success")
+	h.log.Debug("client authenticated", "client", cl.ID, "username", s.Username, "method", s.Method, "remote", cl.Net.Remote)
 	return true
 }
 
@@ -238,31 +288,35 @@ func peerCertificates(cl *mqtt.Client) []*x509.Certificate {
 // userForCertificate maps a client certificate to a user: a pinned
 // fingerprint first, then (if enabled) the common name of a certificate that
 // chains to a trusted CA. The certificate must be within its validity period.
-func (h *Hook) userForCertificate(snap *snapshot.Snapshot, chain []*x509.Certificate) *snapshot.User {
+// When authenticated via a trusted CA, it also returns the root CA fingerprint.
+func (h *Hook) userForCertificate(snap *snapshot.Snapshot, chain []*x509.Certificate) (*snapshot.User, [32]byte, bool) {
+	var zero [32]byte
 	leaf := chain[0]
 	now := h.now()
 	if now.Before(leaf.NotBefore) || now.After(leaf.NotAfter) {
-		return nil
+		return nil, zero, false
 	}
 	if user := snap.CertUsers[sha256.Sum256(leaf.Raw)]; user != nil {
-		return user
+		return user, zero, false
 	}
 	if !h.opts.CertCNAuth || snap.ClientCAs == nil || leaf.Subject.CommonName == "" {
-		return nil
+		return nil, zero, false
 	}
 	intermediates := x509.NewCertPool()
 	for _, c := range chain[1:] {
 		intermediates.AddCert(c)
 	}
-	if _, err := leaf.Verify(x509.VerifyOptions{
+	chains, err := leaf.Verify(x509.VerifyOptions{
 		Roots:         snap.ClientCAs,
 		Intermediates: intermediates,
 		CurrentTime:   now,
 		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-	}); err != nil {
-		return nil
+	})
+	if err != nil || len(chains) == 0 || len(chains[0]) == 0 {
+		return nil, zero, false
 	}
-	return snap.Users[leaf.Subject.CommonName]
+	root := chains[0][len(chains[0])-1]
+	return snap.Users[leaf.Subject.CommonName], sha256.Sum256(root.Raw), true
 }
 
 func (h *Hook) mac(password []byte) []byte {
@@ -302,6 +356,12 @@ func (h *Hook) OnACLCheck(cl *mqtt.Client, topicName string, write bool) bool {
 	snap := h.snapshot()
 	s := h.session(cl, snap)
 	if s == nil || snap == nil {
+		return false
+	}
+	if !s.certNotAfter.IsZero() && h.now().After(s.certNotAfter) {
+		s.stopExpiryTimer()
+		h.sessions.Delete(cl)
+		Disconnect(h.server, cl, packets.ErrNotAuthorized)
 		return false
 	}
 	rs := h.rules(s, snap)
@@ -365,6 +425,9 @@ func (h *Hook) rules(s *Session, snap *snapshot.Snapshot) *acl.RuleSet {
 
 // OnDisconnect forgets the client unless its session persists.
 func (h *Hook) OnDisconnect(cl *mqtt.Client, _ error, expire bool) {
+	if v, ok := h.sessions.Load(cl); ok {
+		v.(*Session).stopExpiryTimer()
+	}
 	if expire || cl.IsTakenOver() {
 		h.sessions.Delete(cl)
 	}
@@ -372,7 +435,9 @@ func (h *Hook) OnDisconnect(cl *mqtt.Client, _ error, expire bool) {
 
 // OnClientExpired forgets an expired persistent session.
 func (h *Hook) OnClientExpired(cl *mqtt.Client) {
-	h.sessions.Delete(cl)
+	if v, ok := h.sessions.LoadAndDelete(cl); ok {
+		v.(*Session).stopExpiryTimer()
+	}
 }
 
 // Session returns the session of a client, if it has one.
@@ -406,11 +471,19 @@ func (h *Hook) ConfigChanged(_, cur *snapshot.Snapshot) {
 		}
 		u := cur.Users[s.Username]
 		revoked := u == nil || !u.Enabled || (s.credentialTag != "" && s.credentialTag != u.CredentialTag)
+		if !revoked && s.hasCertRootCA {
+			_, caStillTrusted := cur.TrustedCAFingerprints[s.certRootCA]
+			revoked = !caStillTrusted
+		}
+		if !revoked && !s.certNotAfter.IsZero() && h.now().After(s.certNotAfter) {
+			revoked = true
+		}
 		if !revoked {
 			return true
 		}
 		h.log.Info("disconnecting client: user removed, disabled or credentials changed",
 			"client", cl.ID, "username", s.Username)
+		s.stopExpiryTimer()
 		h.sessions.Delete(cl)
 		Disconnect(h.server, cl, packets.ErrNotAuthorized)
 		return true
