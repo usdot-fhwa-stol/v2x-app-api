@@ -16,7 +16,7 @@ sub_start test-mon -u "$MON_USER" -P "$MON_PASS" -t 'test/#' -V mqttv5
 
 for v in mqttv5 mqttv311 mqttv31; do
     out=$(mqtt mosquitto_pub -u "$OBU_USER" -P "$OBU_PASS" -t "test/vehicles/$OBU_USER/$v" -m "hello-$v" -q 1 -V $v)
-    [ -z "$out" ] && pass "password login and publish ($v)" || fail "password login and publish ($v)" "$out"
+    [[ -z "$out" ]] && pass "password login and publish ($v)" || fail "password login and publish ($v)" "$out"
 done
 
 section "Publish rules"

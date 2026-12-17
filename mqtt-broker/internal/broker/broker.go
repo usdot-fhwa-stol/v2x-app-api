@@ -112,11 +112,15 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 	if s.TLSClientAuth == settings.ClientAuthRequired {
 		certRequired[ListenerTLS] = true
 	}
+	if len(s.J2735MaxAge) > 0 {
+		b.freshness = freshness.NewHook(server, s.J2735MaxAge, b.metrics)
+	}
 	b.auth = auth.NewHook(server, b.config.Current, auth.Options{
 		AllowAnonymous:        s.AllowAnonymous,
 		AnonymousRole:         s.AnonymousRole,
 		CertCNAuth:            s.TLSCNAuth,
 		CertRequiredListeners: certRequired,
+		CheckWill:             b.freshness.CheckWill,
 		WideArea:              s.Regional.Widen,
 	}, b.metrics, log)
 	if err := server.AddHook(b.auth, nil); err != nil {
@@ -127,26 +131,9 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 		return nil, fmt.Errorf("add client stats hook: %w", err)
 	}
 
-	if s.Persistence != settings.PersistenceNone {
-		path := filepath.Join(s.DataDir, "pebble")
-		if err := os.MkdirAll(path, 0o750); err != nil {
-			return nil, fmt.Errorf("create data directory: %w", err)
-		}
-		mode := pebble.NoSync
-		if s.PersistenceSync {
-			mode = pebble.Sync
-		}
-		hook := new(pebble.Hook)
-		var h mqtt.Hook = hook
-		if s.Persistence == settings.PersistenceRetained {
-			h = &retainedOnly{Hook: hook}
-		}
-		if err := server.AddHook(h, &pebble.Options{Path: path, Mode: mode}); err != nil {
-			return nil, fmt.Errorf("open message store in %s: %w", path, err)
-		}
-		log.Info("persistence enabled", "mode", s.Persistence, "path", path, "sync", s.PersistenceSync)
+	if err := b.addPersistence(); err != nil {
+		return nil, err
 	}
-
 	b.retention = retention.NewHook(server, b.metrics.RetainedExpired)
 	if err := server.AddHook(b.retention, nil); err != nil {
 		return nil, fmt.Errorf("add retention hook: %w", err)
@@ -160,8 +147,7 @@ func New(ctx context.Context, s *settings.Settings, log *slog.Logger) (*Broker, 
 		log.Info("regional wide-area publishing enabled", "prefixes", s.Regional.Prefixes)
 	}
 
-	if len(s.J2735MaxAge) > 0 {
-		b.freshness = freshness.NewHook(server, s.J2735MaxAge, b.metrics)
+	if b.freshness != nil {
 		if err := server.AddHook(b.freshness, nil); err != nil {
 			return nil, fmt.Errorf("add J2735 freshness hook: %w", err)
 		}
@@ -487,4 +473,29 @@ func (b *Broker) ReloadConfig(ctx context.Context) (uint64, error) {
 		return 0, err
 	}
 	return snap.Version, nil
+}
+
+func (b *Broker) addPersistence() error {
+	s, server, log := b.settings, b.server, b.log
+	if s.Persistence != settings.PersistenceNone {
+		path := filepath.Join(s.DataDir, "pebble")
+		if err := os.MkdirAll(path, 0o750); err != nil {
+			return fmt.Errorf("create data directory: %w", err)
+		}
+		mode := pebble.NoSync
+		if s.PersistenceSync {
+			mode = pebble.Sync
+		}
+		hook := new(pebble.Hook)
+		var h mqtt.Hook = hook
+		if s.Persistence == settings.PersistenceRetained {
+			h = &retainedOnly{Hook: hook}
+		}
+		if err := server.AddHook(h, &pebble.Options{Path: path, Mode: mode}); err != nil {
+			return fmt.Errorf("open message store in %s: %w", path, err)
+		}
+		log.Info("persistence enabled", "mode", s.Persistence, "path", path, "sync", s.PersistenceSync)
+	}
+
+	return nil
 }

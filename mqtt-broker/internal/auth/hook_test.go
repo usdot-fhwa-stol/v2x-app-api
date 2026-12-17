@@ -448,3 +448,39 @@ func TestSessionOwner(t *testing.T) {
 		t.Fatal("anonymous client resumed another session")
 	}
 }
+
+func TestRotationDuringLogin(t *testing.T) {
+	rows := baseRows(t)
+	f := newFixture(t, Options{}, rows)
+	cl := f.client("c", "tcp", 4)
+	old := f.snap.Load()
+	rows.Users[0].PasswordHash = hash(t, "new password")
+	f.load(rows)
+	if f.hook.accept(cl, connect("alice", "correct horse"), old, "alice", MethodPassword, old.Users["alice"].CredentialTag) {
+		t.Fatal("accepted credentials from superseded snapshot")
+	}
+	if _, ok := f.hook.Session(cl); ok {
+		t.Fatal("rejected login retained a session")
+	}
+}
+
+func TestDelayedWillIsCheckedAgain(t *testing.T) {
+	fresh := true
+	f := newFixture(t, Options{CheckWill: func(_ *mqtt.Client, w mqtt.Will) bool { return fresh && string(w.Payload) == "sample" }}, baseRows(t))
+	cl := f.client("car", "tcp", 5)
+	if !f.hook.OnConnectAuthenticate(cl, connect("alice", "correct horse")) {
+		t.Fatal("login failed")
+	}
+	w := mqtt.Will{TopicName: "BSM/alice/x", Payload: []byte("sample"), WillDelayInterval: 5}
+	if _, err := f.hook.OnWill(cl, w); err != nil {
+		t.Fatal(err)
+	}
+	if !f.hook.OnACLCheck(cl, w.TopicName, true) {
+		t.Fatal("fresh Will denied")
+	}
+	f.hook.OnDisconnect(cl, nil, false)
+	fresh = false
+	if f.hook.OnACLCheck(cl, w.TopicName, true) {
+		t.Fatal("stale delayed Will allowed")
+	}
+}

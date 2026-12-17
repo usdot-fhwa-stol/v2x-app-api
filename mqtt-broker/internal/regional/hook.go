@@ -24,9 +24,9 @@ type Metrics interface {
 
 type noMetrics struct{}
 
-func (noMetrics) WideAreaPublish(int)       {}
-func (noMetrics) RegionalRejected()         {}
-func (noMetrics) WideAreaRetained(int, int) {}
+func (noMetrics) WideAreaPublish(int)       { /* Metrics are optional. */ }
+func (noMetrics) RegionalRejected()         { /* Metrics are optional. */ }
+func (noMetrics) WideAreaRetained(int, int) { /* Metrics are optional. */ }
 
 // Hook is the Mochi hook that routes wide-area publishes. It needs the Mochi
 // patches in third_party/mochi (OnSelectSubscribers for every publish, and
@@ -60,12 +60,20 @@ func (h *Hook) ID() string { return "v2x-regional" }
 // Provides implements mqtt.Hook.
 func (h *Hook) Provides(b byte) bool {
 	switch b {
-	case mqtt.OnStarted, mqtt.OnSubscribed, mqtt.OnUnsubscribed,
+	case mqtt.OnConnect, mqtt.OnStarted, mqtt.OnSubscribed, mqtt.OnUnsubscribed,
 		mqtt.OnPublish, mqtt.OnSelectSubscribers, mqtt.OnSelectRetained,
 		mqtt.OnSessionEstablish, mqtt.OnRetainPublished, mqtt.OnDisconnect, mqtt.OnClientExpired:
 		return true
 	}
 	return false
+}
+
+// OnConnect checks Will topics because Mochi bypasses OnPublish for Wills.
+func (h *Hook) OnConnect(_ *mqtt.Client, pk packets.Packet) error {
+	if pk.Connect.WillFlag {
+		return h.layout.ValidatePublish(pk.Connect.WillTopic)
+	}
+	return nil
 }
 
 // OnStarted indexes the subscriptions of sessions restored from storage.

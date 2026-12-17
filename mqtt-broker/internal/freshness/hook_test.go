@@ -37,12 +37,7 @@ func TestRejectedPublishDisconnects(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, tc := range []struct {
-		name    string
-		payload []byte
-		code    byte
-		reason  string
-	}{
+	for _, tc := range []rejectionCase{
 		{"stale", sample(t, "BSM"), 0x83, "J2735 message age 3.701s exceeds 2s limit"},
 		{"invalid_envelope", []byte("001g"), 0x99, "invalid J2735 envelope: malformed hex"},
 		{"invalid_frame", []byte{0, 20, 8, 0}, 0x99, "invalid J2735 UPER MessageFrame"},
@@ -53,28 +48,9 @@ func TestRejectedPublishDisconnects(t *testing.T) {
 			for qos := byte(0); qos <= 2; qos++ {
 				t.Run(fmt.Sprintf("%s/v%d/qos%d", tc.name, version, qos), func(t *testing.T) {
 					routed = false
-					client, server := net.Pipe()
-					defer client.Close()
-					defer server.Close()
-					client.SetDeadline(time.Now().Add(3 * time.Second))
-					cl := s.NewClient(server, "test", "car", false)
-					cl.Properties.ProtocolVersion = version
-					cl.State.Inflight.ResetReceiveQuota(10)
-					pk := packets.Packet{FixedHeader: packets.FixedHeader{Type: packets.Publish, Retain: true, Qos: qos}, TopicName: topic, Payload: tc.payload}
-					if qos > 0 {
-						pk.PacketID = 1
-					}
-					result := make(chan error, 1)
-					go func() { result <- s.InjectPacket(cl, pk) }()
-					checkDisconnect(t, s, client, version, tc.code, tc.reason)
-					if err := <-result; err != nil {
-						t.Fatal(err)
-					}
-					if !cl.Closed() || routed {
-						t.Fatalf("closed=%v routed=%v", cl.Closed(), routed)
-					}
-					if retained, ok := s.Topics.Retained.Get(topic); !ok || string(retained.Payload) != "previous" {
-						t.Fatal("rejected publish changed retained message")
+					injectRejected(t, s, tc, version, qos)
+					if routed {
+						t.Fatal("rejected message was routed")
 					}
 				})
 			}
@@ -220,5 +196,68 @@ func TestRejectionMetricsAndRecentHistory(t *testing.T) {
 	limited, lTotal := h.RecentRejections("", 1)
 	if lTotal != 3 || len(limited) != 1 || limited[0].ClientID != "c3" {
 		t.Fatalf("limited = %+v (total %d)", limited, lTotal)
+	}
+}
+
+func injectRejected(t *testing.T, s *mqtt.Server, tc rejectionCase, version, qos byte) {
+	t.Helper()
+	const topic = "v1/g32/d/q/c/j/k/20"
+
+	client, server := net.Pipe()
+	defer client.Close()
+	defer server.Close()
+	client.SetDeadline(time.Now().Add(3 * time.Second))
+	cl := s.NewClient(server, "test", "car", false)
+	cl.Properties.ProtocolVersion = version
+	cl.State.Inflight.ResetReceiveQuota(10)
+	pk := packets.Packet{FixedHeader: packets.FixedHeader{Type: packets.Publish, Retain: true, Qos: qos}, TopicName: topic, Payload: tc.payload}
+	if qos > 0 {
+		pk.PacketID = 1
+	}
+	result := make(chan error, 1)
+	go func() { result <- s.InjectPacket(cl, pk) }()
+	checkDisconnect(t, s, client, version, tc.code, tc.reason)
+	if err := <-result; err != nil {
+		t.Fatal(err)
+	}
+	if !cl.Closed() {
+		t.Fatal("client was not disconnected")
+	}
+	if retained, ok := s.Topics.Retained.Get(topic); !ok || string(retained.Payload) != "previous" {
+		t.Fatal("rejected publish changed retained message")
+	}
+}
+
+type rejectionCase struct {
+	name    string
+	payload []byte
+	code    byte
+	reason  string
+}
+
+func TestWillFreshnessAtDispatch(t *testing.T) {
+	s := mqtt.New(&mqtt.Options{})
+	defer s.Close()
+	h := NewHook(s, Limits{"BSM": 2 * time.Second}, nil)
+	if err := s.AddHook(h, nil); err != nil {
+		t.Fatal(err)
+	}
+	cl := s.NewClient(nil, "test", "car", false)
+	now := time.Date(2026, 1, 1, 0, 0, 59, 299000000, time.UTC)
+	h.now = func() time.Time { return now }
+	w := mqtt.Will{TopicName: "v1/g32/d/q/c/20", Payload: sample(t, "BSM"), Retain: true}
+	if !h.CheckWill(cl, w) {
+		t.Fatal("fresh Will rejected")
+	}
+	now = now.Add(3 * time.Second)
+	if h.CheckWill(cl, w) {
+		t.Fatal("stale Will accepted")
+	}
+	if history, n := h.RecentRejections("", 1); n != 1 || history[0].Reason != "stale" {
+		t.Fatalf("history: %v", history)
+	}
+	w.Payload = nil
+	if !h.CheckWill(cl, w) {
+		t.Fatal("retained clear rejected")
 	}
 }

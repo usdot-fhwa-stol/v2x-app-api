@@ -16,7 +16,7 @@ type Metrics interface {
 	J2735Rejected(messageType, reason string)
 }
 
-// Rejection records one rejected J2735 publish that disconnected a client.
+// Rejection records one rejected J2735 publish or Will.
 type Rejection struct {
 	ClientID        string    `json:"clientId"`
 	Username        string    `json:"username,omitempty"`
@@ -64,24 +64,7 @@ func (h *Hook) OnPublish(cl *mqtt.Client, pk packets.Packet) (packets.Packet, er
 	if cl.Net.Inline {
 		return pk, packets.ErrRejectPacket
 	}
-	msgType := topicCode(pk.TopicName)
-	reason, disconnectCode := classifyRejection(err)
-	if h.metrics != nil {
-		h.metrics.J2735Rejected(msgType, reason)
-	}
-	h.record(Rejection{
-		ClientID:        cl.ID,
-		Username:        string(cl.Properties.Username),
-		RemoteAddress:   cl.Net.Remote,
-		Listener:        cl.Net.Listener,
-		ProtocolVersion: cl.Properties.ProtocolVersion,
-		Topic:           pk.TopicName,
-		MessageType:     msgType,
-		Reason:          reason,
-		Error:           err.Error(),
-		RejectedAt:      now.UTC(),
-	})
-	h.Log.Warn("Disconnecting publisher after J2735 rejection", "client", cl.ID, "topic", pk.TopicName, "reason", reason, "error", err)
+	disconnectCode := h.reject(cl, pk.TopicName, now, err)
 	if cl.Properties.ProtocolVersion == 5 {
 		_ = h.server.DisconnectClient(cl, disconnectCode)
 	} else {
@@ -144,4 +127,39 @@ func (h *Hook) RecentRejections(username string, limit int) ([]Rejection, int) {
 		}
 	}
 	return out, total
+}
+
+// CheckWill runs on the initial Will ACL check and again on delayed delivery.
+func (h *Hook) CheckWill(cl *mqtt.Client, w mqtt.Will) bool {
+	if h == nil || (w.Retain && len(w.Payload) == 0) {
+		return true
+	}
+	now := h.now()
+	if err := h.limits.Check(w.TopicName, w.Payload, now); err != nil {
+		h.reject(cl, w.TopicName, now, err)
+		return false
+	}
+	return true
+}
+
+func (h *Hook) reject(cl *mqtt.Client, topic string, now time.Time, err error) packets.Code {
+	msgType := topicCode(topic)
+	reason, disconnectCode := classifyRejection(err)
+	if h.metrics != nil {
+		h.metrics.J2735Rejected(msgType, reason)
+	}
+	h.record(Rejection{
+		ClientID:        cl.ID,
+		Username:        string(cl.Properties.Username),
+		RemoteAddress:   cl.Net.Remote,
+		Listener:        cl.Net.Listener,
+		ProtocolVersion: cl.Properties.ProtocolVersion,
+		Topic:           topic,
+		MessageType:     msgType,
+		Reason:          reason,
+		Error:           err.Error(),
+		RejectedAt:      now.UTC(),
+	})
+	h.Log.Warn("Rejected J2735 message", "client", cl.ID, "topic", topic, "reason", reason, "error", err)
+	return disconnectCode
 }

@@ -26,7 +26,11 @@ With Docker Compose, from the repository root:
 docker compose --profile postgres --profile mqtt-broker --profile v2x-app-api up -d --build
 ```
 
-The broker listens on 1883 (MQTT) and, when a server certificate is set, 8883
+For TLS-only Compose deployments, configure the server certificate and key and set
+`MQTT_BROKER_TCP_ADDRESS=` in `.env`. The published TCP port then has no listener.
+TLS rotation compares both files by content and keeps the last usable pair on errors.
+
+By default the broker listens on 1883 (MQTT) and, when a server certificate is set, 8883
 (MQTT over TLS). Port 8081 serves health checks, Prometheus metrics and the
 internal admin API; it is not published outside the compose network.
 
@@ -152,11 +156,15 @@ start time, a TIM validity period and the provider's routing time do not establi
 generation time. Keep the broker and sender clocks synchronized. This check
 does not protect against forged timestamps or reject future dates.
 
+Wills are checked when issued and again before delayed dispatch. Stale or
+malformed Wills are discarded and recorded before retention or delivery.
+An empty retained clear remains valid. Regional Will topics are validated at CONNECT.
+
 At every QoS level, the broker disconnects publishers of rejected messages
 without acknowledging, routing or retaining the publish. Existing retained
 messages stay intact. MQTT 5 clients receive DISCONNECT with reason code
 `0x83` (J2735 message age exceeded limit) or `0x99` (Invalid J2735 ASN.1 payload)
-for a malformed frame, invalid clock encoding or topic/type mismatch.
+for a malformed frame, invalid clock encoding or `0x90` for a topic/type mismatch.
 For MQTT 3.x, the broker closes the connection without sending a packet.
 WARN logs include the client, topic and error without the payload.
 
@@ -322,3 +330,14 @@ The broker needs Go 1.26. Mochi is used from a patched copy in
 Its dependencies are permissively licensed: Mochi MQTT (MIT),
 pgx (MIT), Prometheus client_golang (Apache-2.0), golang.org/x/crypto (BSD-3-Clause) and
 Pebble (BSD-3-Clause).
+The throughput check rejects duplicate publisher and sequence IDs as well as
+incorrect delivery totals. MQTT 5 carries the ID in user properties. MQTT 3.1.1
+uses a 12-byte benchmark header before the UPER sample, removed before byte
+comparison. Use MQTT 5 for unmodified wire payloads.
+
+### MQTT client IDs
+
+For exact client lookup and disconnect, use GET or DELETE on
+`/prd/v3/admin/broker/client?clientId={encodedId}`. URL-encode the entire ID
+as a query value so slashes, spaces and plus signs survive routing.
+The original path endpoints remain available for simple IDs.

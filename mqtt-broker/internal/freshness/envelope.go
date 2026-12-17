@@ -43,24 +43,24 @@ func routedFrame(payload []byte) ([]byte, error) {
 	for len(payload) > 0 {
 		field, typ, n := protowire.ConsumeTag(payload)
 		if n < 0 || typ == protowire.StartGroupType {
-			return nil, envelopeErr("malformed routed protobuf")
+			return nil, envelopeErr(badRouted)
 		}
 		payload = payload[n:]
 		if field == 1 {
 			if typ != protowire.BytesType {
-				return nil, envelopeErr("malformed routed protobuf")
+				return nil, envelopeErr(badRouted)
 			}
 			frame, n = protowire.ConsumeBytes(payload)
 		} else {
 			n = protowire.ConsumeFieldValue(field, typ, payload)
 		}
 		if n < 0 {
-			return nil, envelopeErr("malformed routed protobuf")
+			return nil, envelopeErr(badRouted)
 		}
 		payload = payload[n:]
 	}
 	if len(frame) == 0 {
-		return nil, envelopeErr("malformed routed protobuf")
+		return nil, envelopeErr(badRouted)
 	}
 	return frame, nil
 }
@@ -74,7 +74,7 @@ func signedFrame(payload []byte) ([]byte, error) {
 		return nil, nil
 	}
 	if len(data) == 0 {
-		return nil, envelopeErr("malformed 1609.2 signedData")
+		return nil, envelopeErr(badSigned)
 	}
 	// Canonical OER uses a short length below 128, then a count of length octets.
 	size := uint64(data[0])
@@ -82,7 +82,7 @@ func signedFrame(payload []byte) ([]byte, error) {
 	if size >= 128 {
 		n := int(size & 0x7f)
 		if n == 0 || n > 4 || n > len(data) || data[0] == 0 {
-			return nil, envelopeErr("malformed 1609.2 signedData")
+			return nil, envelopeErr(badSigned)
 		}
 		size = 0
 		for _, b := range data[:n] {
@@ -90,11 +90,15 @@ func signedFrame(payload []byte) ([]byte, error) {
 		}
 		data = data[n:]
 		if size < 128 {
-			return nil, envelopeErr("malformed 1609.2 signedData")
+			return nil, envelopeErr(badSigned)
 		}
 	}
 	if size == 0 || size >= uint64(len(data)) { // signedData continues after the frame
-		return nil, envelopeErr("malformed 1609.2 signedData")
+		return nil, envelopeErr(badSigned)
 	}
 	return data[:size], nil
 }
+
+const badRouted = "malformed routed protobuf"
+
+const badSigned = "malformed 1609.2 signedData"

@@ -90,7 +90,7 @@ class BrokerRuntimeClientTest {
                         {"messages":[{"topic":"a/b/c","payloadSize":2,"qos":1,
                           "publishedAt":"2026-01-02T03:04:05Z","payloadBase64":"aGk="}],
                          "total":1,"truncated":false}""", MediaType.APPLICATION_JSON));
-        server.expect(requestTo("http://broker:8081/api/v1/clients/a%2Fb%20c"))
+        server.expect(requestTo("http://broker:8081/api/v1/client?clientId=a%2Fb%20c"))
                 .andRespond(withSuccess("""
                         {"clientId":"a/b c","username":"obu-1","connected":true,"protocolVersion":5,
                          "subscriptions":[{"filter":"x/#","qos":1}]}""", MediaType.APPLICATION_JSON));
@@ -132,7 +132,7 @@ class BrokerRuntimeClientTest {
 
     @Test
     void mapsBrokerErrors() {
-        server.expect(requestTo("http://broker:8081/api/v1/clients/x")).andRespond(withResourceNotFound()
+        server.expect(requestTo("http://broker:8081/api/v1/client?clientId=x")).andRespond(withResourceNotFound()
                 .contentType(MediaType.APPLICATION_JSON).body("{\"error\":\"client not found\"}"));
         server.expect(requestTo("http://broker:8081/api/v1/clients?limit=0")).andRespond(withStatus(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_JSON).body("{\"error\":\"limit must be a whole number\"}"));

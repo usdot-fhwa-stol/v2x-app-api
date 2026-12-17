@@ -20,6 +20,7 @@ package asn1go
 import (
 	"math/big"
 	"math/bits"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -512,12 +513,8 @@ func ReadCharacters(b *Buffer, length, width int64, alphabet string, numbered bo
 		b.c.Fail(ErrLimit, "character count")
 		return ""
 	}
-	if width == 0 {
-		if length > int64(maxBytes-b.c.expanded) {
-			b.c.Fail(ErrLimit, "aggregate zero-width character count")
-			return ""
-		}
-		b.c.expanded += int(length)
+	if !reserveCharacters(b, length, width) {
+		return ""
 	}
 	permitted := []rune(alphabet)
 	var text strings.Builder
@@ -562,13 +559,7 @@ func WriteCharacters(b *Buffer, value string, size Bounds, width int64, alphabet
 		}
 		number := int64(ch)
 		if numbered {
-			number = -1
-			for index, allowed := range permitted {
-				if ch == allowed {
-					number = int64(index)
-					break
-				}
-			}
+			number = int64(slices.Index(permitted, ch))
 		}
 		if number < 0 || number >= 1<<width || alphabet != "" && !strings.ContainsRune(alphabet, ch) {
 			b.c.Fail(ErrConstraint, "character outside the alphabet")
@@ -605,17 +596,17 @@ func ReadAdditions(b *Buffer, known int64) BitString {
 	} else {
 		bitmap = b.ReadBits(b.ReadLong(6) + 1)
 	}
-	any := false
+	hasAddition := false
 	for index := int64(0); index < int64(bitmap.BitLen); index++ {
 		if bitmap.bit(index) {
-			any = true
+			hasAddition = true
 			if index >= known {
 				b.c.Fail(ErrUnknownExtension, "unknown SEQUENCE or SET addition")
 				break
 			}
 		}
 	}
-	if !any {
+	if !hasAddition {
 		b.c.Fail(ErrMalformedUPER, "empty extension bitmap")
 	}
 	return bitmap
@@ -658,4 +649,16 @@ func EnumIndex(c *Context, value int64, values ...int64) int64 {
 	}
 	c.Fail(ErrConstraint, "unknown ENUMERATED item")
 	return 0
+}
+
+func reserveCharacters(b *Buffer, length, width int64) bool {
+	if width == 0 {
+		if length > int64(maxBytes-b.c.expanded) {
+			b.c.Fail(ErrLimit, "aggregate zero-width character count")
+			return false
+		}
+		b.c.expanded += int(length)
+	}
+
+	return true
 }
