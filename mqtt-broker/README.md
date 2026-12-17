@@ -223,6 +223,11 @@ and `rogue`, each a `.pem` and `.key`). Settings such as `API_URL`, `ADMIN_USER`
 The broker needs Go 1.26. Its dependencies are permissively licensed: Mochi MQTT (MIT),
 pgx (MIT), Prometheus client_golang (Apache-2.0), golang.org/x/crypto (BSD-3-Clause) and
 Pebble (BSD-3-Clause).
+The throughput check rejects duplicate publisher and sequence IDs as well as
+incorrect delivery totals. MQTT 5 carries the ID in user properties. MQTT 3.1.1
+uses a 12-byte benchmark header before the UPER sample, removed before byte
+comparison. Use MQTT 5 for unmodified wire payloads.
+
 ### MQTT client IDs
 
 For exact client lookup and disconnect, use GET or DELETE on

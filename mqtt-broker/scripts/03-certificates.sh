@@ -11,16 +11,16 @@ section "TLS listener"
 sub_start test-mon -u "$MON_USER" -P "$MON_PASS" -t 'test/#' -V mqttv5
 
 out=$(mqtt mosquitto_pub "${TLS[@]}" -u "$RSU_USER" -P "$RSU_PASS" -t test/tim/tls -m tls-password -q 1)
-[ -z "$out" ] && pass "password login over TLS" || fail "password login over TLS" "$out"
+[[ -z "$out" ]] && pass "password login over TLS" || fail "password login over TLS" "$out"
 
 section "Certificate login"
 out=$(mqtt mosquitto_pub "${TLS[@]}" --cert /certs/client.pem --key /certs/client.key \
     -t "test/vehicles/$OBU_USER/cert" -m pinned-cert -q 1 -V mqttv5)
-[ -z "$out" ] && pass "pinned certificate logs in as $OBU_USER (no username or password)" || fail "pinned certificate login" "$out"
+[[ -z "$out" ]] && pass "pinned certificate logs in as $OBU_USER (no username or password)" || fail "pinned certificate login" "$out"
 
 out=$(mqtt mosquitto_pub "${TLS[@]}" --cert /certs/cn.pem --key /certs/cn.key \
     -t "test/vehicles/$CN_USER/cert" -m cn-cert -q 1 -V mqttv311)
-[ -z "$out" ] && pass "CA-signed certificate logs in by common name as $CN_USER" || fail "common-name login" "$out"
+[[ -z "$out" ]] && pass "CA-signed certificate logs in by common name as $CN_USER" || fail "common-name login" "$out"
 
 out=$(mqtt mosquitto_pub "${TLS[@]}" --cert /certs/rogue.pem --key /certs/rogue.key \
     -t "test/vehicles/$OBU_USER/rogue" -m rogue-cert -q 1 -V mqttv5)

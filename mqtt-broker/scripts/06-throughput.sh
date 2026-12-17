@@ -24,5 +24,5 @@ docker run --rm --label mqtt-broker-test --network "$NETWORK" \
     "$PYTHON_IMAGE" sh -c 'pip install -q "paho-mqtt==$0" && exec python /scripts/throughput.py "$@"' \
     "$PAHO_VERSION" --broker-host "$BROKER_HOST" --api-url "$BENCH_API_URL" "$@"
 status=$?
-[ "$status" -eq 0 ] && pass "throughput.py" || fail "throughput.py" "exit $status"
+[[ "$status" -eq 0 ]] && pass "throughput.py" || fail "throughput.py" "exit $status"
 summary
