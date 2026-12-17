@@ -47,6 +47,8 @@ func Handler(b Broker, token string, registry *prometheus.Registry, log *slog.Lo
 
 	mux.HandleFunc("GET /api/v1/status", a.auth(a.status))
 	mux.HandleFunc("GET /api/v1/clients", a.auth(a.clients))
+	mux.HandleFunc("GET /api/v1/client", a.auth(a.client))
+	mux.HandleFunc("DELETE /api/v1/client", a.auth(a.disconnect))
 	mux.HandleFunc("GET /api/v1/clients/{id}", a.auth(a.client))
 	mux.HandleFunc("DELETE /api/v1/clients/{id}", a.auth(a.disconnect))
 	mux.HandleFunc("GET /api/v1/retained", a.auth(a.retained))
@@ -108,8 +110,15 @@ func (a *api) clients(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, clientList{Clients: list, Total: total, Truncated: total > len(list)})
 }
 
+func clientID(r *http.Request) string {
+	if id := r.PathValue("id"); id != "" {
+		return id
+	}
+	return r.URL.Query().Get("clientId")
+}
+
 func (a *api) client(w http.ResponseWriter, r *http.Request) {
-	c, ok := a.b.Client(r.PathValue("id"))
+	c, ok := a.b.Client(clientID(r))
 	if !ok {
 		writeJSON(w, http.StatusNotFound, errorBody{"client not found"})
 		return
@@ -118,7 +127,7 @@ func (a *api) client(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) disconnect(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
+	id := clientID(r)
 	if !a.b.Disconnect(id) {
 		writeJSON(w, http.StatusNotFound, errorBody{"client not found"})
 		return

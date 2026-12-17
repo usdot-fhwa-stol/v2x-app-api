@@ -49,24 +49,24 @@ trap 'rm -rf "$TMP_DIR"; docker rm -f $(docker ps -aq --filter label=mqtt-broker
 # ---------------------------------------------------------------- reporting
 
 section() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
-pass() { printf '  \033[32mPASS\033[0m %s\n' "$1"; PASSES=$((PASSES + 1)); }
-fail() { printf '  \033[31mFAIL\033[0m %s\n' "$1"; [ -n "${2:-}" ] && printf '       %s\n' "$2"; FAILS=$((FAILS + 1)); }
+pass() { local label=$1; printf '  \033[32mPASS\033[0m %s\n' "$label"; PASSES=$((PASSES + 1)); }
+fail() { local label=$1 detail=${2:-}; printf '  \033[31mFAIL\033[0m %s\n' "$label"; [[ -n "$detail" ]] && printf '       %s\n' "$detail"; FAILS=$((FAILS + 1)); }
 
 # expect_contains NAME PATTERN TEXT: passes when TEXT matches the grep pattern
-expect_contains() {
-    if grep -q -- "$2" <<<"$3"; then pass "$1"; else fail "$1" "wanted '$2', got: $(tr '\n' ' ' <<<"$3" | cut -c1-240)"; fi
+expect_contains() { local label=$1 pattern=$2 text=$3;
+    if grep -q -- "$pattern" <<<"$text"; then pass "$label"; else fail "$label" "wanted '$pattern', got: $(tr '\n' ' ' <<<"$text" | cut -c1-240)"; fi
 }
 # expect_absent NAME PATTERN TEXT: passes when TEXT doesn't match
-expect_absent() {
-    if grep -q -- "$2" <<<"$3"; then fail "$1" "did not want '$2'"; else pass "$1"; fi
+expect_absent() { local label=$1 pattern=$2 text=$3;
+    if grep -q -- "$pattern" <<<"$text"; then fail "$label" "did not want '$pattern'"; else pass "$label"; fi
 }
-expect_status() { # NAME EXPECTED
-    if [ "$HTTP_STATUS" = "$2" ]; then pass "$1"; else fail "$1" "HTTP $HTTP_STATUS (wanted $2): $(cut -c1-240 <<<"$HTTP_BODY")"; fi
+expect_status() { local label=$1 expected=$2; # NAME EXPECTED
+    if [[ "$HTTP_STATUS" = "$expected" ]]; then pass "$label"; else fail "$label" "HTTP $HTTP_STATUS (wanted $expected): $(cut -c1-240 <<<"$HTTP_BODY")"; fi
 }
 
 summary() {
     printf '\n\033[1m%s passed, %s failed\033[0m\n' "$PASSES" "$FAILS"
-    [ "$FAILS" -eq 0 ]
+    [[ "$FAILS" -eq 0 ]]
 }
 
 # ---------------------------------------------------------------- REST API
@@ -74,12 +74,12 @@ summary() {
 TOKEN=""
 # ensure_token: fetches an admin token once (call it outside $(...) so it sticks)
 ensure_token() {
-    if [ -z "$TOKEN" ]; then
+    if [[ -z "$TOKEN" ]]; then
         local body
         body=$(curl -s -X POST "$API_URL/auth/token" -H 'Content-Type: application/json' \
             -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}")
         TOKEN=$(sed -n 's/.*"access_token" *: *"\([^"]*\)".*/\1/p' <<<"$body")
-        if [ -z "$TOKEN" ]; then
+        if [[ -z "$TOKEN" ]]; then
             echo "Could not get a token from $API_URL/auth/token: $(cut -c1-200 <<<"$body")" >&2
             exit 1
         fi
@@ -91,7 +91,7 @@ api() {
     local method=$1 path=$2 data=${3:-}
     ensure_token
     local args=(-s -o "$TMP_DIR/body" -w '%{http_code}' -X "$method" -H "Authorization: Bearer $TOKEN")
-    if [ -n "$data" ]; then
+    if [[ -n "$data" ]]; then
         args+=(-H 'Content-Type: application/json' --data-binary "$data")
     fi
     HTTP_STATUS=$(curl "${args[@]}" "$BROKER_API$path")
@@ -99,22 +99,22 @@ api() {
 }
 
 # json_pem FILE: a PEM file as a JSON string body (newlines escaped)
-json_pem() { awk '{printf "%s\\n", $0}' "$1"; }
+json_pem() { local file=$1; awk '{printf "%s\\n", $0}' "$file"; }
 
 # urlencode TOPIC: a topic or filter as a query parameter value
-urlencode() { sed 's|/|%2F|g; s|#|%23|g; s|+|%2B|g' <<<"$1"; }
+urlencode() { local value=$1; sed 's|/|%2F|g; s|#|%23|g; s|+|%2B|g' <<<"$value"; }
 
 # policy_ids FILTER_PATTERN: IDs of the retained message policies whose topic
 # filter matches the grep pattern, one per line
-policy_ids() {
+policy_ids() { local pattern=$1;
     api GET /retained-policies
-    grep -o "\"id\":[0-9]*,\"topicFilter\":\"$1\"" <<<"$HTTP_BODY" | sed 's/"id":\([0-9]*\).*/\1/'
+    grep -o "\"id\":[0-9]*,\"topicFilter\":\"$pattern\"" <<<"$HTTP_BODY" | sed 's/"id":\([0-9]*\).*/\1/'
 }
 
 # delete_retained FILTER: deletes every retained message matching the filter
-delete_retained() {
+delete_retained() { local filter=$1;
     local t
-    api GET "/retained-messages?filter=$(urlencode "$1")&limit=10000"
+    api GET "/retained-messages?filter=$(urlencode "$filter")&limit=10000"
     for t in $(grep -o '"topic":"[^"]*"' <<<"$HTTP_BODY" | sed 's/"topic":"\(.*\)"/\1/'); do
         api DELETE "/retained-messages?topic=$(urlencode "$t")"
     done
@@ -125,10 +125,10 @@ delete_retained() {
 NETWORK=""
 # ensure_network: finds the compose network the broker is on (once)
 ensure_network() {
-    if [ -z "$NETWORK" ]; then
+    if [[ -z "$NETWORK" ]]; then
         local id
         id=$(broker_container)
-        if [ -z "$id" ]; then
+        if [[ -z "$id" ]]; then
             echo "The mqtt-broker container isn't running. Start the stack with: docker compose up -d" >&2
             exit 1
         fi
@@ -156,9 +156,9 @@ sub_start() {
         "$MOSQUITTO_IMAGE" mosquitto_sub -h "$BROKER_HOST" -v "$@" >/dev/null
     sleep 1.5
 }
-sub_output() { docker logs "$1" 2>&1; }
-sub_running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
-sub_stop() { docker rm -f "$1" >/dev/null 2>&1; }
+sub_output() { local container=$1; docker logs "$container" 2>&1; }
+sub_running() { local container=$1; [[ "$(docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null)" = true ]]; }
+sub_stop() { local container=$1; docker rm -f "$container" >/dev/null 2>&1; }
 
 # ---------------------------------------------------------------- Python scripts
 
@@ -180,7 +180,7 @@ run_python() {
         "$PYTHON_IMAGE" sh -c 'pip install -q "paho-mqtt==$0" && script=$1 && shift && exec python "/scripts/$script" "$@"' \
         "$PAHO_VERSION" "$script" --broker-host "$BROKER_HOST" --api-url "$PYTHON_API_URL" "$@"
     local status=$?
-    [ "$status" -eq 0 ] && pass "$script $*" || fail "$script $*" "exit $status"
+    [[ "$status" -eq 0 ]] && pass "$script $*" || fail "$script $*" "exit $status"
     return "$status"
 }
 
@@ -188,8 +188,8 @@ run_python() {
 broker_container() { docker ps -q --filter label=com.docker.compose.service=mqtt-broker | head -1; }
 
 # broker_env NAME: a setting from the broker container's environment
-broker_env() {
-    docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(broker_container)" | sed -n "s/^$1=//p"
+broker_env() { local setting=$1;
+    docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(broker_container)" | sed -n "s/^$setting=//p"
 }
 
 

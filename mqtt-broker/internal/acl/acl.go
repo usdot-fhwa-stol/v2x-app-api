@@ -71,22 +71,25 @@ func Compile(rules []Rule, username, clientID string) *RuleSet {
 		if !topic.ValidFilter(f) {
 			continue
 		}
-		if r.Action&Publish != 0 {
-			if r.Allow {
-				rs.pubAllow = append(rs.pubAllow, f)
-			} else {
-				rs.pubDeny = append(rs.pubDeny, f)
-			}
-		}
-		if r.Action&Subscribe != 0 {
-			if r.Allow {
-				rs.subAllow = append(rs.subAllow, f)
-			} else {
-				rs.subDeny = append(rs.subDeny, f)
-			}
-		}
+		rs.add(r, f)
 	}
 	return rs
+}
+func (rs *RuleSet) add(r Rule, f string) {
+	if r.Action&Publish != 0 {
+		if r.Allow {
+			rs.pubAllow = append(rs.pubAllow, f)
+		} else {
+			rs.pubDeny = append(rs.pubDeny, f)
+		}
+	}
+	if r.Action&Subscribe != 0 {
+		if r.Allow {
+			rs.subAllow = append(rs.subAllow, f)
+		} else {
+			rs.subDeny = append(rs.subDeny, f)
+		}
+	}
 }
 
 func safeValue(v string) bool {
