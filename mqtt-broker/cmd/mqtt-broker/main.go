@@ -95,7 +95,7 @@ func healthcheck() int {
 	if addr[0] == ':' {
 		addr = "127.0.0.1" + addr
 	}
-	resp, err := http.Get("http://" + addr + "/readyz")
+	resp, err := http.Get("http://" + addr + "/readyz") // NOSONAR: local container loopback healthcheck
 	if err != nil {
 		return 1
 	}

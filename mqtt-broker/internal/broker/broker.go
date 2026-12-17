@@ -170,7 +170,7 @@ func (b *Broker) addListeners() error {
 		return nil
 	}
 	if s.TCPAddress != "" {
-		if err := add(listeners.NewTCP(listeners.Config{ID: ListenerTCP, Address: s.TCPAddress}), "mqtt://"+s.TCPAddress); err != nil {
+		if err := add(listeners.NewTCP(listeners.Config{ID: ListenerTCP, Address: s.TCPAddress}), "mqtt://"+s.TCPAddress); err != nil { // NOSONAR: configurable internal/dev TCP listener description
 			return err
 		}
 	}
@@ -186,7 +186,7 @@ func (b *Broker) addListeners() error {
 		}
 	}
 	if s.WSAddress != "" {
-		if err := add(listeners.NewWebsocket(listeners.Config{ID: ListenerWS, Address: s.WSAddress}), "ws://"+s.WSAddress); err != nil {
+		if err := add(listeners.NewWebsocket(listeners.Config{ID: ListenerWS, Address: s.WSAddress}), "ws://"+s.WSAddress); err != nil { // NOSONAR: opt-in WebSocket listener description (disabled by default)
 			return err
 		}
 	}
