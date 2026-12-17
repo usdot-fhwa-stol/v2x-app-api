@@ -149,12 +149,12 @@ func (s *Store) Listen(ctx context.Context, changed func()) {
 	}
 }
 
-func (s *Store) listenOnce(ctx context.Context, changed func(), connected func()) error {
+func (s *Store) listenOnce(ctx context.Context, changed, connected func()) error {
 	conn, err := pgx.ConnectConfig(ctx, s.pool.Config().ConnConfig.Copy())
 	if err != nil {
 		return fmt.Errorf("connect: %w", err)
 	}
-	defer conn.Close(context.Background())
+	defer conn.Close(context.WithoutCancel(ctx))
 
 	if _, err := conn.Exec(ctx, "LISTEN "+Channel); err != nil {
 		return fmt.Errorf("listen: %w", err)

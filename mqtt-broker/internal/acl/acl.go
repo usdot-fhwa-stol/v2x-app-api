@@ -71,22 +71,25 @@ func Compile(rules []Rule, username, clientID string) *RuleSet {
 		if !topic.ValidFilter(f) {
 			continue
 		}
-		if r.Action&Publish != 0 {
-			if r.Allow {
-				rs.pubAllow = append(rs.pubAllow, f)
-			} else {
-				rs.pubDeny = append(rs.pubDeny, f)
-			}
-		}
-		if r.Action&Subscribe != 0 {
-			if r.Allow {
-				rs.subAllow = append(rs.subAllow, f)
-			} else {
-				rs.subDeny = append(rs.subDeny, f)
-			}
-		}
+		rs.add(r, f)
 	}
 	return rs
+}
+func (rs *RuleSet) add(r Rule, f string) {
+	if r.Action&Publish != 0 {
+		if r.Allow {
+			rs.pubAllow = append(rs.pubAllow, f)
+		} else {
+			rs.pubDeny = append(rs.pubDeny, f)
+		}
+	}
+	if r.Action&Subscribe != 0 {
+		if r.Allow {
+			rs.subAllow = append(rs.subAllow, f)
+		} else {
+			rs.subDeny = append(rs.subDeny, f)
+		}
+	}
 }
 
 func safeValue(v string) bool {
@@ -178,19 +181,34 @@ func (rs *RuleSet) CanReceiveWide(cells string) bool {
 		if !ok {
 			continue
 		}
-		denied := false
-		for _, d := range rs.subDeny {
-			if topic.Covers(d, inter) {
-				denied = true
-				break
-			}
-		}
-		if !denied {
+		if rs.hasAllowedCell(inter) {
 			return true
 		}
 	}
 	return false
 }
+
+// Widen introduces at most two wildcard levels. Prune entire denied
+// subtrees and stop as soon as one concrete geohash survives every DENY.
+func (rs *RuleSet) hasAllowedCell(area string) bool {
+	for _, d := range rs.subDeny {
+		if topic.Covers(d, area) {
+			return false
+		}
+	}
+	before, after, wild := strings.Cut(area, "+")
+	if !wild {
+		return true
+	}
+	for _, ch := range geohashAlphabet {
+		if rs.hasAllowedCell(before + string(ch) + after) {
+			return true
+		}
+	}
+	return false
+}
+
+const geohashAlphabet = "0123456789bcdefghjkmnpqrstuvwxyz"
 
 // intersectFixed returns the intersection of rule filter a with a fixed-length
 // filter cells (which contains only literals and '+', never '#').
@@ -211,6 +229,9 @@ func intersectFixed(a, cells string) (string, bool) {
 		case al == "+":
 			out[i] = cl
 		case cl == "+":
+			if len(al) != 1 || !strings.Contains(geohashAlphabet, al) {
+				return "", false
+			}
 			out[i] = al
 		case al == cl:
 			out[i] = al

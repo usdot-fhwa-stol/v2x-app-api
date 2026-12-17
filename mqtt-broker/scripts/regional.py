@@ -462,7 +462,7 @@ def after_restart(cfg, tim):
         end_session(cfg, "reg-restart-car", "5")
 
 
-def main():
+def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--broker-host", default=env("BROKER_HOST", "localhost"))
     p.add_argument("--broker-port", type=int, default=int(env("BROKER_PORT", "1883")))
@@ -482,6 +482,11 @@ def main():
         if v not in VERSIONS:
             p.error(f"--versions: unknown MQTT version {v}")
 
+    return args, versions
+
+
+def main():
+    args, versions = parse_args()
     admin = Admin(args.api_url, args.admin_user, args.admin_pass)
     tim, bsm = sample("TIM_MF"), sample("BSM_MF")
     cfg = {"host": args.broker_host, "port": args.broker_port, "tls_port": args.tls_port, "ca_file": args.ca_file}

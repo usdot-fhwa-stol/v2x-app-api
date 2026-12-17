@@ -15,7 +15,7 @@ source "$(dirname "$0")/lib.sh"
 section "Regional wide-area publishing (regional.py $*)"
 ensure_network
 tls=(--ca-file /certs/ca.pem)
-if [ -z "$(broker_env MQTT_BROKER_TLS_CERT_FILE)" ]; then
+if [[ -z "$(broker_env MQTT_BROKER_TLS_CERT_FILE)" ]]; then
     echo "  The broker has no TLS certificate: skipping the TLS checks"
     tls=(--no-tls)
 fi

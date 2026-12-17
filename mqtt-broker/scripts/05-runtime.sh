@@ -53,7 +53,7 @@ sleep 2
 # mosquitto_sub reconnects by itself, so look for a new connection (new source port)
 api GET /clients/test-obu-live
 after=$(grep -o '"remoteAddress":"[^"]*"' <<<"$HTTP_BODY")
-if [ -n "$before" ] && [ -n "$after" ] && [ "$before" != "$after" ]; then
+if [[ -n "$before" ]] && [[ -n "$after" ]] && [[ "$before" != "$after" ]]; then
     pass "client was disconnected (and mosquitto_sub reconnected: $before -> $after)"
 else
     fail "client was disconnected" "remote address before: $before, after: $after"
@@ -74,7 +74,7 @@ api POST /users "{\"username\": \"$OBU_USER\", \"enabled\": true, \"roles\": [\"
 expect_status "re-enable $OBU_USER (password kept)" 200
 wait_for_reload
 out=$(mqtt mosquitto_pub -u "$OBU_USER" -P "$OBU_PASS" -t "test/vehicles/$OBU_USER/x" -m x -V mqttv5)
-[ -z "$out" ] && pass "re-enabled user logs in with the same password" || fail "re-enabled user login" "$out"
+[[ -z "$out" ]] && pass "re-enabled user logs in with the same password" || fail "re-enabled user login" "$out"
 sub_stop test-live
 
 section "Reload"

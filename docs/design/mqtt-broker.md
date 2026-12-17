@@ -121,7 +121,7 @@ Checked in this order when a client connects:
   continuing to serve from its last immutable snapshot while Postgres is unreachable,
   database-backed revocations cannot propagate until Postgres recovers. For urgent
   revocation during a database outage, administrators disconnect the active client
-  directly via `DELETE /prd/v3/admin/broker/clients/{id}` (and stop new logins once
+  directly via `DELETE /prd/v3/admin/broker/client?clientId={encodedId}` (and stop new logins once
   Postgres is restored).
 
 ## Authorization
@@ -201,7 +201,7 @@ broker routes these itself (`internal/regional`):
   region is effectively authorized** for the client after applying all `DENY` rules
   (not merely that some `ALLOW` rule intersects the region while no single `DENY` rule
   covers the entire region). For example, if a client has both `ALLOW` and `DENY` on
-  cell A and no other permissions in region A–Z, delivery is denied. Both live and
+  cell A and no other permissions in region A–Z, delivery is denied. The check considers the union of DENY rules across all 32 possible children at each wildcard level. Both live and
   retained wide-area delivery paths must enforce this check and cover it in tests.
 
 Mochi only offered the subscriber hook for shared subscriptions and had no hook for
