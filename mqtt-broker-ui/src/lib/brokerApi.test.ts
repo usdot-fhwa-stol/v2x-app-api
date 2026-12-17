@@ -11,6 +11,11 @@ import {
 
 describe('broker URLs', () => {
 	it('encodes client ids and query values', () => {
+		expect(brokerBrowserUrl(['client'], { clientId: 'a/b c+?#' })).toBe(
+			'/api/broker/client?clientId=a%2Fb+c%2B%3F%23'
+		);
+		expect(isAllowedBrokerRequest('GET', ['client'])).toBe(true);
+		expect(isAllowedBrokerRequest('DELETE', ['client'])).toBe(true);
 		expect(brokerBrowserUrl(['clients', 'a/b c'], { limit: 5, username: '' })).toBe(
 			'/api/broker/clients/a%2Fb%20c?limit=5'
 		);

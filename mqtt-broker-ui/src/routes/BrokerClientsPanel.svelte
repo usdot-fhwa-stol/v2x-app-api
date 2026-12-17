@@ -95,7 +95,7 @@
 
 	async function openClient(clientId: string) {
 		try {
-			selected = await fetchJson<BrokerClient>(brokerBrowserUrl(['clients', clientId]));
+			selected = await fetchJson<BrokerClient>(brokerBrowserUrl(['client'], { clientId }));
 			messageText = '';
 		} catch (e) {
 			messageText = e instanceof Error ? e.message : 'Client request failed';
@@ -106,7 +106,7 @@
 		if (!confirm(`Disconnect ${clientId}? The session is discarded. The client can reconnect.`)) return;
 		busy = true;
 		try {
-			await fetchJson(brokerBrowserUrl(['clients', clientId]), { method: 'DELETE' });
+			await fetchJson(brokerBrowserUrl(['client'], { clientId }), { method: 'DELETE' });
 			if (selected?.clientId === clientId) selected = null;
 			await load();
 			messageText = `Disconnected ${clientId}.`;

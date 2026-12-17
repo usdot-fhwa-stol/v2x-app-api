@@ -373,6 +373,7 @@ export function formatCount(value: number): string {
 }
 
 const TOP_LEVEL = new Set([
+	'client',
 	'status',
 	'metrics',
 	'clients',

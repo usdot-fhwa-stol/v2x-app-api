@@ -39,5 +39,5 @@ npm run build
 Start with the `mqtt-broker-ui` profile:
 
 ```bash
-docker compose --profile mqtt-broker --profile mqtt-broker-ui up -d --build
+docker compose --profile postgres --profile v2x-app-api --profile mqtt-broker --profile mqtt-broker-ui up -d --build
 ```
