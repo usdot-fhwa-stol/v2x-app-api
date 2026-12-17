@@ -5,6 +5,7 @@ package tlsconf
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -23,7 +24,7 @@ type Reloader struct {
 	certFile, keyFile string
 	log               *slog.Logger
 	cert              atomic.Pointer[tls.Certificate]
-	modTime           time.Time
+	certHash, keyHash [sha256.Size]byte
 }
 
 // NewReloader loads the certificate and key, failing if they are unusable.
@@ -36,7 +37,19 @@ func NewReloader(certFile, keyFile string, log *slog.Logger) (*Reloader, error) 
 }
 
 func (r *Reloader) load() error {
-	cert, err := tls.LoadX509KeyPair(r.certFile, r.keyFile)
+	certPEM, err := os.ReadFile(r.certFile)
+	if err != nil {
+		return err
+	}
+	keyPEM, err := os.ReadFile(r.keyFile)
+	if err != nil {
+		return err
+	}
+	certHash, keyHash := sha256.Sum256(certPEM), sha256.Sum256(keyPEM)
+	if r.cert.Load() != nil && r.certHash == certHash && r.keyHash == keyHash {
+		return nil
+	}
+	cert, err := tls.X509KeyPair(certPEM, keyPEM)
 	if err != nil {
 		return fmt.Errorf("load TLS certificate: %w", err)
 	}
@@ -44,21 +57,11 @@ func (r *Reloader) load() error {
 		cert.Leaf, _ = x509.ParseCertificate(cert.Certificate[0])
 	}
 	r.cert.Store(&cert)
-	r.modTime = latestModTime(r.certFile, r.keyFile)
+	r.certHash, r.keyHash = certHash, keyHash
 	if cert.Leaf != nil {
 		r.log.Info("TLS certificate loaded", "subject", cert.Leaf.Subject.String(), "not_after", cert.Leaf.NotAfter)
 	}
 	return nil
-}
-
-func latestModTime(files ...string) time.Time {
-	var latest time.Time
-	for _, f := range files {
-		if st, err := os.Stat(f); err == nil && st.ModTime().After(latest) {
-			latest = st.ModTime()
-		}
-	}
-	return latest
 }
 
 // GetCertificate implements tls.Config.GetCertificate.
@@ -76,10 +79,9 @@ func (r *Reloader) Run(ctx context.Context, interval time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if latestModTime(r.certFile, r.keyFile).After(r.modTime) {
-				if err := r.load(); err != nil {
-					r.log.Error("TLS certificate changed but can't be loaded; keeping the old one", "error", err)
-				}
+
+			if err := r.load(); err != nil {
+				r.log.Error("TLS certificate changed but can't be loaded; keeping the old one", "error", err)
 			}
 		}
 	}
