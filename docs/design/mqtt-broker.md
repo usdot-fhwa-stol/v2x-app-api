@@ -205,13 +205,13 @@ broker routes these itself (`internal/regional`):
   retained wide-area delivery paths must enforce this check and cover it in tests.
 
 Mochi only offered the subscriber hook for shared subscriptions and had no hook for
-retained messages on subscribe, so the broker consumes the patched Mochi v2.7.9 fork at
-[usdot-fhwa-stol/server](https://github.com/usdot-fhwa-stol/server) (pinned via
-`mqtt-broker/go.mod`'s `replace` directive to an immutable release tag such as
-`v2.7.9-v2x.1`). Patches are kept minimal (session ownership, routing/retained hooks,
-QoS queue cleanup, and a data race fix) and maintained by the `v2x-app-api`
-maintainers, who track upstream Mochi security releases and cherry-pick fixes until
-equivalent hooks land upstream and the fork override can be dropped.
+retained messages on subscribe, so the broker imports the patched Mochi v2.7.9 fork at
+[usdot-fhwa-stol/server](https://github.com/usdot-fhwa-stol/server) directly as
+`github.com/usdot-fhwa-stol/server/v2` (pinned in `mqtt-broker/go.mod` to an immutable
+release tag such as `v2.7.9-v2x.2`). Patches are kept minimal (session ownership,
+routing/retained hooks, QoS queue cleanup, and a data race fix) and maintained by the
+`v2x-app-api` maintainers, who track upstream Mochi security releases and cherry-pick
+fixes until equivalent hooks land upstream and the fork can be dropped.
 
 ## J2735 message freshness
 
