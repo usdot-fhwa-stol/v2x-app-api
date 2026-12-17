@@ -509,10 +509,6 @@ func WriteUTF8(b *Buffer, value string) {
 }
 
 func ReadCharacters(b *Buffer, length, width int64, alphabet string, numbered bool) string {
-	if length < 0 || length > maxBytes || width != 0 && !b.canRead(length*width) {
-		b.c.Fail(ErrLimit, "character count")
-		return ""
-	}
 	if !reserveCharacters(b, length, width) {
 		return ""
 	}
@@ -652,6 +648,10 @@ func EnumIndex(c *Context, value int64, values ...int64) int64 {
 }
 
 func reserveCharacters(b *Buffer, length, width int64) bool {
+	if length < 0 || length > maxBytes || width != 0 && !b.canRead(length*width) {
+		b.c.Fail(ErrLimit, "character count")
+		return false
+	}
 	if width == 0 {
 		if length > int64(maxBytes-b.c.expanded) {
 			b.c.Fail(ErrLimit, "aggregate zero-width character count")
