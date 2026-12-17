@@ -121,7 +121,7 @@ Checked in this order when a client connects:
   continuing to serve from its last immutable snapshot while Postgres is unreachable,
   database-backed revocations cannot propagate until Postgres recovers. For urgent
   revocation during a database outage, administrators disconnect the active client
-  directly via `DELETE /prd/v3/admin/broker/clients/{id}` (and stop new logins once
+  directly via `DELETE /prd/v3/admin/broker/client?clientId={encodedId}` (and stop new logins once
   Postgres is restored).
 
 ## Authorization

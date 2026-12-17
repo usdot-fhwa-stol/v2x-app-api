@@ -6591,6 +6591,95 @@
         ]
       }
     },
+    "/prd/v3/admin/broker/client": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Look up a client by exact MQTT ID",
+        "operationId": "clientById",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn't answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Disconnect a client by exact MQTT ID",
+        "operationId": "disconnectById",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v3/admin/broker/clients/{clientId}": {
       "get": {
         "tags": [

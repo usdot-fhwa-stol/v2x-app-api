@@ -89,11 +89,11 @@ public class BrokerRuntimeClient {
     }
 
     public BrokerClient client(String clientId) {
-        return get(uri("/api/v1/clients/{id}", Map.of(), clientId), BrokerClient.class);
+        return get(uri("/api/v1/client", Map.of("clientId", clientId)), BrokerClient.class);
     }
 
     public void disconnect(String clientId) {
-        call(uri("/api/v1/clients/{id}", Map.of(), clientId),
+        call(uri("/api/v1/client", Map.of("clientId", clientId)),
                 u -> restClient.delete().uri(u).headers(this::auth).retrieve().toBodilessEntity());
     }
 
@@ -128,14 +128,13 @@ public class BrokerRuntimeClient {
     }
 
     /**
-     * Builds the URI with every path variable and query value strictly encoded,
+     * Builds the URI with every query value strictly encoded,
      * so topic filters keep their '+', '#' and '/'.
      */
-    private URI uri(String path, Map<String, Object> query, Object... pathVars) {
+    private URI uri(String path, Map<String, Object> query) {
         UriComponentsBuilder b = UriComponentsBuilder.fromUriString(properties.getAdminUrl()).path(path);
-        Object[] values = new Object[pathVars.length + query.size()];
-        System.arraycopy(pathVars, 0, values, 0, pathVars.length);
-        int i = pathVars.length;
+        Object[] values = new Object[query.size()];
+        int i = 0;
         for (Map.Entry<String, Object> e : query.entrySet()) {
             b.queryParam(e.getKey(), "{q" + i + "}");
             values[i++] = e.getValue();

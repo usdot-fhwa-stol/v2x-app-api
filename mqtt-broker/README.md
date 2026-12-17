@@ -26,7 +26,11 @@ With Docker Compose, from the repository root:
 docker compose --profile postgres --profile mqtt-broker --profile v2x-app-api up -d --build
 ```
 
-The broker listens on 1883 (MQTT) and, when a server certificate is set, 8883
+For TLS-only Compose deployments, configure the server certificate and key and set
+`MQTT_BROKER_TCP_ADDRESS=` in `.env`. The published TCP port then has no listener.
+TLS rotation compares both files by content and keeps the last usable pair on errors.
+
+By default the broker listens on 1883 (MQTT) and, when a server certificate is set, 8883
 (MQTT over TLS). Port 8081 serves health checks, Prometheus metrics and the
 internal admin API; it is not published outside the compose network.
 
@@ -219,3 +223,9 @@ and `rogue`, each a `.pem` and `.key`). Settings such as `API_URL`, `ADMIN_USER`
 The broker needs Go 1.26. Its dependencies are permissively licensed: Mochi MQTT (MIT),
 pgx (MIT), Prometheus client_golang (Apache-2.0), golang.org/x/crypto (BSD-3-Clause) and
 Pebble (BSD-3-Clause).
+### MQTT client IDs
+
+For exact client lookup and disconnect, use GET or DELETE on
+`/prd/v3/admin/broker/client?clientId={encodedId}`. URL-encode the entire ID
+as a query value so slashes, spaces and plus signs survive routing.
+The original path endpoints remain available for simple IDs.

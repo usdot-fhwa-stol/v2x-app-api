@@ -110,6 +110,23 @@ func Build(rows Rows, fileCAs []*x509.Certificate, version uint64, log *slog.Log
 		RoleRules: make(map[string][]acl.Rule, len(rows.Roles)),
 	}
 
+	roleNames := s.buildRoles(rows, log)
+	byID := s.buildUsers(rows, roleNames)
+	s.attachCertificates(rows, byID, log)
+	s.buildTrust(rows, fileCAs, log)
+
+	policies := make([]retention.Policy, 0, len(rows.Policies))
+	for _, p := range rows.Policies {
+		if !topic.ValidFilter(p.TopicFilter) || p.TTLSeconds <= 0 {
+			log.Warn("skipping invalid retained message policy", "filter", p.TopicFilter)
+			continue
+		}
+		policies = append(policies, retention.Policy{Filter: p.TopicFilter, TTL: time.Duration(p.TTLSeconds) * time.Second})
+	}
+	s.Retention = retention.NewPolicies(policies)
+	return s
+}
+func (s *Snapshot) buildRoles(rows Rows, log *slog.Logger) map[int64]string {
 	roleNames := make(map[int64]string, len(rows.Roles))
 	for _, r := range rows.Roles {
 		roleNames[r.ID] = r.Name
@@ -136,6 +153,9 @@ func Build(rows Rows, fileCAs []*x509.Certificate, version uint64, log *slog.Log
 		})
 	}
 
+	return roleNames
+}
+func (s *Snapshot) buildUsers(rows Rows, roleNames map[int64]string) map[int64]*User {
 	byID := make(map[int64]*User, len(rows.Users))
 	for _, u := range rows.Users {
 		user := &User{ID: u.ID, Username: u.Username, PasswordHash: u.PasswordHash, Enabled: u.Enabled}
@@ -150,6 +170,9 @@ func Build(rows Rows, fileCAs []*x509.Certificate, version uint64, log *slog.Log
 		user.Roles = append(user.Roles, name)
 	}
 
+	return byID
+}
+func (s *Snapshot) attachCertificates(rows Rows, byID map[int64]*User, log *slog.Logger) {
 	certsByUser := make(map[int64][]string)
 	for _, c := range rows.Certs {
 		user := byID[c.UserID]
@@ -182,6 +205,8 @@ func Build(rows Rows, fileCAs []*x509.Certificate, version uint64, log *slog.Log
 		user.CredentialTag = hex.EncodeToString(h.Sum(nil))
 	}
 
+}
+func (s *Snapshot) buildTrust(rows Rows, fileCAs []*x509.Certificate, log *slog.Logger) {
 	pool := x509.NewCertPool()
 	caFingerprints := make(map[[32]byte]struct{})
 	for _, ca := range fileCAs {
@@ -206,16 +231,6 @@ func Build(rows Rows, fileCAs []*x509.Certificate, version uint64, log *slog.Log
 		s.TrustedCAFingerprints = caFingerprints
 	}
 
-	policies := make([]retention.Policy, 0, len(rows.Policies))
-	for _, p := range rows.Policies {
-		if !topic.ValidFilter(p.TopicFilter) || p.TTLSeconds <= 0 {
-			log.Warn("skipping invalid retained message policy", "filter", p.TopicFilter)
-			continue
-		}
-		policies = append(policies, retention.Policy{Filter: p.TopicFilter, TTL: time.Duration(p.TTLSeconds) * time.Second})
-	}
-	s.Retention = retention.NewPolicies(policies)
-	return s
 }
 
 // ParseCertificates returns every certificate in PEM data.
