@@ -146,3 +146,20 @@ func TestCanReceiveWide(t *testing.T) {
 		}
 	}
 }
+
+func TestWideDenyUnion(t *testing.T) {
+	const prefix = "R/d/n/h/1/d/p/"
+	for _, suffix := range []string{"/TIM", "/+/TIM"} {
+		area := prefix + "+" + suffix
+		rules := []Rule{{Filter: area, Action: Subscribe, Allow: true}}
+		for _, ch := range geohashAlphabet {
+			rules = append(rules, Rule{Filter: prefix + string(ch) + suffix, Action: Subscribe})
+		}
+		if Compile(rules, "u", "c").CanReceiveWide(area) {
+			t.Errorf("all cells denied in %s", area)
+		}
+		if !Compile(rules[:len(rules)-1], "u", "c").CanReceiveWide(area) {
+			t.Errorf("one subtree remains in %s", area)
+		}
+	}
+}

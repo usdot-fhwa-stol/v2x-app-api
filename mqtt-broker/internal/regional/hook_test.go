@@ -188,7 +188,7 @@ func (c *testClient) expect(want ...string) {
 	}
 }
 
-func publish(t *testing.T, s *mqtt.Server, topic string, payload string, retain bool) {
+func publish(t *testing.T, s *mqtt.Server, topic, payload string, retain bool) {
 	t.Helper()
 	if err := s.Publish(topic, []byte(payload), retain, 0); err != nil {
 		t.Fatal(err)
