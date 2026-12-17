@@ -67,6 +67,18 @@ public class BrokerRuntimeRestController {
         return runtimeClient.clients(username, limit);
     }
 
+    @GetMapping("/client")
+    @Operation(summary = "Look up a client by exact MQTT ID", security = @SecurityRequirement(name = "BearerAuth"))
+    public BrokerClient clientById(@RequestParam("clientId") String clientId) {
+        return client(clientId);
+    }
+
+    @DeleteMapping("/client")
+    @Operation(summary = "Disconnect a client by exact MQTT ID", security = @SecurityRequirement(name = "BearerAuth"))
+    public ResponseEntity<Void> disconnectById(@RequestParam("clientId") String clientId) {
+        return disconnect(clientId);
+    }
+
     @GetMapping("/clients/{clientId}")
     @Operation(summary = "Get a broker client", description = "Includes the client's subscriptions", security = @SecurityRequirement(name = "BearerAuth"))
     @ApiResponse(responseCode = "404", description = "Client not found")
