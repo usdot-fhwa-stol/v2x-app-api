@@ -31,11 +31,7 @@ func TestRejectedPublishDisconnects(t *testing.T) {
 		t.Fatal("subscriber missed initial publish")
 	}
 
-	h := NewHook(s, Limits{"BSM": 2 * time.Second}, nil)
-	h.now = func() time.Time { return time.Date(2026, 1, 1, 0, 1, 3, 0, time.UTC) }
-	if err := s.AddHook(h, nil); err != nil {
-		t.Fatal(err)
-	}
+	installAgeLimit(t, s)
 
 	for _, tc := range []rejectionCase{
 		{"stale", sample(t, "BSM"), 0x83, "J2735 message age 3.701s exceeds 2s limit"},
@@ -260,4 +256,14 @@ func TestWillFreshnessAtDispatch(t *testing.T) {
 	if !h.CheckWill(cl, w) {
 		t.Fatal("retained clear rejected")
 	}
+}
+
+func installAgeLimit(t *testing.T, s *mqtt.Server) {
+	t.Helper()
+	h := NewHook(s, Limits{"BSM": 2 * time.Second}, nil)
+	h.now = func() time.Time { return time.Date(2026, 1, 1, 0, 1, 3, 0, time.UTC) }
+	if err := s.AddHook(h, nil); err != nil {
+		t.Fatal(err)
+	}
+
 }

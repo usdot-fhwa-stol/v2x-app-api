@@ -40,11 +40,12 @@ type Options struct {
 	// CertRequiredListeners are listener IDs on which clients must log in with
 	// a certificate.
 	CertRequiredListeners map[string]bool
+	// CheckWill validates a Will at each dispatch attempt.
+	CheckWill func(*mqtt.Client, mqtt.Will) bool
 	// WideArea turns a wide-area topic name into the filter of the cells it
 	// covers (see regional.Layout.Widen). Deliveries on such topics are
 	// checked with acl.RuleSet.CanReceiveWide. Nil means no topic is wide-area.
-	CheckWill func(*mqtt.Client, mqtt.Will) bool
-	WideArea  func(topic string) (cells string, ok bool)
+	WideArea func(topic string) (cells string, ok bool)
 }
 
 // Metrics receives authentication and authorization events.
