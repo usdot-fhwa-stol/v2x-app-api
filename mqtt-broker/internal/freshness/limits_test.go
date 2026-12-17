@@ -73,6 +73,14 @@ func TestAgeAtPublish(t *testing.T) {
 			}
 		}
 	}
+}
+func TestInvalidPublishes(t *testing.T) {
+	limits, err := ParseLimits(" bsm=2s, TIM=1h, SPAT=5s ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := sample(t, "BSM")
+	sent := time.Date(2026, 12, 31, 23, 59, 59, 299000000, time.UTC)
 	if err := limits.Check("v1/g32/d/q/c/19", data, sent); !errors.Is(err, ErrTypeMismatch) || !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "expects SPAT, frame is BSM (id=20)") {
 		t.Errorf("topic and frame type mismatch: got %v", err)
 	}

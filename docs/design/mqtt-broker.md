@@ -224,7 +224,7 @@ malformed J2735 publishes before delivery (`internal/freshness`):
   deserialization.
 - **Enforcement and disconnect.** Publishes exceeding the configured age limit or
   failing envelope/clock validation are rejected with granular reason codes and
-  disconnect the offending publisher.
+  disconnect the offending publisher. Will messages are checked at disconnect and again at delayed dispatch before retention or delivery.
 - **Observability.** Rejection counters are exported via Prometheus (`mqtt_broker_*`)
   and recent rejection history is served through the internal admin API and surfaced
   by `v2x-app-api` under `/prd/v3/admin/broker/rejections`.

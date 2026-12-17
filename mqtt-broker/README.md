@@ -156,11 +156,15 @@ start time, a TIM validity period and the provider's routing time do not establi
 generation time. Keep the broker and sender clocks synchronized. This check
 does not protect against forged timestamps or reject future dates.
 
+Wills are checked when issued and again before delayed dispatch. Stale or
+malformed Wills are discarded and recorded before retention or delivery.
+An empty retained clear remains valid. Regional Will topics are validated at CONNECT.
+
 At every QoS level, the broker disconnects publishers of rejected messages
 without acknowledging, routing or retaining the publish. Existing retained
 messages stay intact. MQTT 5 clients receive DISCONNECT with reason code
 `0x83` (J2735 message age exceeded limit) or `0x99` (Invalid J2735 ASN.1 payload)
-for a malformed frame, invalid clock encoding or topic/type mismatch.
+for a malformed frame, invalid clock encoding or `0x90` for a topic/type mismatch.
 For MQTT 3.x, the broker closes the connection without sending a packet.
 WARN logs include the client, topic and error without the payload.
 

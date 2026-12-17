@@ -43,7 +43,8 @@ type Options struct {
 	// WideArea turns a wide-area topic name into the filter of the cells it
 	// covers (see regional.Layout.Widen). Deliveries on such topics are
 	// checked with acl.RuleSet.CanReceiveWide. Nil means no topic is wide-area.
-	WideArea func(topic string) (cells string, ok bool)
+	CheckWill func(*mqtt.Client, mqtt.Will) bool
+	WideArea  func(topic string) (cells string, ok bool)
 }
 
 // Metrics receives authentication and authorization events.
@@ -96,6 +97,7 @@ type Session struct {
 	certRootCA      [32]byte
 	hasCertRootCA   bool
 	certNotAfter    time.Time
+	pendingWill     atomic.Pointer[mqtt.Will]
 	timerMu         sync.Mutex
 	certExpiryTimer *time.Timer
 	rules           atomic.Pointer[compiledRules]
@@ -151,7 +153,7 @@ func (h *Hook) ID() string { return "v2x-auth" }
 // Provides implements mqtt.Hook.
 func (h *Hook) Provides(b byte) bool {
 	switch b {
-	case mqtt.OnConnectAuthenticate, mqtt.OnACLCheck, mqtt.OnDisconnect, mqtt.OnClientExpired:
+	case mqtt.OnWill, mqtt.OnConnectAuthenticate, mqtt.OnACLCheck, mqtt.OnDisconnect, mqtt.OnClientExpired:
 		return true
 	}
 	return false
@@ -370,7 +372,7 @@ func (h *Hook) OnACLCheck(cl *mqtt.Client, topicName string, write bool) bool {
 	}
 	rs := h.rules(s, snap)
 	if write {
-		if rs.CanPublish(topicName) {
+		if rs.CanPublish(topicName) && h.willAllowed(cl, s, topicName) {
 			return true
 		}
 		h.metrics.ACLDenied("publish")
@@ -539,4 +541,21 @@ func (h *Hook) revoked(cur *snapshot.Snapshot, s *Session) bool {
 		revoked = true
 	}
 	return revoked
+}
+
+// OnWill precedes the write ACL check. Mochi repeats that check at delayed
+// dispatch without calling OnPublish or OnWill again. Keep the Will with
+// this connection so a later connection using the same ID cannot inherit it.
+func (h *Hook) OnWill(cl *mqtt.Client, w mqtt.Will) (mqtt.Will, error) {
+	if h.opts.CheckWill != nil {
+		if s := h.session(cl, h.snapshot()); s != nil {
+			s.pendingWill.Store(&w)
+		}
+	}
+	return w, nil
+}
+
+func (h *Hook) willAllowed(cl *mqtt.Client, s *Session, topic string) bool {
+	w := s.pendingWill.Load()
+	return w == nil || w.TopicName != topic || h.opts.CheckWill(cl, *w)
 }
