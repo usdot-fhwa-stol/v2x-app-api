@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mochi-mqtt/server/v2/packets"
+	"github.com/usdot-fhwa-stol/server/v2/packets"
 )
 
 func TestMostSpecificPolicyWins(t *testing.T) {
