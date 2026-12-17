@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import Sparkline from './Sparkline.svelte';
+	import MetricChart from './MetricChart.svelte';
 	import {
 		BROKER_POLL_MS,
 		brokerBrowserUrl,
@@ -169,17 +169,17 @@
 			{#each gaugeKeys as key (key)}
 				<div class="rounded border border-gray-200 bg-white p-3">
 					<p class="text-xs text-gray-500">{gaugeLabels[key]}</p>
-					<p class="font-medium">{status[key]}</p>
-					<Sparkline points={gauges[key] ?? []} label={gaugeLabels[key]} />
+					<p class="text-xl font-semibold">{status[key]}</p>
+					<MetricChart kind="stat" series={[{ name: gaugeLabels[key], values: gauges[key] ?? [] }]} label={gaugeLabels[key]} />
 				</div>
 			{/each}
 			{#each rateKeys as key (key)}
 				<div class="rounded border border-gray-200 bg-white p-3">
 					<p class="text-xs text-gray-500">{rateLabels[key]}</p>
-					<p class="font-medium">
+					<p class="text-xl font-semibold">
 						{rates[key]?.length ? formatCount(rates[key][rates[key].length - 1]) : '—'}
 					</p>
-					<Sparkline points={rates[key] ?? []} label={rateLabels[key]} />
+					<MetricChart kind="stat" series={[{ name: rateLabels[key], values: rates[key] ?? [] }]} label={rateLabels[key]} />
 				</div>
 			{/each}
 		</div>

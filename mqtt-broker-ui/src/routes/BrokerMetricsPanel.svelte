@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import Sparkline from './Sparkline.svelte';
+	import MetricChart from './MetricChart.svelte';
 	import {
 		BROKER_POLL_MS,
 		METRIC_HELP,
@@ -15,12 +15,18 @@
 		type BrokerMetrics,
 		type RejectionSummary
 	} from '$lib/brokerApi';
+	import { plotKind, type ChartKind, type PlotSeries } from '$lib/metricPlot';
 
 	let { fetchJson }: { fetchJson: BrokerFetch } = $props();
 
 	type Row = { labels: string; value: number; history: number[] };
 
-	let groups = $state<{ name: string; help: string; rows: Row[] }[]>([]);
+	function nextHistory(existing: number[] | undefined, nextPoint: number | null, reset: boolean): number[] {
+		if (nextPoint == null) return reset ? [] : (existing ?? []);
+		return pushHistory(existing ?? [], nextPoint, false);
+	}
+
+	let groups = $state<{ name: string; help: string; kind: ChartKind; series: PlotSeries[] }[]>([]);
 	let rejections = $state<RejectionSummary>(summarizeRejections([]));
 	let messageText = $state('');
 	let previous: Record<string, { value: number; at: number }> = {};
@@ -40,15 +46,13 @@
 				const rate = counterRate(reset ? undefined : prior?.value, reset ? undefined : prior?.at, sample.value, at);
 				previous[key] = { value: sample.value, at };
 				const rows = byName[sample.name] ?? [];
-				const existing = groups.find((group) => group.name === sample.name)?.rows.find((row) => row.labels === labels);
+				const seriesName = labels || 'total';
+				const existing = groups
+					.find((group) => group.name === sample.name)
+					?.series.find((item) => item.name === seriesName);
 				const isCounter = sample.name.endsWith('_total');
 				const nextPoint = isCounter ? rate : sample.value;
-				const history =
-					nextPoint == null
-						? reset
-							? []
-							: (existing?.history ?? [])
-						: pushHistory(existing?.history ?? [], nextPoint, false);
+				const history = nextHistory(existing?.values, nextPoint, reset);
 				rows.push({ labels, value: sample.value, history });
 				byName[sample.name] = rows;
 			}
@@ -57,7 +61,12 @@
 				.map(([name, rows]) => ({
 					name,
 					help: METRIC_HELP[name] ?? '',
-					rows
+					kind: plotKind(name),
+					series: rows.map((row) => ({
+						name: row.labels || 'total',
+						values: row.history,
+						total: row.value
+					}))
 				}));
 			messageText = '';
 		} catch (e) {
@@ -77,7 +86,7 @@
 <section class="space-y-4">
 	<p class="text-sm text-gray-600">
 		Live <code>mqtt_broker_</code> samples from the admin metrics endpoint. Rates are for this browser tab.
-		A broker restart starts the series over.
+		Each chart starts at zero. A broker restart starts the series over.
 	</p>
 	{#if messageText}
 		<p class="text-sm" role="status">{messageText}</p>
@@ -179,22 +188,12 @@
 				{#if group.help}
 					<p class="text-xs text-gray-500">{group.help}</p>
 				{/if}
-				<ul class="mt-2 space-y-2">
-					{#each group.rows as row (`${group.name}:${row.labels}`)}
-						<li>
-							<div class="flex items-baseline justify-between gap-2 text-sm">
-								<span class="text-gray-600">{row.labels || 'total'}</span>
-								<span class="font-medium">
-									{formatCount(row.value)}
-									{#if group.name.endsWith('_total') && row.history.length}
-										<span class="font-normal text-gray-500"> · {formatCount(row.history[row.history.length - 1])}/s</span>
-									{/if}
-								</span>
-							</div>
-							<Sparkline points={row.history} label={`${group.name} ${row.labels}`} />
-						</li>
-					{/each}
-				</ul>
+				<MetricChart
+					kind={group.kind}
+					series={group.series}
+					label={group.name}
+					rate={group.name.endsWith('_total')}
+				/>
 			</article>
 		{/each}
 	</div>
