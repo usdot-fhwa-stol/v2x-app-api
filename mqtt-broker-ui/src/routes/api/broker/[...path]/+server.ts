@@ -2,12 +2,16 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { isAllowedBrokerRequest } from '$lib/brokerApi';
 import { forwardBrokerRequest } from '$lib/server/brokerProxy';
+import { deleteSession, getSession, SESSION_COOKIE } from '$lib/server/sessionStore';
 
 const MAX_BODY_CHARS = 1_000_000;
 
-async function handle({ request, params, url }: Parameters<RequestHandler>[0]) {
-	const authorization = request.headers.get('Authorization');
-	if (!authorization) throw error(401, 'Authorization header is required');
+async function handle({ request, params, url, cookies }: Parameters<RequestHandler>[0]) {
+	const sessionId = cookies.get(SESSION_COOKIE);
+	const session = getSession(sessionId);
+	if (!session) {
+		throw error(401, 'Authentication required');
+	}
 
 	const segments = (params.path ?? '').split('/').filter((segment) => segment.length > 0);
 	if (!isAllowedBrokerRequest(request.method, segments)) {
@@ -21,13 +25,18 @@ async function handle({ request, params, url }: Parameters<RequestHandler>[0]) {
 	}
 
 	const result = await forwardBrokerRequest(
-		authorization,
+		session.accessToken,
 		request.method,
 		segments,
 		url.search,
 		body,
 		request.headers.get('Content-Type')
 	);
+
+	if (result.status === 401) {
+		deleteSession(sessionId);
+		cookies.delete(SESSION_COOKIE, { path: '/' });
+	}
 
 	if (result.body.length === 0 && result.status >= 200 && result.status < 300) {
 		return json({ ok: true });

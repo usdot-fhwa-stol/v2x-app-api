@@ -4,26 +4,15 @@ import { validateApiBaseUrl } from '$lib/auth';
 
 export type BrokerUiConfig = {
 	apiBaseUrl: string;
-	username: string;
-	password: string;
+	cookieSecureOverride: boolean | null;
 };
 
 /**
  * Read upstream v2x-app-api settings from private server environment variables.
- * Required: V2X_API_USERNAME, V2X_API_PASSWORD
  * Optional: V2X_API_BASE_URL (defaults to http://v2x-app-api:8080)
+ * Optional: COOKIE_SECURE ('true' or 'false'; auto-detected from request protocol when unset)
  */
 export function getBrokerUiConfig(): BrokerUiConfig {
-	const username = env.V2X_API_USERNAME?.trim() ?? '';
-	const password = env.V2X_API_PASSWORD?.trim() ?? '';
-
-	if (!username || !password) {
-		throw error(
-			500,
-			'Broker admin UI credentials are not configured. Set V2X_API_USERNAME and V2X_API_PASSWORD.'
-		);
-	}
-
 	let apiBaseUrl: string;
 	try {
 		apiBaseUrl = validateApiBaseUrl(env.V2X_API_BASE_URL);
@@ -36,5 +25,16 @@ export function getBrokerUiConfig(): BrokerUiConfig {
 		);
 	}
 
-	return { apiBaseUrl, username, password };
+	const rawSecure = env.COOKIE_SECURE?.trim().toLowerCase();
+	const cookieSecureOverride =
+		rawSecure === 'true' ? true : rawSecure === 'false' ? false : null;
+
+	return { apiBaseUrl, cookieSecureOverride };
+}
+
+export function shouldUseSecureCookie(url: URL, request: Request): boolean {
+	const { cookieSecureOverride } = getBrokerUiConfig();
+	if (cookieSecureOverride !== null) return cookieSecureOverride;
+	if (url.protocol === 'https:') return true;
+	return request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase() === 'https';
 }

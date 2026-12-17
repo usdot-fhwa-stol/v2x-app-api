@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { buildAuthUrl } from '$lib/auth';
+import { buildAuthUrl, parseTokenResponse, type ParsedToken } from '$lib/auth';
 import { brokerUpstreamUrl } from '$lib/brokerApi';
 import { getBrokerUiConfig } from '$lib/server/brokerConfig';
 import { upstreamFetch } from '$lib/server/upstreamFetch';
@@ -10,9 +10,9 @@ export type BrokerUpstreamResult = {
 	contentType: string | null;
 };
 
-/** POST upstream /auth/token with server-side env credentials and return parsed JSON. */
-export async function fetchUpstreamToken(): Promise<unknown> {
-	const { apiBaseUrl, username, password } = getBrokerUiConfig();
+/** Exchange an operator's Keycloak credentials at v2x-app-api /auth/token. */
+export async function authenticateOperator(username: string, password: string): Promise<ParsedToken> {
+	const { apiBaseUrl } = getBrokerUiConfig();
 	const payload = JSON.stringify({ username, password });
 
 	let response: Response;
@@ -32,17 +32,18 @@ export async function fetchUpstreamToken(): Promise<unknown> {
 
 	if (!response.ok) {
 		const text = await response.text();
-		throw error(response.status, `Auth failed: ${text}`);
+		throw error(response.status === 401 || response.status === 403 ? response.status : 401, text || 'Invalid credentials');
 	}
 
-	return response.json();
+	return parseTokenResponse(await response.json());
 }
 
 /**
- * Forward one allowlisted broker admin call to v2x-app-api. The caller validates the path.
+ * Forward one allowlisted broker admin call to v2x-app-api using the operator's
+ * server-side bearer token.
  */
 export async function forwardBrokerRequest(
-	authorization: string,
+	accessToken: string,
 	method: string,
 	segments: string[],
 	search: string,
@@ -52,7 +53,7 @@ export async function forwardBrokerRequest(
 	const { apiBaseUrl } = getBrokerUiConfig();
 	const url = brokerUpstreamUrl(apiBaseUrl, segments, search);
 	const headers: Record<string, string> = {
-		Authorization: authorization,
+		Authorization: `Bearer ${accessToken}`,
 		Accept: 'application/json, text/plain'
 	};
 	if (contentType && body) headers['Content-Type'] = contentType;

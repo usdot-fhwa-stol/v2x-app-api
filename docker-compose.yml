@@ -220,8 +220,7 @@ services:
     environment:
       PORT: 3000
       V2X_API_BASE_URL: ${V2X_API_BASE_URL:-http://v2x-app-api:8080}
-      V2X_API_USERNAME: ${V2X_API_USERNAME:-}
-      V2X_API_PASSWORD: ${V2X_API_PASSWORD:-}
+      COOKIE_SECURE: ${MQTT_BROKER_UI_COOKIE_SECURE:-}
     ports:
       - "${MQTT_BROKER_UI_PORT:-3000}:3000"
     logging:

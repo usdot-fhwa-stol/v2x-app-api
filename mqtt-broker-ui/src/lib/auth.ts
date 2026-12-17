@@ -3,9 +3,6 @@ export const DEFAULT_API_BASE = 'http://v2x-app-api:8080';
 /** Upstream token endpoint on v2x-app-api. */
 export const AUTH_PATH = '/auth/token';
 
-/** Same-origin browser endpoint for acquiring an access token via server-side credentials. */
-export const BROKER_BROWSER_TOKEN_PATH = '/api/token';
-
 /** Fallback access-token lifetime when the response omits expires_in. */
 export const DEFAULT_ACCESS_TOKEN_TTL_SECONDS = 300;
 
@@ -98,14 +95,4 @@ export function parseTokenResponse(data: unknown): ParsedToken {
 		expiresInSeconds,
 		refreshExpiresInSeconds: positiveInt(rec.refresh_expires_in)
 	};
-}
-
-/**
- * Delay before refreshing an access token (~15% early, capped at 60s) so API calls
- * never use an expired JWT.
- */
-export function tokenRefreshDelayMs(expiresInSeconds: number): number {
-	const ttl = Math.max(1, expiresInSeconds);
-	const skewSeconds = Math.min(60, Math.max(10, ttl * 0.15));
-	return Math.max(5_000, (ttl - skewSeconds) * 1000);
 }
