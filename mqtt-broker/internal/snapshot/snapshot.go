@@ -91,8 +91,12 @@ type Snapshot struct {
 	// ClientCAs verifies client certificates for common-name login; nil when
 	// no CA is configured.
 	ClientCAs *x509.CertPool
-	CACount   int
-	Retention *retention.Policies
+	// TrustedCAFingerprints tracks the SHA-256 fingerprints of all enabled
+	// trusted CAs (from file and database) so CA removal disconnects active
+	// CA-authenticated sessions on reload.
+	TrustedCAFingerprints map[[32]byte]struct{}
+	CACount               int
+	Retention             *retention.Policies
 }
 
 // Build turns database rows into a snapshot. fileCAs are CA certificates from
@@ -179,8 +183,10 @@ func Build(rows Rows, fileCAs []*x509.Certificate, version uint64, log *slog.Log
 	}
 
 	pool := x509.NewCertPool()
+	caFingerprints := make(map[[32]byte]struct{})
 	for _, ca := range fileCAs {
 		pool.AddCert(ca)
+		caFingerprints[sha256.Sum256(ca.Raw)] = struct{}{}
 		s.CACount++
 	}
 	for _, ca := range rows.CAs {
@@ -191,11 +197,13 @@ func Build(rows Rows, fileCAs []*x509.Certificate, version uint64, log *slog.Log
 		}
 		for _, c := range certs {
 			pool.AddCert(c)
+			caFingerprints[sha256.Sum256(c.Raw)] = struct{}{}
 			s.CACount++
 		}
 	}
 	if s.CACount > 0 {
 		s.ClientCAs = pool
+		s.TrustedCAFingerprints = caFingerprints
 	}
 
 	policies := make([]retention.Policy, 0, len(rows.Policies))
