@@ -26,7 +26,11 @@ With Docker Compose, from the repository root:
 docker compose --profile postgres --profile mqtt-broker --profile v2x-app-api up -d --build
 ```
 
-The broker listens on 1883 (MQTT) and, when a server certificate is set, 8883
+For TLS-only Compose deployments, configure the server certificate and key and set
+`MQTT_BROKER_TCP_ADDRESS=` in `.env`. The published TCP port then has no listener.
+TLS rotation compares both files by content and keeps the last usable pair on errors.
+
+By default the broker listens on 1883 (MQTT) and, when a server certificate is set, 8883
 (MQTT over TLS). Port 8081 serves health checks, Prometheus metrics and the
 internal admin API; it is not published outside the compose network.
 
