@@ -26,8 +26,12 @@ export function getBrokerUiConfig(): BrokerUiConfig {
 	}
 
 	const rawSecure = env.COOKIE_SECURE?.trim().toLowerCase();
-	const cookieSecureOverride =
-		rawSecure === 'true' ? true : rawSecure === 'false' ? false : null;
+	let cookieSecureOverride: boolean | null = null;
+	if (rawSecure === 'true') {
+		cookieSecureOverride = true;
+	} else if (rawSecure === 'false') {
+		cookieSecureOverride = false;
+	}
 
 	return { apiBaseUrl, cookieSecureOverride };
 }

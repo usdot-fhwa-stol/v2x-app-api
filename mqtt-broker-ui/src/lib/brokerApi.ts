@@ -222,13 +222,20 @@ export function brokerBrowserUrl(
 		}
 	}
 	const search = params.toString();
-	return `${BROKER_BROWSER_PREFIX}/${path}${search ? `?${search}` : ''}`;
+	const suffix = search ? `?${search}` : '';
+	return `${BROKER_BROWSER_PREFIX}/${path}${suffix}`;
 }
 
 export function brokerUpstreamUrl(baseUrl: string, segments: string[], search: string): string {
 	const path = segments.map((segment) => encodeURIComponent(segment)).join('/');
-	const base = baseUrl.replace(/\/+$/, '');
-	const query = search ? (search.startsWith('?') ? search : `?${search}`) : '';
+	let base = baseUrl;
+	while (base.endsWith('/')) {
+		base = base.slice(0, -1);
+	}
+	let query = '';
+	if (search) {
+		query = search.startsWith('?') ? search : `?${search}`;
+	}
 	return `${base}${BROKER_UPSTREAM_PREFIX}/${path}${query}`;
 }
 
@@ -252,6 +259,22 @@ export function pushHistory(points: number[], value: number, reset: boolean, lim
 	return next.length > limit ? next.slice(next.length - limit) : next;
 }
 
+function extractJsonErrorMessage(trimmed: string): string | null {
+	try {
+		const body = JSON.parse(trimmed) as unknown;
+		if (typeof body === 'string' && body.trim()) return body;
+		if (!body || typeof body !== 'object') return null;
+		const record = body as Record<string, unknown>;
+		for (const field of ['error', 'message', 'description'] as const) {
+			const val = record[field];
+			if (typeof val === 'string' && val.trim()) return val;
+		}
+	} catch {
+		// Plain text from the API, including IllegalArgumentException messages.
+	}
+	return null;
+}
+
 export function errorMessage(status: number, text: string): string {
 	if (status === 403) return 'This account cannot manage the broker.';
 	const trimmed = text.trim();
@@ -262,25 +285,13 @@ export function errorMessage(status: number, text: string): string {
 	if (/^<!doctype html|^<html/i.test(trimmed)) {
 		return `Upstream error (HTTP ${status})`;
 	}
-	try {
-		const body = JSON.parse(trimmed) as unknown;
-		if (typeof body === 'string' && body.trim()) return body;
-		if (body && typeof body === 'object') {
-			const record = body as Record<string, unknown>;
-			if (typeof record.error === 'string' && record.error.trim()) return record.error;
-			if (typeof record.message === 'string' && record.message.trim()) return record.message;
-			if (typeof record.description === 'string' && record.description.trim()) return record.description;
-		}
-	} catch {
-		// Plain text from the API, including IllegalArgumentException messages.
-	}
-	return trimmed;
+	return extractJsonErrorMessage(trimmed) ?? trimmed;
 }
 
 export function labelKey(labels: Record<string, string> | undefined): string {
 	if (!labels) return '';
 	return Object.keys(labels)
-		.sort()
+		.sort((a, b) => a.localeCompare(b))
 		.map((key) => `${key}=${labels[key]}`)
 		.join(', ');
 }
@@ -379,18 +390,24 @@ function safeSegment(segment: string): boolean {
 	return !/[\u0000-\u001f\u007f]/.test(segment);
 }
 
+const TWO_SEGMENT_KINDS: Record<string, string> = {
+	clients: 'client',
+	roles: 'role',
+	users: 'user',
+	'trusted-cas': 'ca'
+};
+
 function pathKind(segments: string[]): string | null {
 	if (segments.length === 0 || segments.some((segment) => !safeSegment(segment))) return null;
-	const [head, , third] = segments;
-	if (segments.length === 1 && TOP_LEVEL.has(head)) return head;
-	if (segments.length === 2 && head === 'clients') return 'client';
-	if (segments.length === 2 && head === 'roles') return 'role';
-	if (segments.length === 2 && head === 'users') return 'user';
-	if (segments.length === 2 && head === 'trusted-cas') return 'ca';
-	if (segments.length === 2 && head === 'retained-policies' && /^\d+$/.test(segments[1])) return 'policy';
-	if (segments.length === 3 && head === 'users' && third === 'password') return 'password';
-	if (segments.length === 3 && head === 'users' && third === 'certificates') return 'certificates';
-	if (segments.length === 4 && head === 'users' && third === 'certificates') return 'certificate';
+	const [head, second, third] = segments;
+	if (segments.length === 1) return TOP_LEVEL.has(head) ? head : null;
+	if (segments.length === 2) {
+		if (head === 'retained-policies') return /^\d+$/.test(second) ? 'policy' : null;
+		return TWO_SEGMENT_KINDS[head] ?? null;
+	}
+	if (head !== 'users') return null;
+	if (segments.length === 3 && (third === 'password' || third === 'certificates')) return third;
+	if (segments.length === 4 && third === 'certificates') return 'certificate';
 	return null;
 }
 

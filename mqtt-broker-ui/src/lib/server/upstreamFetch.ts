@@ -6,7 +6,7 @@ import tls from 'node:tls';
 import type { IncomingMessage, RequestOptions } from 'node:http';
 
 function normalizePem(pem: string): string {
-	return pem.replace(/\r\n/g, '\n').trim() + '\n';
+	return pem.replaceAll('\r\n', '\n').trim() + '\n';
 }
 
 function tryReadPem(path: string): string | null {

@@ -63,7 +63,7 @@ export async function forwardBrokerRequest(
 		response = await upstreamFetch(url, {
 			method,
 			headers,
-			body: body ? body : undefined
+			body: body || undefined
 		});
 	} catch (e) {
 		const message = e instanceof Error ? e.message : 'Upstream request failed';
