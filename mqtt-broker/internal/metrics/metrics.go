@@ -5,7 +5,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 
-	"github.com/mochi-mqtt/server/v2/system"
+	"github.com/usdot-fhwa-stol/server/v2/system"
 )
 
 const namespace = "mqtt_broker"
