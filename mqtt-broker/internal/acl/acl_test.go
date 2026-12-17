@@ -126,6 +126,19 @@ func TestCanReceiveWide(t *testing.T) {
 			{Filter: "R/#", Action: Subscribe, Allow: true},
 			{Filter: "R/d/n/h/1/d/p/x/y/#", Action: Subscribe, Allow: false},
 		}, true},
+		{"allow and deny same single cell", []Rule{
+			{Filter: "R/d/n/h/1/d/p/x/y/TIM", Action: Subscribe, Allow: true},
+			{Filter: "R/d/n/h/1/d/p/x/y/TIM", Action: Subscribe, Allow: false},
+		}, false},
+		{"allow single cell denied by parent wildcard", []Rule{
+			{Filter: "R/d/n/h/1/d/p/x/y/TIM", Action: Subscribe, Allow: true},
+			{Filter: "R/d/n/h/1/d/p/x/#", Action: Subscribe, Allow: false},
+		}, false},
+		{"two allowed cells with only one denied", []Rule{
+			{Filter: "R/d/n/h/1/d/p/x/y/TIM", Action: Subscribe, Allow: true},
+			{Filter: "R/d/n/h/1/d/p/z/y/TIM", Action: Subscribe, Allow: true},
+			{Filter: "R/d/n/h/1/d/p/x/#", Action: Subscribe, Allow: false},
+		}, true},
 	}
 	for _, c := range cases {
 		if got := Compile(c.rules, "u", "c").CanReceiveWide(area); got != c.want {
