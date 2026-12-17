@@ -123,7 +123,7 @@ function alignRows(rows: number[][], count: number): number[][] {
 	return rows.map((row) => {
 		if (row.length === count) return row;
 		if (row.length > count) return row.slice(row.length - count);
-		return Array<number>(count - row.length).fill(0).concat(row);
+		return new Array<number>(count - row.length).fill(0).concat(row);
 	});
 }
 
@@ -156,8 +156,7 @@ function closeToBaseline(line: string, x0: number, x1: number, baseline: number)
 function stepPoints(row: number[], x: (index: number) => number, y: (value: number) => number): Array<[number, number]> {
 	const points: Array<[number, number]> = [[x(0), y(row[0])]];
 	for (let i = 1; i < row.length; i++) {
-		points.push([x(i), y(row[i - 1])]);
-		points.push([x(i), y(row[i])]);
+		points.push([x(i), y(row[i - 1])], [x(i), y(row[i])]);
 	}
 	return points;
 }
@@ -299,7 +298,7 @@ function drawStack(rows: number[][], pollMs: number): DrawnChart | null {
 	const count = box.count;
 	const x = (index: number) => xAt(box, index, count);
 	const y = (value: number) => yAt(box, value);
-	const running = Array<number>(count).fill(0);
+	const running = new Array<number>(count).fill(0);
 	const paths: DrawnPath[] = [];
 	aligned.forEach((row, series) => {
 		const lower = running.slice();
