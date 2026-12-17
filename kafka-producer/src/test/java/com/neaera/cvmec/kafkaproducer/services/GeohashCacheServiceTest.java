@@ -19,6 +19,27 @@ class GeohashCacheServiceTest {
 
     private GeohashCacheService cache;
 
+    @Test
+    void overlappingMapsKeepSeparateKeysAndClearOnlyRemovedCells() {
+        RetainProperties props = new RetainProperties();
+        props.setMessageTypes(java.util.Set.of("TIM", "MAP"));
+        cache = new GeohashCacheService(props);
+        var a = new GeohashPayloadMessage("dqcjpsy", "0012aa", "MAP", null, 11L);
+        var b = new GeohashPayloadMessage("dqcjpsy", "0012aa", "MAP", null, 12L);
+        cache.updateCache(List.of(a, b));
+        assertEquals(2, cache.getByGeohash("dqcjpsy").size());
+        a.setHexPayload("0012bb");
+        cache.updateCache(List.of(a, b));
+        assertTrue(cache.drainPendingRetainedClears().isEmpty());
+        cache.updateCache(List.of(b));
+        var clears = cache.drainPendingRetainedClears();
+        assertEquals(1, clears.size());
+        var clear = GeoHashRoutedMsg.retainedClear(clears.get(0));
+        assertEquals(11L, clear.getMapDeploymentId());
+        assertEquals(Instant.EPOCH, clear.getExpiresAt());
+        assertEquals(12L, cache.getByGeohash("dqcjpsy").get(0).getMapDeploymentId());
+    }
+
     @BeforeEach
     void setUp() {
         cache = new GeohashCacheService(new RetainProperties());
@@ -216,6 +237,17 @@ class GeohashCacheServiceTest {
             assertEquals(1, due.size());
             cache.markSent(due.get(0));
         }
+    }
+
+    @Test
+    void evictionDropsRetainedKeysBeforeLateAcknowledgements() {
+        var rows = List.of(new GeohashPayloadMessage("dqcjq", "001f", "TIM", END));
+        cache.updateCache(rows);
+        GeoHashRoutedMsg old = cache.messagesDue().get(0);
+        assertEquals(1, cache.evictExpired(END));
+        cache.markSent(old);
+        cache.updateCache(rows);
+        assertEquals(1, cache.messagesDue().size());
     }
 
     @Test
