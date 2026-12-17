@@ -225,45 +225,15 @@ func TestSPATAndICARefinement(t *testing.T) {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	now := start.Add(10 * time.Minute)
 
-	encodeSPAT := func(outerMin, nameLen, interMin, interMillis int64) []byte {
-		c := new(rt.Context)
-		b := rt.NewWriter(c)
-		b.Write(0, 1) // SPAT ext
-		flags := int64(0)
-		if outerMin >= 0 {
-			flags |= 4
-		}
-		if nameLen > 0 {
-			flags |= 2
-		}
-		b.Write(flags, 3)
-		if outerMin >= 0 {
-			b.Write(outerMin, 20)
-		}
-		if nameLen > 0 {
-			b.Write(nameLen-1, 6)
-			for range nameLen {
-				b.Write('A', 7)
-			}
-		}
-		b.Write(0, 5) // 1 intersection
-		b.Write(0, 1) // IntersectionState ext
-		writeIntersectionClock(b, interMin, interMillis)
-		if err := c.Err(); err != nil {
-			t.Fatal(err)
-		}
-		return b.Bytes()
-	}
-
 	// Outer minute + intersection millis refines precision, with DescriptiveName present.
-	body := encodeSPAT(5, 3, -1, 12345)
+	body := encodeSPAT(t, 5, 3, -1, 12345)
 	got, err := Timestamp(&Frame{Id: 19, Body: body}, now)
 	if err != nil || !got.Equal(start.Add(5*time.Minute+12345*time.Millisecond)) {
 		t.Errorf("SPAT refined: got %v, %v", got, err)
 	}
 
 	// Mismatched intersection minute must not mix intersection millis with outer minute.
-	body = encodeSPAT(5, 0, 6, 100)
+	body = encodeSPAT(t, 5, 0, 6, 100)
 	got, err = Timestamp(&Frame{Id: 19, Body: body}, now)
 	if err != nil || !got.Equal(start.Add(6*time.Minute-time.Nanosecond)) {
 		t.Errorf("SPAT mismatched minute: got %v, %v", got, err)
@@ -361,4 +331,34 @@ func TestOptionalMinutePrefixes(t *testing.T) {
 			t.Errorf("id %d absent clock: %v %v", id, got, err)
 		}
 	}
+}
+
+func encodeSPAT(t *testing.T, outerMin, nameLen, interMin, interMillis int64) []byte {
+	c := new(rt.Context)
+	b := rt.NewWriter(c)
+	b.Write(0, 1) // SPAT ext
+	flags := int64(0)
+	if outerMin >= 0 {
+		flags |= 4
+	}
+	if nameLen > 0 {
+		flags |= 2
+	}
+	b.Write(flags, 3)
+	if outerMin >= 0 {
+		b.Write(outerMin, 20)
+	}
+	if nameLen > 0 {
+		b.Write(nameLen-1, 6)
+		for range nameLen {
+			b.Write('A', 7)
+		}
+	}
+	b.Write(0, 5) // 1 intersection
+	b.Write(0, 1) // IntersectionState ext
+	writeIntersectionClock(b, interMin, interMillis)
+	if err := c.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }

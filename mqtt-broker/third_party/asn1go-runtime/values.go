@@ -346,7 +346,7 @@ func CheckSize(c *Context, n int64, bounds Bounds) {
 	}
 }
 
-func CheckString(c *Context, value string, alphabet string) {
+func CheckString(c *Context, value, alphabet string) {
 	if !utf8.ValidString(value) {
 		c.Fail(ErrConstraint, "invalid UTF-8")
 	}
