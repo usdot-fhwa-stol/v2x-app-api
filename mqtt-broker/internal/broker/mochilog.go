@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"net"
 
-	"github.com/mochi-mqtt/server/v2/packets"
+	"github.com/usdot-fhwa-stol/server/v2/packets"
 )
 
 // mochiHandler tidies the log records Mochi writes. Its listeners log every
