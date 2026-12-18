@@ -149,35 +149,25 @@ topic level; client IDs are not, which this rule covers.
 Mochi stores retained messages; with `MQTT_BROKER_PERSISTENCE=retained` (the default)
 its Pebble storage hook keeps them in `/data` so they survive restarts.
 
-A retention hook tracks, for every retained message, the policy that applies (the most
-specific matching filter: at the first level where two filters differ, a literal beats
-`+`, which beats `#`) and its deadline, `published + ttl`, in a min-heap. A single
-goroutine sleeps until the next deadline and deletes the due messages, only if the
-retained message on that topic is still the one that was scheduled. When policies
-change, it rescans all retained messages and recomputes their deadlines from their
-publish time.
+For retained TIMs, leave broker policies unset and keep
+`MQTT_BROKER_MAX_MESSAGE_EXPIRY=0` (no broker cap). jpo-mec-deposit sets the
+MQTT 5 Message Expiry Interval to the remaining deployment time, capped by
+`messageExpirySeconds`. Without an end time, the topic limit applies.
+Mochi removes the retained message when the interval elapses. Early deletion
+or a payload change triggers an explicit clear of the old topic.
 
-Mochi's default 24-hour cap on message expiry would also delete retained messages, so
-the broker sets it from `MQTT_BROKER_MAX_MESSAGE_EXPIRY` (0, no cap, by default). A
-publisher's MQTT 5 message expiry interval still applies (taking the shorter of the
-MQTT 5 expiry and any configured broker policy TTL).
+kafka-producer sends active deployments at startup and on change. It does
+not refresh unchanged TIMs. A short expiry can leave new subscribers without
+an active TIM until the next update or producer restart. See the
+[AV runbook](../AV_ENABLEMENT_RUNBOOK.md)
+for an example.
 
-**Interaction with `kafka-producer` and TIM deployments:** `kafka-producer` publishes
-retained TIM messages only when a deployment is created, changes, or on producer
-startup (it does not periodically republish unchanged retained messages), and clears
-them with an empty retained payload when the deployment expires. Consequently, a fixed
-broker TTL shorter than an active TIM's lifetime would evict the retained message while
-the deployment is still active, leaving new subscribers without it until the next
-change or producer restart. Therefore:
-
-- **Safe default for TIM topics:** Do not configure a fixed broker retained TTL policy
-  on TIM topics (leave them without a broker TTL policy so lifecycle is governed by
-  deployment expiration clears and/or per-message MQTT 5 `MessageExpiryInterval`
-  derived from deployment end time). Reserve broker retained TTL policies for topics
-  whose publishers do not emit explicit clears or per-message expiry.
-- **Recovery:** If retained TIMs are lost (for example, after a misconfigured TTL or
-  wiped `/data` storage), restarting `kafka-producer` republishes all active retained
-  deployments from PostgreSQL.
+Other publishers can use an optional broker policy. The most specific
+matching filter wins (literal before `+` before `#`). Its TTL starts at
+publication, including when policies change. The admin API reports the
+earliest applicable deadline. Mochi enforces packet expiry, and the retention
+hook schedules deletion only when the policy expires first or there is no
+packet expiry.
 
 ## Regional wide-area publishing
 

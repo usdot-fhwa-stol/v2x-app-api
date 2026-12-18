@@ -41,7 +41,7 @@ type entry struct {
 	topic   string
 	at      time.Time
 	created int64 // the retained message's publish time, unix seconds
-	index   int
+	index   int   // -1 when Mochi owns the expiry
 }
 
 // NewHook returns a hook that deletes from store. onExpire, if set, is called
@@ -81,7 +81,7 @@ func (h *Hook) OnRetainMessage(_ *mqtt.Client, pk packets.Packet, r int64) {
 		h.cancel(pk.TopicName)
 		return
 	}
-	h.track(h.policies.Load(), pk.TopicName, pk.Created)
+	h.track(h.policies.Load(), pk.TopicName, pk.Created, pk.Expiry)
 }
 
 // SetPolicies replaces the policies and, if they changed, reschedules every
@@ -102,23 +102,28 @@ func (h *Hook) Rescan() {
 	defer h.mu.Unlock()
 	policies := h.policies.Load()
 	for topicName, pk := range h.store.RetainedMessages() {
-		h.track(policies, topicName, pk.Created)
+		h.track(policies, topicName, pk.Created, pk.Expiry)
 	}
 }
 
-// track schedules a retained message to expire its policy's TTL after it was
-// published (created, unix seconds; now if unknown), or cancels its expiry
-// when no policy matches.
-func (h *Hook) track(policies *Policies, topicName string, created int64) {
+// track reports the earliest deadline. Only policy deadlines need a timer here.
+// Mochi already enforces packet expiry, including after a persistence restore.
+func (h *Hook) track(policies *Policies, topicName string, created, expiry int64) {
+	if created == 0 {
+		created = h.now().Unix()
+	}
 	ttl, ok := policies.TTL(topicName)
+	at := time.Unix(created, 0).Add(ttl)
+	if expiry > 0 && (!ok || expiry <= at.Unix()) {
+		h.cancel(topicName)
+		h.entries[topicName] = &entry{topic: topicName, at: time.Unix(expiry, 0), index: -1}
+		return
+	}
 	if !ok {
 		h.cancel(topicName)
 		return
 	}
-	if created == 0 {
-		created = h.now().Unix()
-	}
-	h.schedule(topicName, time.Unix(created, 0).Add(ttl), created)
+	h.schedule(topicName, at, created)
 }
 
 // ExpiresAt returns when the retained message on the topic is due to be deleted.
@@ -139,7 +144,7 @@ func (h *Hook) Scheduled() int {
 }
 
 func (h *Hook) schedule(topicName string, at time.Time, created int64) {
-	if e, ok := h.entries[topicName]; ok {
+	if e, ok := h.entries[topicName]; ok && e.index >= 0 {
 		e.at, e.created = at, created
 		heap.Fix(&h.queue, e.index)
 	} else {
@@ -154,7 +159,9 @@ func (h *Hook) schedule(topicName string, at time.Time, created int64) {
 
 func (h *Hook) cancel(topicName string) {
 	if e, ok := h.entries[topicName]; ok {
-		heap.Remove(&h.queue, e.index)
+		if e.index >= 0 {
+			heap.Remove(&h.queue, e.index)
+		}
 		delete(h.entries, topicName)
 	}
 }
