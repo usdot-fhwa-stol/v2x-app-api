@@ -6,7 +6,8 @@ rotate the credential encryption key. Background is in the
 
 Migration 010 seeds AV **disabled**, with its default ACL rule and message
 topics (all `BINARY`) but no REST endpoints, REST auth type or credentials. The app does not see AV until an admin
-completes the steps below.
+completes the steps below. Migration 011 sets AV to MQTT 5 (`mqttVersion: V5`), which jpo-mec-deposit needs to
+publish TIMs as retained messages.
 
 ## Before you start
 
@@ -45,18 +46,23 @@ PROVIDER_REST_PROXY_TIMEOUT=30s
 Store the key somewhere safe outside the server. Losing it makes the stored
 credentials unreadable; they would have to be re-entered.
 
-## 3. Deploy and migrate
+## 3. Migrate and deploy
 
-Deploy the new image, then apply migration 010
-(see [migrations README](../resources/postgres/migrations/README.md#010_add_mqtt_providerssql)).
-A database created from `init-db.sql` on this version already has it.
+Apply migrations 010 and 011 **before** deploying the new image: the API
+reads the columns 011 adds, and Hibernate can't add them itself to tables that
+already have rows (see the
+[migrations README](../resources/postgres/migrations/README.md#011_add_mqtt_publish_settingssql)).
+A database created from `init-db.sql` on this version already has both.
 
 ```bash
-docker compose exec -T postgres sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-  < resources/postgres/migrations/010_add_mqtt_providers.sql
+for m in 010_add_mqtt_providers 011_add_mqtt_publish_settings; do
+  docker compose exec -T postgres sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+    < resources/postgres/migrations/$m.sql
+done
 ```
 
-The script is safe to re-run and never overwrites admin changes.
+Both scripts are safe to re-run and never overwrite admin changes. Then deploy
+the new image.
 
 ## 4. Configure AV (admin)
 
@@ -70,13 +76,16 @@ H=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json")
 ```
 
 **4.1 Set the REST base URL and auth type.** `POST` replaces the whole provider, so
-send every field. Keep `"enabled": false` until the end.
+send every field. Keep `"enabled": false` until the end, and keep
+`"mqttVersion": "V5"`: an omitted `mqttVersion` means `V3_1_1`, which is
+rejected with `409` once AV has a retained topic (step 4.7).
 
 ```bash
 curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers" -d '{
   "key": "av", "displayName": "AV", "type": "AV", "enabled": false,
   "connectionSource": "STATIC", "mqttHost": "v2x.aitoms.net", "mqttProtocol": "tcp", "mqttPort": 1883,
   "tlsEnabled": false, "mqttAuthType": "USERNAME_PASSWORD", "payloadFormat": "UNSIGNED_UPER",
+  "mqttVersion": "V5",
   "restBaseUrl": "<AV REST base URL from the spec>", "restAuthType": "BASIC"
 }'
 ```
@@ -136,7 +145,78 @@ curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/SUBSCRIB
 A topic must be allowed by AV's ACL rule. `payloadFormat` is optional and
 defaults to the provider's (`UNSIGNED_UPER`).
 
-**4.6 Enable AV.**
+**4.6 Give each TIM its own topic.** Each TIM goes on
+`TIM/unsigned/J2735/<geohash>/<packetId>`: jpo-mec-deposit replaces the literal
+last level `packetId` with the TIM's packet ID, which it reads from the UPER
+bytes. Every TIM in a geohash cell then has its own retained topic, and apps
+subscribe to `TIM/unsigned/J2735/<geohash>/+`. Before this step, check that:
+
+- AV's broker lets the `DEPOSITOR` account publish, and app accounts subscribe,
+  one level below the geohash (`TIM/unsigned/J2735/<geohash>/<packetId>`);
+- the AV mobile app accepts a `+` level on the TIM subscription.
+
+Migration 010 seeded AV's TIM subscription as `TIM/unsigned/J2735/@`, so move it
+to `@/+` in three calls. A rule change that would leave the existing TIM message
+topic uncovered is rejected with `409`, so the rule first allows both:
+
+```bash
+OTHERS='"PSM/unsigned/J2735/{subscribeAgency}/+","BSM/unsigned/J2735/{subscribeAgency}/+",
+  "SDSM/unsigned/J2735/{subscribeAgency}/+","SPAT/unsigned/J2735/{subscribeAgency}/+",
+  "MAP/unsigned/J2735/{subscribeAgency}/+"'
+RULE='"name": "av.mobile.default", "subscribeLimit": 99, "publishRateLimit": 10,
+  "publish": ["PSM/unsigned/J2735/{publishAgency}/@", "BSM/unsigned/J2735/{publishAgency}/@"]'
+# 1. Allow both TIM topics.
+curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/acl-rules" \
+  -d "{$RULE, \"subscribe\": [$OTHERS, \"TIM/unsigned/J2735/@\", \"TIM/unsigned/J2735/@/+\"]}"
+# 2. Move the TIM subscription.
+curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/SUBSCRIBE/TIM" \
+  -d '{"topic": "TIM/unsigned/J2735/@/+"}'
+# 3. Drop the old TIM topic.
+curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/acl-rules" \
+  -d "{$RULE, \"subscribe\": [$OTHERS, \"TIM/unsigned/J2735/@/+\"]}"
+```
+
+Re-post any role scoping or geohash settings the rule already has, since `POST`
+replaces the rule. Apps see the new topic on their next ACL and message-topic
+fetch.
+
+**4.7 Publish TIMs as retained messages.** jpo-mec-deposit publishes each TIM to
+its own topic, using the `DEPOSITOR` credentials. Retained, every current TIM
+in a cell stays on the broker, so an app that subscribes gets them all at once.
+First allow the topic for the `DEPOSITOR` role, then set AV's TIM publish topic
+to retain with QoS 1 and a message expiry:
+
+```bash
+curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/acl-rules" -d '{
+  "name": "av.depositor", "roles": ["DEPOSITOR"], "publish": ["TIM/unsigned/J2735/@/packetId"]
+}'
+curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/PUBLISH/TIM" -d '{
+  "topic": "TIM/unsigned/J2735/@/packetId", "qos": 1, "retain": true, "messageExpirySeconds": 3600
+}'
+```
+
+If `av.depositor` already allows the old `TIM/unsigned/J2735/@`, move it the same
+way as in 4.6: allow both, set the message topic, then drop the old one.
+
+Use a `V5` provider and a positive `messageExpirySeconds`. Leave broker-side
+retained expiry policies unset for these topics. jpo-mec-deposit sets the MQTT 5
+Message Expiry Interval on each retained publish to the shorter of the topic
+limit and the time left until the deployment's `expiresAt`. If the deployment
+has no end time, the topic limit applies.
+
+Choose a limit that covers the longest time a new subscriber needs to receive
+the TIM. With the example above, a TIM with 20 minutes left expires in 20 minutes.
+A two-hour TIM or one with no end time expires after one hour unless republished.
+kafka-producer does not periodically refresh unchanged TIMs.
+
+Deleting a TIM or changing its payload triggers an explicit clear of the old
+topic. Changing only the end time republishes the TIM with a new expiry.
+See the [kafka-producer publish loop](../kafka-producer/README.md#publish-loop).
+
+Then **restart jpo-mec-deposit**: it reads provider settings from the API only at
+startup.
+
+**4.8 Enable AV.**
 
 ```bash
 curl -s "${H[@]}" -X POST "$API/prd/v3/admin/providers/av/enable"
@@ -162,6 +242,18 @@ Check that:
       `MAP/unsigned/J2735/DDOT|Raven/+`.
 - [ ] AV message topics list publish BSM and PSM, and subscribe BSM, MAP, PSM, SDSM,
       SPAT and TIM, each with the expected `payloadEncoding`.
+- [ ] With the `depositor` token, `GET /prd/v3/providers` shows AV's `"mqtt": {"version": "V5", ...}`,
+      and AV message topics list publish TIM with `"qos": 1, "retain": true` and the
+      `messageExpirySeconds` set in 4.7. The `user` token doesn't see the TIM publish topic.
+- [ ] After a TIM is deposited, a new subscriber gets it at once:
+      ```bash
+      mosquitto_sub -V mqttv5 -h v2x.aitoms.net -p 1883 -u '<username>' -P '<password>' -t 'TIM/unsigned/J2735/#' -C 1 -W 10 -v
+      ```
+      The topic ends in the TIM's packet ID, one level below the geohash. Deleting
+      that deployment empties the topic:
+      ```bash
+      mosquitto_sub -V mqttv5 -h v2x.aitoms.net -p 1883 -u '<username>' -P '<password>' -t 'TIM/unsigned/J2735/#' -W 10 -v
+      ```
 - [ ] The `user` token gets `"credentialRole": "USER"` and the `depositor` token gets
       `DEPOSITOR` (if a depositor set exists).
 - [ ] The proxy returns AV data.

@@ -5641,6 +5641,25 @@
               "HEX"
             ],
             "example": "HEX"
+          },
+          "qos": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0,
+            "description": "MQTT QoS: 0, 1 or 2",
+            "example": 1
+          },
+          "retain": {
+            "type": "boolean",
+            "default": false,
+            "description": "PUBLISH only: send as an MQTT retained message, so a new subscriber gets the latest message on the topic at once. Requires a V5 provider and messageExpirySeconds; not allowed for ETX_CONNECTION providers",
+            "example": true
+          },
+          "messageExpirySeconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "PUBLISH only: MQTT 5 message expiry in seconds (above 0); omit for none. Requires a V5 provider",
+            "example": 86400
           }
         },
         "required": [
@@ -5697,6 +5716,23 @@
               "BINARY",
               "HEX"
             ]
+          },
+          "qos": {
+            "type": "integer",
+            "format": "int32",
+            "description": "MQTT QoS: 0, 1 or 2",
+            "example": 1
+          },
+          "retain": {
+            "type": "boolean",
+            "description": "PUBLISH only: sent as an MQTT retained message",
+            "example": true
+          },
+          "messageExpirySeconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "PUBLISH only: MQTT 5 message expiry in seconds; omitted when there is none",
+            "example": 86400
           },
           "createdAt": {
             "type": "string",
@@ -6328,6 +6364,16 @@
             ],
             "example": "USERNAME_PASSWORD"
           },
+          "mqttVersion": {
+            "type": "string",
+            "default": "V3_1_1",
+            "description": "MQTT version the server-side publisher uses: V3_1_1 or V5. V5 is required for retained message topics and message expiry; ETX_CONNECTION providers must be V3_1_1",
+            "enum": [
+              "V3_1_1",
+              "V5"
+            ],
+            "example": "V5"
+          },
           "payloadFormat": {
             "type": "string",
             "description": "How messages are packaged: UNSIGNED_UPER (AV), IEEE1609_2_SIGNED_UPER (NMI) or GEO_ROUTED_PROTO_UNSIGNED_UPER (ETX)",
@@ -6405,6 +6451,15 @@
               "USERNAME_PASSWORD",
               "CLIENT_CERT"
             ]
+          },
+          "mqttVersion": {
+            "type": "string",
+            "description": "MQTT version the server-side publisher uses",
+            "enum": [
+              "V3_1_1",
+              "V5"
+            ],
+            "example": "V5"
           },
           "payloadFormat": {
             "type": "string",
@@ -7321,6 +7376,15 @@
               "USERNAME_PASSWORD",
               "CLIENT_CERT"
             ]
+          },
+          "version": {
+            "type": "string",
+            "description": "MQTT version for server-side publishers; omitted for V3_1_1",
+            "enum": [
+              "V3_1_1",
+              "V5"
+            ],
+            "example": "V5"
           }
         }
       },
@@ -7421,6 +7485,23 @@
               "HEX"
             ],
             "example": "HEX"
+          },
+          "qos": {
+            "type": "integer",
+            "format": "int32",
+            "description": "MQTT QoS 1 or 2; omitted for QoS 0",
+            "example": 1
+          },
+          "retain": {
+            "type": "boolean",
+            "description": "Publish only: true to send as an MQTT retained message; omitted when false",
+            "example": true
+          },
+          "messageExpirySeconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Publish only: MQTT 5 message expiry in seconds; omitted when there is none",
+            "example": 86400
           }
         }
       },

@@ -163,6 +163,7 @@ public class MobileProviderService {
             entry.setTopic(resolved);
             entry.setPayloadFormat(topic.effectivePayloadFormat(provider));
             entry.setPayloadEncoding(topic.getPayloadEncoding());
+            entry.applyPublishSettings(topic);
             (topic.getDirection() == MessageTopicDirection.PUBLISH ? response.getPublish() : response.getSubscribe())
                     .add(entry);
         }
@@ -253,6 +254,7 @@ public class MobileProviderService {
             mqtt.setTls(provider.getTlsEnabled());
         }
         mqtt.setAuthType(provider.getMqttAuthType());
+        mqtt.applyVersion(provider.getMqttVersion());
         response.setMqtt(mqtt);
         if (provider.getConnectionSource() == ConnectionSource.ETX_CONNECTION) {
             response.setRegistrationPath(BASE_PATH + key + "/registration");
