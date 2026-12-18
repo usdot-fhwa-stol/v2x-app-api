@@ -215,6 +215,9 @@ fixes until equivalent hooks land upstream and the fork can be dropped.
 
 ## J2735 message freshness
 
+See [supported J2735 messages](SUPPORTED_MESSAGES.md) for message IDs, clock fields
+and limits on timestamp precision.
+
 Optional per-message-type age limits (`MQTT_BROKER_J2735_MAX_AGE`) reject stale or
 malformed J2735 publishes before delivery (`internal/freshness`):
 
