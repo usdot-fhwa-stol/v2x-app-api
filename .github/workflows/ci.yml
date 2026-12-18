@@ -69,3 +69,20 @@ jobs:
           context: "{{defaultContext}}:mqtt-broker"
           cache-from: type=gha,scope=mqtt-broker
           cache-to: type=gha,mode=max,scope=mqtt-broker
+
+  mqtt-broker-ui-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./mqtt-broker-ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: mqtt-broker-ui/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
