@@ -198,21 +198,20 @@ curl -s "${H[@]}" -X PUT "$API/prd/v3/admin/providers/av/message-topics/PUBLISH/
 If `av.depositor` already allows the old `TIM/unsigned/J2735/@`, move it the same
 way as in 4.6: allow both, set the message topic, then drop the old one.
 
-`retain` needs a `V5` provider and a `messageExpirySeconds` (above 0), so a stale
-TIM can't stay on the broker forever. TIMs deployed through the geofence API also
-carry their deployment's end time (`expiresAt`) from kafka-producer (see its
-[README](../kafka-producer/README.md#message)).
+Use a `V5` provider and a positive `messageExpirySeconds`. Leave broker-side
+retained expiry policies unset for these topics. jpo-mec-deposit sets the MQTT 5
+Message Expiry Interval on each retained publish to the shorter of the topic
+limit and the time left until the deployment's `expiresAt`. If the deployment
+has no end time, the topic limit applies.
 
-kafka-producer sends a retained TIM only when it is new or changes, and again
-every `KAFKA_PRODUCER_RETAIN_REFRESH_INTERVAL` (default 5 minutes); other message
-types still go every second. An expired deployment stops at its `expires_at`,
-and its retained TIM is left to its MQTT expiry. When a TIM is deleted or its
-payload changes, kafka-producer sends a clear carrying that TIM, and
-jpo-mec-deposit empties that TIM's retained topic. Because jpo-mec-deposit
-sends each message to every provider, ETX and NMI also get TIMs only at this
-lower rate. Set `messageExpirySeconds` well above the refresh interval (for
-example 3600): otherwise a TIM with no end time expires on the broker between
-refreshes and late subscribers miss it.
+Choose a limit that covers the longest time a new subscriber needs to receive
+the TIM. With the example above, a TIM with 20 minutes left expires in 20 minutes.
+A two-hour TIM or one with no end time expires after one hour unless republished.
+kafka-producer does not periodically refresh unchanged TIMs.
+
+Deleting a TIM or changing its payload triggers an explicit clear of the old
+topic. Changing only the end time republishes the TIM with a new expiry.
+See the [kafka-producer publish loop](../kafka-producer/README.md#publish-loop).
 
 Then **restart jpo-mec-deposit**: it reads provider settings from the API only at
 startup.

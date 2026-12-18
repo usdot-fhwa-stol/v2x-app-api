@@ -1491,7 +1491,8 @@ public class GeohashUtils {
 
     /**
      * Fetch active geohashes excluding those of a specific geofenceId (if
-     * provided).
+     * provided). For a TIM, the other deployments with the same packetID are
+     * excluded too, because depositing the TIM replaces them.
      */
     private Set<String> fetchActiveGeohashesExcluding(String geofenceIdToExclude) {
         Set<String> active = fetchActiveGeohashes();
@@ -1503,9 +1504,14 @@ public class GeohashUtils {
                 return active;
             }
             List<String> own = jdbcTemplate.queryForList(
-                    "SELECT geohash FROM get_geofence_geohashes(?)",
+                    "SELECT gg.geohash FROM geofence_geohashes gg "
+                            + "JOIN geofence_deployments gd ON gd.id = gg.geofence_deployment_id "
+                            + "WHERE gd.geofence_id = ? OR (gd.is_active = TRUE AND gd.msg_type = ? AND "
+                            + TimGeofenceId.PACKET_ID_SQL + " = ?)",
                     String.class,
-                    geofenceIdToExclude);
+                    geofenceIdToExclude,
+                    TimGeofenceId.MSG_TYPE,
+                    TimGeofenceId.packetId(geofenceIdToExclude).orElse(null));
             if (!own.isEmpty()) {
                 active.removeAll(own);
             }
