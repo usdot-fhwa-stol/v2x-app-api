@@ -6,6 +6,12 @@ the providers' topic layout, v1/g32/{geohash path}/{messageId}, spread over
 geohash cells in a few areas. Subscribers take an area each, the way a vehicle
 would (v1/g32/d/q/c/j/k/+/+/+), and monitors take everything (v1/g32/#).
 
+With --wide-rate, one more publisher sends TIMs to whole level-6 areas on the
+Regional namespace (vzimp/1/Regional/{geohash path}/-/-/...), and with --grid
+each area subscriber also takes a 3x3 grid of level-7 cells there, the way a
+moving vehicle would. A wide-area TIM reaches each subscriber with a cell in
+its area once.
+
 Every subscriber must receive exactly the messages its filters match, byte for
 byte. MQTT 5 publishes carry a send timestamp in a user property, so the
 report includes publish-to-delivery latency.
@@ -22,7 +28,6 @@ Needs Python 3.9+ and paho-mqtt 2.x (pip install 'paho-mqtt>=2,<3').
 
 import argparse
 import collections
-import json
 import multiprocessing as mp
 import os
 import pathlib
@@ -32,8 +37,8 @@ import secrets
 import sys
 import threading
 import time
-import urllib.error
-import urllib.request
+
+from brokerapi import Admin
 
 try:
     import paho.mqtt.client as mqtt
@@ -53,6 +58,8 @@ MESSAGE_IDS = {
 DEFAULT_MIX = "BSM=50,SPAT=20,PSM=10,MAP=5,TIM=5,SDSM=5,SRM=2,SSM=2,RSM=1"
 GEOHASH_ALPHABET = "0123456789bcdefghjkmnpqrstuvwxyz"
 TOPIC_PREFIX = "v1/g32"
+REGIONAL_PREFIX = "vzimp/1/Regional"
+REGIONAL_REST = "Software/Application/bench/j2735/TIM"
 PUBLISHER_ROLE, SUBSCRIBER_ROLE = "bench-publisher", "bench-subscriber"
 PUBLISHER_USER, SUBSCRIBER_USER = "bench-pub", "bench-sub"
 LATENCY_SAMPLES = 50_000  # per subscriber
@@ -84,8 +91,14 @@ def parse_args():
     p.add_argument("--drain-timeout", type=float, default=15, help="seconds to wait for deliveries to stop changing")
     p.add_argument("--samples", default=str(pathlib.Path(__file__).resolve().parent / "j2735"), help="directory of *.hex messages")
     p.add_argument("--seed", type=int, default=2735)
+    p.add_argument("--wide-rate", type=float, default=0,
+                   help=f"wide-area TIMs per second to whole level-6 areas on {REGIONAL_PREFIX} (default 0)")
+    p.add_argument("--grid", action="store_true",
+                   help=f"area subscribers also take a 3x3 grid of level-7 cells on {REGIONAL_PREFIX}")
     p.add_argument("--keep", action="store_true", help="keep the bench roles and users afterwards")
     args = p.parse_args()
+    if args.wide_rate < 0:
+        p.error("--wide-rate must not be negative")
     if not 1 <= args.areas <= 32:
         p.error("--areas must be 1 to 32")
     if len(args.geohash_base) != 4 or any(c not in GEOHASH_ALPHABET for c in args.geohash_base):
@@ -137,11 +150,14 @@ def topic_for(cell, name):
 
 
 def matches(topic_filter, topic):
+    """MQTT matching, plus the broker's wide-area rule: a "-" geohash level of a
+    regional topic covers every cell, so any filter level matches it."""
+    wide = topic.startswith(REGIONAL_PREFIX + "/")
     f, t = topic_filter.split("/"), topic.split("/")
     for i, part in enumerate(f):
         if part == "#":
             return True
-        if i >= len(t) or (part != "+" and part != t[i]):
+        if i >= len(t) or (part != "+" and part != t[i] and not (wide and t[i] == "-")):
             return False
     return len(f) == len(t)
 
@@ -156,15 +172,24 @@ def build_layout(args):
     for t in sub_types:
         if t not in MESSAGE_IDS:
             sys.exit(f"--sub-types: unknown type {t}")
+    # One level-6 regional area inside each area, for wide-area TIMs and grids
+    wide_areas = [a + rng.choice(GEOHASH_ALPHABET) for a in areas]
+    regional = args.wide_rate > 0 or args.grid
     subscribers = []
     for i in range(args.area_subscribers):
         area = areas[i % len(areas)]
         base = f"{TOPIC_PREFIX}/{geohash_path(area)}/+/+"
         filters = [f"{base}/{MESSAGE_IDS[t]}" for t in sub_types] or [f"{base}/+"]
+        if args.grid:
+            start = rng.randrange(len(GEOHASH_ALPHABET))
+            grid = [GEOHASH_ALPHABET[(start + k) % len(GEOHASH_ALPHABET)] for k in range(9)]
+            wide_area = geohash_path(wide_areas[i % len(wide_areas)])
+            filters += [f"{REGIONAL_PREFIX}/{wide_area}/{c}/+/#" for c in grid]
         subscribers.append({"name": f"area-{i}", "group": "area", "filters": filters})
     for i in range(args.monitors):
-        subscribers.append({"name": f"monitor-{i}", "group": "monitor", "filters": [f"{TOPIC_PREFIX}/#"]})
-    return areas, cells, subscribers
+        filters = [f"{TOPIC_PREFIX}/#"] + ([f"{REGIONAL_PREFIX}/#"] if regional else [])
+        subscribers.append({"name": f"monitor-{i}", "group": "monitor", "filters": filters})
+    return areas, cells, subscribers, wide_areas
 
 
 def build_plan(args, mix, samples, cells, index, size=8192):
@@ -178,51 +203,25 @@ def build_plan(args, mix, samples, cells, index, size=8192):
     return plan
 
 
+def build_wide_plan(args, samples, wide_areas):
+    """Wide-area TIMs, one level-6 area after another."""
+    rng = random.Random(args.seed * 1000 + 999)
+    return [(f"{REGIONAL_PREFIX}/{geohash_path(a)}/-/-/{REGIONAL_REST}", rng.choice(samples["TIM"]), "TIM wide")
+            for a in wide_areas]
+
+
 # ---------------------------------------------------------------- admin API
-
-class Admin:
-    def __init__(self, api_url, user, password):
-        self.base = api_url.rstrip("/")
-        body = self._request("POST", f"{self.base}/auth/token", {"username": user, "password": password}, token=None)
-        self.token = body.get("access_token") if isinstance(body, dict) else None
-        if not self.token:
-            sys.exit(f"no access token from {self.base}/auth/token: {body}")
-
-    def _request(self, method, url, body=None, token="self"):
-        data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(url, data=data, method=method)
-        if data is not None:
-            req.add_header("Content-Type", "application/json")
-        if token == "self":
-            req.add_header("Authorization", f"Bearer {self.token}")
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                text = resp.read().decode()
-                return json.loads(text) if text else None
-        except urllib.error.HTTPError as e:
-            raise RuntimeError(f"{method} {url}: HTTP {e.code} {e.read().decode()[:300]}") from None
-        except urllib.error.URLError as e:
-            sys.exit(f"{method} {url}: {e.reason}")
-
-    def broker(self, method, path, body=None):
-        return self._request(method, f"{self.base}/prd/v3/admin/broker{path}", body)
-
-    def delete_quietly(self, path):
-        try:
-            self.broker("DELETE", path)
-        except RuntimeError as e:
-            if "HTTP 404" not in str(e):
-                print(f"  cleanup: {e}", file=sys.stderr)
-
 
 def set_up_bench_users(admin):
     creds = {PUBLISHER_USER: secrets.token_urlsafe(24), SUBSCRIBER_USER: secrets.token_urlsafe(24)}
     admin.broker("POST", "/roles", {
         "name": PUBLISHER_ROLE, "description": "throughput.py: publish J2735 on v1/g32",
-        "rules": [{"topicFilter": f"{TOPIC_PREFIX}/#", "action": "PUBLISH"}]})
+        "rules": [{"topicFilter": f"{TOPIC_PREFIX}/#", "action": "PUBLISH"},
+                  {"topicFilter": f"{REGIONAL_PREFIX}/#", "action": "PUBLISH"}]})
     admin.broker("POST", "/roles", {
         "name": SUBSCRIBER_ROLE, "description": "throughput.py: subscribe to v1/g32",
-        "rules": [{"topicFilter": f"{TOPIC_PREFIX}/#", "action": "SUBSCRIBE"}]})
+        "rules": [{"topicFilter": f"{TOPIC_PREFIX}/#", "action": "SUBSCRIBE"},
+                  {"topicFilter": f"{REGIONAL_PREFIX}/#", "action": "SUBSCRIBE"}]})
     admin.broker("POST", "/users", {"username": PUBLISHER_USER, "password": creds[PUBLISHER_USER],
                                     "roles": [PUBLISHER_ROLE], "description": "throughput.py publisher"})
     admin.broker("POST", "/users", {"username": SUBSCRIBER_USER, "password": creds[SUBSCRIBER_USER],
@@ -542,7 +541,9 @@ def main():
     args = parse_args()
     samples = load_samples(args.samples)
     mix = parse_mix(args.mix, samples)
-    areas, cells, subs = build_layout(args)
+    if args.wide_rate > 0 and "TIM" not in samples:
+        sys.exit("--wide-rate needs a TIM sample in --samples")
+    areas, cells, subs, wide_areas = build_layout(args)
     per_pub = round(args.rate * args.duration / args.publishers)
 
     print(f"Broker {args.broker_host}:{args.broker_port}, MQTT {args.mqtt_version}, QoS {args.qos}")
@@ -552,6 +553,12 @@ def main():
                               for n, w in mix.items()))
     print(f"Subscribers: {args.area_subscribers} by area (e.g. {subs[0]['filters'][0] if subs else '-'}), "
           f"{args.monitors} monitor(s) on {TOPIC_PREFIX}/#")
+    per_wide = round(args.wide_rate * args.duration)
+    if per_wide:
+        print(f"Wide-area: {per_wide:,} TIMs at {args.wide_rate:g}/s to {len(wide_areas)} level-6 areas "
+              f"(e.g. {build_wide_plan(args, samples, wide_areas)[0][0]})")
+    if args.grid:
+        print(f"Grids: each area subscriber also takes 9 level-7 cells (e.g. {subs[0]['filters'][-1] if subs else '-'})")
 
     admin = Admin(args.api_url, args.admin_user, args.admin_pass)
     creds = set_up_bench_users(admin)
@@ -564,6 +571,7 @@ def main():
                "inflight": args.inflight, "pub_password": creds[PUBLISHER_USER],
                "sub_password": creds[SUBSCRIBER_USER], "rate_per_publisher": args.rate / args.publishers}
         valid = {str(MESSAGE_IDS[n]): set(payloads) for n, payloads in samples.items()}
+        valid["TIM"] = set(samples.get("TIM", ()))
         results = mp.Queue()
         stop = mp.Event()
 
@@ -572,6 +580,10 @@ def main():
         pub_procs = [mp.Process(target=publisher, daemon=True,
                                 args=(i, cfg, build_plan(args, mix, samples, cells, i), per_pub, start_at, results))
                      for i in range(args.publishers)]
+        if per_wide:
+            wide_cfg = dict(cfg, rate_per_publisher=args.wide_rate)
+            pub_procs.append(mp.Process(target=publisher, daemon=True, args=(
+                args.publishers, wide_cfg, build_wide_plan(args, samples, wide_areas), per_wide, start_at, results)))
         collect_publishers(pub_procs, results, args, pubs, subs_out, failures)
         topic_counts, totals = publisher_totals(pubs, failures)
         expected = [sum(n for topic, n in topic_counts.items() if any(matches(f, topic) for f in s["filters"]))

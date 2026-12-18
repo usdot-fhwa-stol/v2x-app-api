@@ -167,3 +167,80 @@ func (rs *RuleSet) CanRead(filter string) bool {
 	}
 	return false
 }
+
+// CanReceiveWide reports whether the client may receive a wide-area message,
+// given the filter of the cells the message covers (its placeholder levels
+// replaced by '+'). The message is allowed only if at least one cell in the
+// area is matched by an ALLOW rule and not covered by any DENY rule.
+func (rs *RuleSet) CanReceiveWide(cells string) bool {
+	if rs == nil {
+		return false
+	}
+	for _, a := range rs.subAllow {
+		inter, ok := intersectFixed(a, cells)
+		if !ok {
+			continue
+		}
+		if rs.hasAllowedCell(inter) {
+			return true
+		}
+	}
+	return false
+}
+
+// Widen introduces at most two wildcard levels. Prune entire denied
+// subtrees and stop as soon as one concrete geohash survives every DENY.
+func (rs *RuleSet) hasAllowedCell(area string) bool {
+	for _, d := range rs.subDeny {
+		if topic.Covers(d, area) {
+			return false
+		}
+	}
+	before, after, wild := strings.Cut(area, "+")
+	if !wild {
+		return true
+	}
+	for _, ch := range geohashAlphabet {
+		if rs.hasAllowedCell(before + string(ch) + after) {
+			return true
+		}
+	}
+	return false
+}
+
+const geohashAlphabet = "0123456789bcdefghjkmnpqrstuvwxyz"
+
+// intersectFixed returns the intersection of rule filter a with a fixed-length
+// filter cells (which contains only literals and '+', never '#').
+func intersectFixed(a, cells string) (string, bool) {
+	aLevels := strings.Split(a, "/")
+	cLevels := strings.Split(cells, "/")
+	out := make([]string, len(cLevels))
+	for i, cl := range cLevels {
+		if i >= len(aLevels) {
+			return "", false
+		}
+		al := aLevels[i]
+		if al == "#" {
+			copy(out[i:], cLevels[i:])
+			return strings.Join(out, "/"), true
+		}
+		switch {
+		case al == "+":
+			out[i] = cl
+		case cl == "+":
+			if len(al) != 1 || !strings.Contains(geohashAlphabet, al) {
+				return "", false
+			}
+			out[i] = al
+		case al == cl:
+			out[i] = al
+		default:
+			return "", false
+		}
+	}
+	if len(aLevels) == len(cLevels) || (len(aLevels) == len(cLevels)+1 && aLevels[len(cLevels)] == "#") {
+		return strings.Join(out, "/"), true
+	}
+	return "", false
+}

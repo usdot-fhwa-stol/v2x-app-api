@@ -104,3 +104,62 @@ func BenchmarkCanRead(b *testing.B) {
 		rs.CanRead("TIM/unsigned/J2735/d/p/3/w/j/z/b")
 	}
 }
+
+func TestCanReceiveWide(t *testing.T) {
+	const area = "R/d/n/h/1/d/p/+/+/TIM"
+	cases := []struct {
+		name  string
+		rules []Rule
+		want  bool
+	}{
+		{"whole namespace", []Rule{{Filter: "R/#", Action: Subscribe, Allow: true}}, true},
+		{"one cell inside the area", []Rule{{Filter: "R/d/n/h/1/d/p/x/y/#", Action: Subscribe, Allow: true}}, true},
+		{"level-7 area inside", []Rule{{Filter: "R/d/n/h/1/d/p/x/+/#", Action: Subscribe, Allow: true}}, true},
+		{"cell outside the area", []Rule{{Filter: "R/d/n/h/1/d/q/x/y/#", Action: Subscribe, Allow: true}}, false},
+		{"other message type", []Rule{{Filter: "R/d/n/h/1/d/p/x/y/MAP", Action: Subscribe, Allow: true}}, false},
+		{"publish rule only", []Rule{{Filter: "R/#", Action: Publish, Allow: true}}, false},
+		{"deny over the whole area", []Rule{
+			{Filter: "R/#", Action: Subscribe, Allow: true},
+			{Filter: "R/d/n/h/1/d/p/#", Action: Subscribe, Allow: false},
+		}, false},
+		{"deny over one cell only", []Rule{
+			{Filter: "R/#", Action: Subscribe, Allow: true},
+			{Filter: "R/d/n/h/1/d/p/x/y/#", Action: Subscribe, Allow: false},
+		}, true},
+		{"allow and deny same single cell", []Rule{
+			{Filter: "R/d/n/h/1/d/p/x/y/TIM", Action: Subscribe, Allow: true},
+			{Filter: "R/d/n/h/1/d/p/x/y/TIM", Action: Subscribe, Allow: false},
+		}, false},
+		{"allow single cell denied by parent wildcard", []Rule{
+			{Filter: "R/d/n/h/1/d/p/x/y/TIM", Action: Subscribe, Allow: true},
+			{Filter: "R/d/n/h/1/d/p/x/#", Action: Subscribe, Allow: false},
+		}, false},
+		{"two allowed cells with only one denied", []Rule{
+			{Filter: "R/d/n/h/1/d/p/x/y/TIM", Action: Subscribe, Allow: true},
+			{Filter: "R/d/n/h/1/d/p/z/y/TIM", Action: Subscribe, Allow: true},
+			{Filter: "R/d/n/h/1/d/p/x/#", Action: Subscribe, Allow: false},
+		}, true},
+	}
+	for _, c := range cases {
+		if got := Compile(c.rules, "u", "c").CanReceiveWide(area); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestWideDenyUnion(t *testing.T) {
+	const prefix = "R/d/n/h/1/d/p/"
+	for _, suffix := range []string{"/TIM", "/+/TIM"} {
+		area := prefix + "+" + suffix
+		rules := []Rule{{Filter: area, Action: Subscribe, Allow: true}}
+		for _, ch := range geohashAlphabet {
+			rules = append(rules, Rule{Filter: prefix + string(ch) + suffix, Action: Subscribe})
+		}
+		if Compile(rules, "u", "c").CanReceiveWide(area) {
+			t.Errorf("all cells denied in %s", area)
+		}
+		if !Compile(rules[:len(rules)-1], "u", "c").CanReceiveWide(area) {
+			t.Errorf("one subtree remains in %s", area)
+		}
+	}
+}

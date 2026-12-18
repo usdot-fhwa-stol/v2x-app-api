@@ -1,9 +1,12 @@
 package settings
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/regional"
 )
 
 func env(m map[string]string) func(string) (string, bool) {
@@ -65,6 +68,37 @@ func TestInvalidValuesAreReported(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q doesn't mention %s", err, want)
 		}
+	}
+}
+
+func TestRegional(t *testing.T) {
+	s, err := LoadFrom(env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(s.Regional, regional.DefaultLayout()) {
+		t.Errorf("default regional layout: %+v", s.Regional)
+	}
+
+	s, err = LoadFrom(env(map[string]string{
+		"MQTT_BROKER_REGIONAL_PREFIXES": " vzimp/1/Regional , vzimp/1/RegionalStatic ,",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := regional.Layout{Prefixes: []string{"vzimp/1/Regional", "vzimp/1/RegionalStatic"}}
+	if !reflect.DeepEqual(s.Regional, want) {
+		t.Errorf("regional overrides: %+v", s.Regional)
+	}
+
+	s, err = LoadFrom(env(map[string]string{"MQTT_BROKER_REGIONAL_PREFIXES": ""}))
+	if err != nil || s.Regional.Enabled() {
+		t.Errorf("an empty prefix list must turn the feature off: %+v, %v", s.Regional, err)
+	}
+
+	_, err = LoadFrom(env(map[string]string{"MQTT_BROKER_REGIONAL_PREFIXES": "vzimp/+/Regional"}))
+	if err == nil || !strings.Contains(err.Error(), "MQTT_BROKER_REGIONAL_PREFIXES") {
+		t.Errorf("a prefix with a wildcard must be refused, got %v", err)
 	}
 }
 
