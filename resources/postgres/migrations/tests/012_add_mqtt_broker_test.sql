@@ -31,17 +31,20 @@ $$;
 -- Valid rows are accepted; updated_at moves on update.
 DO $$
 DECLARE
+    test_role CONSTANT TEXT := 'vehicle';
+    test_filter CONSTANT TEXT := 'TIM/#';
+    stmt TEXT;
     role_id BIGINT;
     user_id BIGINT;
     policy_id BIGINT;
 BEGIN
-    INSERT INTO mqtt_broker_roles (name) VALUES ('vehicle') RETURNING id INTO role_id;
+    INSERT INTO mqtt_broker_roles (name) VALUES (test_role) RETURNING id INTO role_id;
     INSERT INTO mqtt_broker_acl_rules (role_id, topic_filter, action, permission)
     VALUES (role_id, 'vehicles/${username}/#', 'PUBLISH', 'ALLOW'),
            (role_id, 'vehicles/+/secret', 'ALL', 'DENY');
     INSERT INTO mqtt_broker_acl_rules (role_id, topic_filter, action)
-    VALUES (role_id, 'TIM/#', 'SUBSCRIBE');
-    IF (SELECT permission FROM mqtt_broker_acl_rules WHERE topic_filter = 'TIM/#') <> 'ALLOW' THEN
+    VALUES (role_id, test_filter, 'SUBSCRIBE');
+    IF (SELECT permission FROM mqtt_broker_acl_rules WHERE topic_filter = test_filter) <> 'ALLOW' THEN
         RAISE EXCEPTION 'permission must default to ALLOW';
     END IF;
 
@@ -56,7 +59,7 @@ BEGIN
     INSERT INTO mqtt_broker_trusted_cas (name, fingerprint_sha256, certificate_pem, subject, not_after)
     VALUES ('fleet-ca', repeat('b', 64), 'pem', 'CN=ca', now() + interval '1 year');
     INSERT INTO mqtt_broker_retained_policies (topic_filter, ttl_seconds)
-    VALUES ('TIM/#', 3600)
+    VALUES (test_filter, 3600)
     RETURNING id INTO policy_id;
 
     -- the trigger overwrites any updated_at the statement sets
@@ -68,23 +71,15 @@ BEGIN
     IF (SELECT updated_at FROM mqtt_broker_retained_policies WHERE id = policy_id) < '2001-01-01' THEN
         RAISE EXCEPTION 'retained policy updated_at trigger did not fire';
     END IF;
-END;
-$$;
 
--- Check constraints reject invalid rows.
-DO $$
-DECLARE
-    role_id BIGINT := (SELECT id FROM mqtt_broker_roles WHERE name = 'vehicle');
-    user_id BIGINT := (SELECT id FROM mqtt_broker_users WHERE username = 'obu-1@fleet');
-    stmt TEXT;
-BEGIN
+    -- Check constraints reject invalid rows.
     FOREACH stmt IN ARRAY ARRAY[
         $s$INSERT INTO mqtt_broker_roles (name) VALUES ('bad name')$s$,
-        $s$INSERT INTO mqtt_broker_roles (name) VALUES ('vehicle')$s$,
+        format($s$INSERT INTO mqtt_broker_roles (name) VALUES (%L)$s$, test_role),
         format($s$INSERT INTO mqtt_broker_acl_rules (role_id, topic_filter, action) VALUES (%s, '', 'PUBLISH')$s$, role_id),
         format($s$INSERT INTO mqtt_broker_acl_rules (role_id, topic_filter, action) VALUES (%s, 'a', 'READ')$s$, role_id),
         format($s$INSERT INTO mqtt_broker_acl_rules (role_id, topic_filter, action, permission) VALUES (%s, 'a', 'ALL', 'MAYBE')$s$, role_id),
-        format($s$INSERT INTO mqtt_broker_acl_rules (role_id, topic_filter, action) VALUES (%s, 'TIM/#', 'SUBSCRIBE')$s$, role_id),
+        format($s$INSERT INTO mqtt_broker_acl_rules (role_id, topic_filter, action) VALUES (%s, %L, 'SUBSCRIBE')$s$, role_id, test_filter),
         $s$INSERT INTO mqtt_broker_acl_rules (role_id, topic_filter, action) VALUES (-1, 'a', 'ALL')$s$,
         $s$INSERT INTO mqtt_broker_users (username) VALUES ('a/b')$s$,
         $s$INSERT INTO mqtt_broker_users (username) VALUES ('a+b')$s$,
@@ -99,7 +94,7 @@ BEGIN
         $s$INSERT INTO mqtt_broker_retained_policies (topic_filter, ttl_seconds) VALUES ('x', 0)$s$,
         $s$INSERT INTO mqtt_broker_retained_policies (topic_filter, ttl_seconds) VALUES ('x', 315360001)$s$,
         $s$INSERT INTO mqtt_broker_retained_policies (topic_filter, ttl_seconds) VALUES ('', 10)$s$,
-        $s$INSERT INTO mqtt_broker_retained_policies (topic_filter, ttl_seconds) VALUES ('TIM/#', 10)$s$
+        format($s$INSERT INTO mqtt_broker_retained_policies (topic_filter, ttl_seconds) VALUES (%L, 10)$s$, test_filter)
     ] LOOP
         BEGIN
             EXECUTE stmt;
@@ -109,17 +104,13 @@ BEGIN
                 NULL;
         END;
     END LOOP;
-END;
-$$;
 
--- Deleting a role or user cascades to its rules, memberships and certificates.
-DO $$
-BEGIN
-    DELETE FROM mqtt_broker_roles WHERE name = 'vehicle';
+    -- Deleting a role or user cascades to its rules, memberships and certificates.
+    DELETE FROM mqtt_broker_roles WHERE id = role_id;
     IF EXISTS (SELECT 1 FROM mqtt_broker_acl_rules) OR EXISTS (SELECT 1 FROM mqtt_broker_user_roles) THEN
         RAISE EXCEPTION 'role delete did not cascade';
     END IF;
-    DELETE FROM mqtt_broker_users WHERE username = 'obu-1@fleet';
+    DELETE FROM mqtt_broker_users WHERE id = user_id;
     IF EXISTS (SELECT 1 FROM mqtt_broker_client_certificates) THEN
         RAISE EXCEPTION 'user delete did not cascade to certificates';
     END IF;
