@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Retained messages: delivery to new subscribers, expiry by retained policy
+# Retained messages: delivery to new subscribers, MQTT 5 publish expiry and policy expiry
 # (test/tim/expiring/# expires after 10 s), and listing and deleting them
 # through the admin API. Needs 01-setup.sh first.
 source "$(dirname "$0")/lib.sh"
 
 section "Retained messages"
 mqtt mosquitto_pub -u "$RSU_USER" -P "$RSU_PASS" -t test/tim/expiring/1 -m expires-soon -r -q 1 >/dev/null
+mqtt mosquitto_pub -u "$RSU_USER" -P "$RSU_PASS" -t test/tim/publisher/1 -m publisher-only -r -q 1 -V mqttv5 -D publish message-expiry-interval 10 >/dev/null
 published=$(date +%s)
 mqtt mosquitto_pub -u "$RSU_USER" -P "$RSU_PASS" -t test/tim/kept/1 -m kept-forever -r -q 1 >/dev/null
 
@@ -13,7 +14,8 @@ section "Admin API: list"
 api GET "/retained-messages?filter=test%2Ftim%2F%23"
 expect_status "list retained messages under test/tim/#" 200
 expect_contains "message with a policy shows expiresAt" '"topic":"test/tim/expiring/1"[^}]*"expiresAt"' "$HTTP_BODY"
-expect_absent "message without a policy has no expiresAt" '"topic":"test/tim/kept/1"[^}]*"expiresAt"' "$HTTP_BODY"
+expect_contains "MQTT 5 expiry shown without a policy" '"topic":"test/tim/publisher/1"[^}]*"expiresAt"' "$HTTP_BODY"
+expect_absent "message without a deadline has no expiresAt" '"topic":"test/tim/kept/1"[^}]*"expiresAt"' "$HTTP_BODY"
 api GET "/retained-messages?filter=test%2Ftim%2Fkept%2F%2B&includePayload=true"
 expect_contains "payload included on request (base64)" "\"payloadBase64\":\"$(printf kept-forever | base64)\"" "$HTTP_BODY"
 api GET "/retained-messages?filter=a%2F%23%2Fb"
@@ -21,6 +23,7 @@ expect_status "invalid filter rejected" 400
 
 section "Delivery to new subscribers"
 out=$(mqtt mosquitto_sub -u "$MON_USER" -P "$MON_PASS" -t 'test/tim/#' -v -W 2 -V mqttv5)
+expect_contains "subscriber gets the MQTT 5 retained publish" "test/tim/publisher/1 publisher-only" "$out"
 expect_contains "new subscriber gets the retained message with a policy" "test/tim/expiring/1 expires-soon" "$out"
 expect_contains "new subscriber gets the retained message without a policy" "test/tim/kept/1 kept-forever" "$out"
 out=$(mqtt mosquitto_sub -u "$MON_USER" -P "$MON_PASS" -t 'test/tim/#' -v -W 2 -V mqttv311)
@@ -33,6 +36,7 @@ if [[ "$wait" -gt 0 ]]; then
     sleep "$wait"
 fi
 out=$(mqtt mosquitto_sub -u "$MON_USER" -P "$MON_PASS" -t 'test/tim/#' -v -W 2 -V mqttv5)
+expect_absent "MQTT 5 publish expired without a policy" "publisher-only" "$out"
 expect_absent "retained message deleted after its TTL" "expires-soon" "$out"
 expect_contains "retained message without a policy kept" "kept-forever" "$out"
 

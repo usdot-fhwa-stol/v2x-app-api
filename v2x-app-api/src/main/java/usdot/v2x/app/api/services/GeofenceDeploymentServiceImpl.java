@@ -9,6 +9,7 @@ import usdot.v2x.app.api.models.geofence.GeofenceDeploymentResponse;
 import usdot.v2x.app.api.models.geofence.GeofenceGeohash;
 import usdot.v2x.app.api.repositories.GeofenceDeploymentRepository;
 import usdot.v2x.app.api.repositories.GeofenceGeohashRepository;
+import usdot.v2x.app.api.utils.TimGeofenceId;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -38,6 +40,12 @@ public class GeofenceDeploymentServiceImpl implements GeofenceDeploymentService 
     public GeofenceDeploymentResponse createGeofenceDeployment(GeofenceDeploymentRequest request) {
         log.info("Creating or updating Geofence deployment for Geofence ID: {}", request.getGeofenceId());
 
+        Optional<String> timPacketId = TimGeofenceId.MSG_TYPE.equals(request.getMsgType())
+                ? TimGeofenceId.packetId(request.getGeofenceId())
+                : Optional.empty();
+        // Must precede the reads below so they see a concurrent deposit's commit
+        timPacketId.ifPresent(this::lockTimPacketId);
+
         // Check if Geofence ID already exists
         boolean isUpdate = geofenceDeploymentRepository.existsByGeofenceId(request.getGeofenceId());
         if (isUpdate) {
@@ -56,6 +64,8 @@ public class GeofenceDeploymentServiceImpl implements GeofenceDeploymentService 
             // Create new Geofence deployment
             savedDeployment = createNewGeofenceDeployment(request);
         }
+
+        timPacketId.ifPresent(packetId -> deactivateReplacedTims(packetId, request.getGeofenceId()));
 
         log.info("Successfully {} Geofence deployment for Geofence ID: {}", isUpdate ? "updated" : "created",
                 request.getGeofenceId());
@@ -229,6 +239,33 @@ public class GeofenceDeploymentServiceImpl implements GeofenceDeploymentService 
                 .expiresAt(geofenceDeployment.getExpiresAt())
                 .geohashes(geohashes)
                 .build();
+    }
+
+    /**
+     * Serialize deposits of the same TIM packetID until the transaction ends.
+     * Otherwise concurrent deposits with different msgCnts would not see each
+     * other's uncommitted row, and both would stay active.
+     */
+    private void lockTimPacketId(String packetId) {
+        jdbcTemplate.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", packetId);
+    }
+
+    /**
+     * Deactivate every other active deployment of a TIM packetID. The latest
+     * deposit wins regardless of msgCnt order, since msgCnt wraps from 127 to 0.
+     */
+    private void deactivateReplacedTims(String packetId, String currentGeofenceId) {
+        String sql = """
+                UPDATE geofence_deployments gd
+                SET is_active = false, updated_at = CURRENT_TIMESTAMP
+                WHERE gd.is_active = true AND gd.msg_type = ? AND gd.geofence_id <> ? AND %s = ?
+                """.formatted(TimGeofenceId.PACKET_ID_SQL);
+
+        int replaced = jdbcTemplate.update(sql, TimGeofenceId.MSG_TYPE, currentGeofenceId, packetId);
+        if (replaced > 0) {
+            log.info("Deactivated {} older deployment(s) of TIM packetID {}, replaced by {}", replaced, packetId,
+                    currentGeofenceId);
+        }
     }
 
     /**
