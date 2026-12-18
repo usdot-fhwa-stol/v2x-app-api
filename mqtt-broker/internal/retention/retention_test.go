@@ -93,6 +93,31 @@ func newTestHook() (*Hook, *fakeStore, *clock, *[]string) {
 	return h, store, c, &expired
 }
 
+func TestPublisherExpiryReporting(t *testing.T) {
+	h, store, c, _ := newTestHook()
+	pk := store.retain("tim/1", c.t.Unix())
+	pk.Expiry = c.t.Add(time.Minute).Unix()
+	store.messages[pk.TopicName] = pk
+	h.OnRetainMessage(nil, pk, 1)
+
+	check := func(want time.Duration, queued int) {
+		t.Helper()
+		at, ok := h.ExpiresAt(pk.TopicName)
+		if !ok || !at.Equal(c.t.Add(want)) || h.Scheduled() != 1 || len(h.queue) != queued {
+			t.Fatalf("expiry %v, scheduled %d, queued %d", at, h.Scheduled(), len(h.queue))
+		}
+	}
+	check(time.Minute, 0)
+	h.SetPolicies(NewPolicies([]Policy{{Filter: "tim/#", TTL: time.Second}}))
+	check(time.Second, 1)
+	h.SetPolicies(NewPolicies([]Policy{{Filter: "tim/#", TTL: time.Hour}}))
+	check(time.Minute, 0)
+	h.OnRetainedExpired(pk.TopicName)
+	if h.Scheduled() != 0 {
+		t.Fatal("expired message still counted")
+	}
+}
+
 func TestExpiresRetainedMessages(t *testing.T) {
 	h, store, c, expired := newTestHook()
 	h.SetPolicies(NewPolicies([]Policy{{Filter: "a/#", TTL: 10 * time.Second}}))
