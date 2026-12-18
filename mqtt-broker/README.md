@@ -187,3 +187,10 @@ go vet ./...
 go test -race ./...
 docker build -t v2x-mqtt-broker .
 ```
+
+### MQTT client IDs
+
+For exact client lookup and disconnect, use GET or DELETE on
+`/prd/v3/admin/broker/client?clientId={encodedId}`. URL-encode the entire ID
+as a query value so slashes, spaces and plus signs survive routing.
+The original path endpoints remain available for simple IDs.
