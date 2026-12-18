@@ -61,8 +61,19 @@ for m in 010_add_mqtt_providers 011_add_mqtt_publish_settings; do
 done
 ```
 
-Both scripts are safe to re-run and never overwrite admin changes. Then deploy
-the new image.
+The commands above only update PostgreSQL. Neither migration checks user roles.
+When seeding providers, migration 010 skips existing provider keys. Migration
+011 switches AV to MQTT 5 only if the AV row still has
+`updated_by = 'migration-010'`. If an administrator has edited the row through
+the API, the migration leaves its MQTT version unchanged.
+
+After both migrations succeed, deploy the API separately. If you build from
+source, run this from the repository root on the version you want to deploy.
+It rebuilds and starts the API without restarting its dependencies.
+
+```bash
+docker compose --profile all up -d --build --no-deps v2x-app-api
+```
 
 ## 4. Configure AV (admin)
 
