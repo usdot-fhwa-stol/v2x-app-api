@@ -40,10 +40,14 @@ the new one; when only `expires_at` changes, the new message replaces the old on
 on the same topic and no clear is sent. Retained messages and clears are keyed by
 geohash, so Kafka keeps them in order.
 
-A deployment that reaches its `expires_at` gets no clear: its MQTT message
-expiry already removes it from the broker. Clears are only known while the
-service runs: a message removed while it was down is removed by its message
-expiry instead.
+When a deployment reaches `expires_at`, the producer stops sending it without
+publishing a clear. On MQTT 5, the broker removes the retained message when
+its message expiry interval elapses. This also handles deployments removed
+while the producer was offline, once their original expiry time arrives.
+
+MQTT 3.1.1 has no message expiry. A retained message can remain available to
+new subscribers after the deployment ends, until another publish overwrites
+it or explicitly clears the topic.
 
 ## Publish loop
 

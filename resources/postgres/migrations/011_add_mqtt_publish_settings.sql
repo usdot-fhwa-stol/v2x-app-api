@@ -32,7 +32,7 @@ DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_mqtt_providers_etx_mqtt_version') THEN
         ALTER TABLE mqtt_providers ADD CONSTRAINT chk_mqtt_providers_etx_mqtt_version
-            CHECK (connection_source <> 'ETX_CONNECTION' OR mqtt_version = 'V3_1_1');
+            CHECK (connection_source <> 'ETX_CONNECTION' OR mqtt_version <> 'V5');
     END IF;
 END $$;
 
@@ -53,7 +53,7 @@ DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_mqtt_provider_message_topics_retain') THEN
         ALTER TABLE mqtt_provider_message_topics ADD CONSTRAINT chk_mqtt_provider_message_topics_retain
-            CHECK (retain = FALSE OR direction = 'PUBLISH');
+            CHECK (NOT retain OR direction = 'PUBLISH');
     END IF;
 END $$;
 

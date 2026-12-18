@@ -29,7 +29,7 @@ public final class BrokerRuntimeDtos {
             @Schema(description = "Most clients connected at once since start") long clientsMaximum,
             long subscriptions,
             long retainedMessages,
-            @Schema(description = "Retained messages a retained message policy will delete") long retainedMessagesWithExpiry,
+            @Schema(description = "Retained messages with a publish or broker expiry deadline") long retainedMessagesWithExpiry,
             long inflightMessages,
             long messagesReceived,
             long messagesSent,
@@ -83,7 +83,7 @@ public final class BrokerRuntimeDtos {
             int payloadSize,
             int qos,
             Instant publishedAt,
-            @Schema(description = "When a retained message policy deletes it; absent when no policy applies") Instant expiresAt,
+            @Schema(description = "Earliest expiry from the MQTT publish, broker cap or retained policy. Absent when none applies.") Instant expiresAt,
             @Schema(description = "Base64 payload, only with includePayload=true") String payloadBase64) {
     }
 

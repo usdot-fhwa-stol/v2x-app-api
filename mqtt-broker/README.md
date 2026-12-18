@@ -51,8 +51,6 @@ curl -X POST $API/roles -H "Authorization: Bearer $TOKEN" -H 'Content-Type: appl
   ]}'
 curl -X POST $API/users -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{
   "username": "obu-1234", "password": "a long random password", "roles": ["vehicle"]}'
-curl -X POST $API/retained-policies -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{
-  "topicFilter": "TIM/#", "ttlSeconds": 3600}'
 
 mosquitto_sub -h localhost -u obu-1234 -P 'a long random password' -t 'TIM/#' -V mqttv5
 ```
@@ -123,12 +121,19 @@ Certificates are checked against their validity dates.
 
 ## Retained messages
 
-A retained message policy deletes retained messages on matching topics `ttlSeconds`
+For jpo-mec-deposit, leave retained policies unset for the published topics
+and keep `MQTT_BROKER_MAX_MESSAGE_EXPIRY=0`. The broker honors the MQTT 5
+Message Expiry Interval on each publish. Set the topic's `messageExpirySeconds`
+to cover the intended lifetime because unchanged TIMs are not refreshed.
+
+An optional retained message policy deletes retained messages on matching topics `ttlSeconds`
 after they were published. When several policies match, the most specific filter
 wins: at the first level where they differ, a literal level beats `+`, and `+`
 beats `#`. A policy change also applies to messages already retained, counting from
-when they were published. An MQTT 5 message expiry interval still applies when it is
-shorter. Retained messages without a policy are kept until replaced or cleared.
+when they were published. The earliest applicable deadline determines expiry.
+The admin API includes each such message once in `retainedMessagesWithExpiry`
+and reports its deadline as `expiresAt`. A message without a deadline stays
+retained until replaced or cleared.
 
 With `MQTT_BROKER_PERSISTENCE=retained` (the default) retained messages survive
 restarts in `/data`; `full` keeps persistent sessions and queued messages too.
@@ -209,7 +214,7 @@ only bash, curl and Docker. Run them from the repository root:
 | `01-setup.sh` | Creates the `test-*` roles, users, a pinned certificate, a trusted CA and a retained policy; input validation |
 | `02-auth-acl.sh` | Password login on MQTT 5, 3.1.1 and 3.1; refused logins; publish and subscribe rules; DENY rules |
 | `03-certificates.sh` | TLS; pinned-certificate and common-name login; untrusted and mismatched certificates |
-| `04-retained.sh` | Retained delivery, expiry after the policy's TTL, listing and deleting through the API |
+| `04-retained.sh` | Retained delivery, MQTT 5 publish expiry and optional policy expiry, listing and deleting through the API |
 | `05-runtime.sh` | Status, clients, disconnecting a client, rule changes on live connections, disabling a user |
 | `06-throughput.sh` | Runs [`throughput.py`](scripts/throughput.py): J2735 traffic (BSM, SPAT, MAP, TIM and more, as UPER bytes from [`scripts/j2735`](scripts/j2735)) on `v1/g32/{geohash}/{messageId}` topics at a fixed rate. Every message must arrive byte for byte; reports latency and broker counters. Pass `--help` for its options |
 | `cleanup.sh` | Removes everything the scripts created |
