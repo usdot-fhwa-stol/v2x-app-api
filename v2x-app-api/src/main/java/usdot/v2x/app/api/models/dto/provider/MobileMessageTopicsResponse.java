@@ -40,12 +40,18 @@ public class MobileMessageTopicsResponse {
         @Schema(description = "J2735 DSRCmsgID", example = "18")
         private Integer messageId;
         @Schema(description = "Topic with variables resolved; the app replaces '@' with the geohash path and, "
-                + "for subscriptions, expands '|' alternatives", example = "MAP/unsigned/J2735/DDOT|Raven/+")
+                + "for subscriptions, expands '|' alternatives. In publish topics the publisher replaces "
+                + "{senderId} with its own ID. ETX_CONNECTION publish topics also preserve ${clientType} and "
+                + "${clientSubtype} for the client to replace with its registered type and subtype.", example = "MAP/unsigned/J2735/DDOT|Raven/+")
         private String topic;
         @Schema(example = "UNSIGNED_UPER")
         private PayloadFormat payloadFormat;
         @Schema(description = "BINARY: the encoded bytes as-is; HEX: the bytes as a hex string", example = "HEX")
         private PayloadEncoding payloadEncoding;
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        @Schema(description = "How to expand '@', from the ACL rule that allows the topic; omitted for topics "
+                + "without '@' and for ETX")
+        private GeohashTopicSpec geohash;
         @JsonInclude(JsonInclude.Include.NON_NULL)
         @Schema(description = "MQTT QoS 1 or 2; omitted for QoS 0", example = "1")
         private Integer qos;

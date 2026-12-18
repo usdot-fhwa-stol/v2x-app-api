@@ -132,6 +132,14 @@ public class ProviderAdminService {
             throw new IllegalArgumentException("payloadFormat is required: one of " + List.of(PayloadFormat.values()));
         }
 
+        if (provider.getConnectionSource() == ConnectionSource.ETX_CONNECTION
+                && request.getConnectionSource() != ConnectionSource.ETX_CONNECTION
+                && messageTopicRepository.findAllByProviderIdOrderByDirectionAscMessageCodeAsc(provider.getId()).stream()
+                        .anyMatch(topic -> topic.getTopic().contains("${"))) {
+            throw new ProviderConfigurationConflictException(
+                    "Remove ETX client placeholders from message topics before changing the connection source");
+        }
+
         provider.setDisplayName(displayName);
         provider.setProviderType(type);
         provider.setEnabled(request.getEnabled() == null || request.getEnabled());
@@ -299,6 +307,9 @@ public class ProviderAdminService {
             throw new IllegalArgumentException(
                     "variable name must start with a letter and contain only letters, digits or '_' (at most 64)");
         }
+        if (TopicTemplateValidator.SENDER_ID.equals(name)) {
+            throw new IllegalArgumentException("variable name '" + name + "' is reserved: publishers replace it with their own ID");
+        }
         List<String> normalized = values == null ? List.of() : new ArrayList<>(values);
         TopicTemplateResolver.validateValues(name, normalized, null);
         for (String value : normalized) {
@@ -399,7 +410,7 @@ public class ProviderAdminService {
             throw new IllegalArgumentException("topic is required (at most " + MAX_TOPIC_LENGTH + " characters)");
         }
         if (parsedDirection == MessageTopicDirection.PUBLISH) {
-            TopicTemplateValidator.validatePublishTopic(template, new GeohashTopicSpec());
+            TopicTemplateValidator.validatePublishTopic(template, new GeohashTopicSpec(), provider.getConnectionSource());
         } else {
             TopicTemplateValidator.validateSubscribeTopic(template, new GeohashTopicSpec());
         }
