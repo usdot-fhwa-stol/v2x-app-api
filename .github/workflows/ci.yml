@@ -10,34 +10,97 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
       - name: Build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '22'
           cache: 'gradle'
-      - run: cd ./v2x-app-api && ./gradlew build --no-daemon
+      - run: cd ./v2x-app-api && ./gradlew build jacocoTestReport --no-daemon
+      - name: Upload Sonar inputs
+        uses: actions/upload-artifact@v7
+        with:
+          name: sonar-v2x-app-api
+          if-no-files-found: error
+          path: |
+            v2x-app-api/build/classes/java/main
+            v2x-app-api/build/classes/java/test
+            v2x-app-api/build/reports/jacoco/test/jacocoTestReport.xml
+      - name: Add coverage PR comment (V2X App API)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: madrapps/jacoco-report@v1.8.0
+        with:
+          title: JaCoCo Coverage Report (V2X App API)
+          update-comment: true
+          paths: ${{ github.workspace }}/v2x-app-api/build/reports/jacoco/test/jacocoTestReport.xml
+          token: ${{ secrets.GITHUB_TOKEN }}
+          min-coverage-overall: 80
 
   kafka-producer-test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '23'
           cache: 'gradle'
           cache-dependency-path: kafka-producer/**/build.gradle
-      - run: cd ./kafka-producer && ./gradlew build --no-daemon
+      - run: cd ./kafka-producer && ./gradlew build jacocoTestReport --no-daemon
+      - name: Upload Sonar inputs
+        uses: actions/upload-artifact@v7
+        with:
+          name: sonar-kafka-producer
+          if-no-files-found: error
+          path: |
+            kafka-producer/build/classes/java/main
+            kafka-producer/build/classes/java/test
+            kafka-producer/build/reports/jacoco/test/jacocoTestReport.xml
+      - name: Add coverage PR comment (Kafka Producer)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: madrapps/jacoco-report@v1.8.0
+        with:
+          title: JaCoCo Coverage Report (Kafka Producer)
+          update-comment: true
+          paths: ${{ github.workspace }}/kafka-producer/build/reports/jacoco/test/jacocoTestReport.xml
+          token: ${{ secrets.GITHUB_TOKEN }}
+          min-coverage-overall: 80
+
+  sonar:
+    needs: [test, kafka-producer-test]
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: sonar-v2x-app-api
+          path: v2x-app-api/build
+      - uses: actions/download-artifact@v8
+        with:
+          name: sonar-kafka-producer
+          path: kafka-producer/build
+      - name: Run SonarCloud scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
