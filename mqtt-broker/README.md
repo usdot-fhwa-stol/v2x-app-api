@@ -67,6 +67,13 @@ All need a Keycloak token with `ROLE_ADMIN`.
 | `GET/POST /users/{username}/certificates`, `DELETE /users/{username}/certificates/{fingerprint}` | Client certificates pinned to a user (PEM in, SHA-256 fingerprint out). |
 | `GET/POST /trusted-cas`, `DELETE /trusted-cas/{name}` | CAs for common-name login. |
 | `GET/POST /retained-policies`, `DELETE /retained-policies/{id}` | Retained message expiry, upserted by topic filter. |
+| `GET /status` | Version, uptime, client and message counters, configuration version. |
+| `GET /clients`, `GET/DELETE /clients/{clientId}` | Connected clients and persistent sessions; DELETE disconnects and discards the session. |
+| `GET/DELETE /retained-messages` | Lists retained messages (`filter`, `limit`, `includePayload`) or deletes one (`topic`). |
+| `POST /reload` | Reloads configuration now (not normally needed). |
+
+The runtime endpoints (`/status` and below) call the broker's internal admin API,
+which needs the same `MQTT_BROKER_ADMIN_TOKEN` on both services.
 
 ## Access rules
 
@@ -187,6 +194,44 @@ go vet ./...
 go test -race ./...
 docker build -t v2x-mqtt-broker .
 ```
+
+### Test a running stack
+
+[`scripts/`](scripts) holds end-to-end checks that run against the compose stack
+(postgres, keycloak, v2x-app-api and mqtt-broker). They configure the broker through
+v2x-app-api's admin endpoints as the local `admin` user, and run MQTT clients from the
+`eclipse-mosquitto` and `python:3.12-slim` images on the compose network, so they need
+only bash, curl and Docker. Run them from the repository root:
+
+```bash
+./mqtt-broker/scripts/run-all.sh             # everything; leaves the test configuration in place
+./mqtt-broker/scripts/run-all.sh --cleanup   # and removes it at the end
+./mqtt-broker/scripts/02-auth-acl.sh         # or one script at a time, after 01-setup.sh
+```
+
+| Script | Checks |
+|--------|--------|
+| `01-setup.sh` | Creates the `test-*` roles, users, a pinned certificate, a trusted CA and a retained policy; input validation |
+| `02-auth-acl.sh` | Password login on MQTT 5, 3.1.1 and 3.1; refused logins; publish and subscribe rules; DENY rules |
+| `03-certificates.sh` | TLS; pinned-certificate and common-name login; untrusted and mismatched certificates |
+| `04-retained.sh` | Retained delivery, MQTT 5 publish expiry and optional policy expiry, listing and deleting through the API |
+| `05-runtime.sh` | Status, clients, disconnecting a client, rule changes on live connections, disabling a user |
+| `06-throughput.sh` | Runs [`throughput.py`](scripts/throughput.py): J2735 traffic (BSM, SPAT, MAP, TIM and more, as UPER bytes from [`scripts/j2735`](scripts/j2735)) on `v1/g32/{geohash}/{messageId}` topics at a fixed rate. Every message must arrive byte for byte; reports latency and broker counters. Pass `--help` for its options |
+| `cleanup.sh` | Removes everything the scripts created |
+
+`03-certificates.sh` needs the broker started with a server certificate and common-name
+login (`MQTT_BROKER_TLS_CERT_FILE`, `MQTT_BROKER_TLS_CN_AUTH=true`) and the matching
+development certificates in `resources/mqtt-broker/certs` (`ca`, `server`, `client`, `cn`
+and `rogue`, each a `.pem` and `.key`). Settings such as `API_URL`, `ADMIN_USER` and
+`CERTS_DIR` are listed in [`scripts/lib.sh`](scripts/lib.sh).
+
+The broker needs Go 1.26. Its dependencies are permissively licensed: Mochi MQTT (MIT),
+pgx (MIT), Prometheus client_golang (Apache-2.0), golang.org/x/crypto (BSD-3-Clause) and
+Pebble (BSD-3-Clause).
+The throughput check rejects duplicate publisher and sequence IDs as well as
+incorrect delivery totals. MQTT 5 carries the ID in user properties. MQTT 3.1.1
+uses a 12-byte benchmark header before the UPER sample, removed before byte
+comparison. Use MQTT 5 for unmodified wire payloads.
 
 ### MQTT client IDs
 
