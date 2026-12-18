@@ -28,9 +28,8 @@ func (noMetrics) WideAreaPublish(int)       { /* Metrics are optional. */ }
 func (noMetrics) RegionalRejected()         { /* Metrics are optional. */ }
 func (noMetrics) WideAreaRetained(int, int) { /* Metrics are optional. */ }
 
-// Hook is the Mochi hook that routes wide-area publishes. It needs the Mochi
-// patches in third_party/mochi (OnSelectSubscribers for every publish, and
-// OnSelectRetained).
+// Hook routes wide-area publishes using the FHWA Mochi fork's OnSelectSubscribers
+// hook for every publish and OnSelectRetained for retained messages.
 type Hook struct {
 	mqtt.HookBase
 

@@ -277,8 +277,8 @@ development certificates in `resources/mqtt-broker/certs` (`ca`, `server`, `clie
 and `rogue`, each a `.pem` and `.key`). Settings such as `API_URL`, `ADMIN_USER` and
 `CERTS_DIR` are listed in [`scripts/lib.sh`](scripts/lib.sh).
 
-The broker needs Go 1.26. Mochi is used from a patched copy in
-[`third_party/mochi`](third_party/mochi) (see its [`PATCHES.md`](third_party/mochi/PATCHES.md)).
+The broker uses Go 1.26 and the [Mochi fork](https://github.com/usdot-fhwa-stol/server/tree/v2.7.9-v2x.2)
+pinned in `go.mod`.
 Its dependencies are permissively licensed: Mochi MQTT (MIT),
 pgx (MIT), Prometheus client_golang (Apache-2.0), golang.org/x/crypto (BSD-3-Clause) and
 Pebble (BSD-3-Clause).
