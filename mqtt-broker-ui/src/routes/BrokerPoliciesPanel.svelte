@@ -64,7 +64,8 @@
 
 <section class="space-y-4">
 	<p class="text-sm text-gray-600">
-		Retained messages on a matching topic are deleted this many seconds after they were published.
+		Policies are optional. A policy can shorten the MQTT 5 publish expiry.
+		Leave jpo-mec-deposit topics without a policy to use the publisher's interval.
 	</p>
 	{#if messageText}
 		<p class="text-sm" role="status">{messageText}</p>

@@ -9285,7 +9285,7 @@
           "retainedMessagesWithExpiry": {
             "type": "integer",
             "format": "int64",
-            "description": "Retained messages a retained message policy will delete"
+            "description": "Retained messages with a publish or broker expiry deadline"
           },
           "inflightMessages": {
             "type": "integer",
@@ -9351,7 +9351,7 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time",
-            "description": "When a retained message policy deletes it; absent when no policy applies"
+            "description": "Earliest expiry from the MQTT publish, broker cap or retained policy. Absent when none applies."
           },
           "payloadBase64": {
             "type": "string",

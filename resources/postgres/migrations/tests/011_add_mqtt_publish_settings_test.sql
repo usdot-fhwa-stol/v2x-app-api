@@ -21,11 +21,9 @@ BEGIN
     IF (SELECT mqtt_version FROM mqtt_providers WHERE provider_key = 'av') <> 'V5' THEN
         RAISE EXCEPTION 'AV must be switched to V5';
     END IF;
-    IF (SELECT mqtt_version FROM mqtt_providers WHERE provider_key = 'nmi') <> 'V3_1_1' THEN
-        RAISE EXCEPTION 'NMI must stay V3_1_1';
-    END IF;
-    IF (SELECT mqtt_version FROM mqtt_providers WHERE provider_key = 'etx') <> 'V3_1_1' THEN
-        RAISE EXCEPTION 'ETX must stay V3_1_1';
+    IF (SELECT COUNT(*) FROM mqtt_providers
+        WHERE provider_key IN ('nmi', 'etx') AND mqtt_version = 'V3_1_1') <> 2 THEN
+        RAISE EXCEPTION 'NMI and ETX must stay V3_1_1';
     END IF;
     IF (SELECT updated_by FROM mqtt_providers WHERE provider_key = 'av') <> 'migration-010' THEN
         RAISE EXCEPTION 'AV updated_by must be left as is';
@@ -44,7 +42,7 @@ END;
 $$;
 
 -- An admin who set AV back to V3_1_1 keeps it on a re-run.
-UPDATE mqtt_providers SET mqtt_version = 'V3_1_1', updated_by = 'admin' WHERE provider_key = 'av';
+UPDATE mqtt_providers SET mqtt_version = DEFAULT, updated_by = 'admin' WHERE provider_key = 'av';
 \ir ../011_add_mqtt_publish_settings.sql
 DO $$
 BEGIN
@@ -59,17 +57,23 @@ UPDATE mqtt_providers SET mqtt_version = 'V5' WHERE provider_key = 'av';
 DO $$
 DECLARE
     v_av BIGINT := (SELECT id FROM mqtt_providers WHERE provider_key = 'av');
+    v_publish_id BIGINT;
+    v_subscribe_id BIGINT;
     bad INTEGER;
 BEGIN
     -- A retained TIM publish topic with QoS 1 and an expiry is accepted.
     INSERT INTO mqtt_provider_message_topics (provider_id, direction, message_code, topic,
             qos, retain, message_expiry_seconds)
-    VALUES (v_av, 'PUBLISH', 'TIM', 'TIM/unsigned/J2735/@', 1, TRUE, 3600);
+    VALUES (v_av, 'PUBLISH', 'TIM', 'TIM/unsigned/J2735/@', 1, TRUE, 3600)
+    RETURNING id INTO v_publish_id;
+
+    SELECT id INTO STRICT v_subscribe_id FROM mqtt_provider_message_topics
+    WHERE provider_id = v_av AND direction = 'SUBSCRIBE' AND message_code = 'TIM';
 
     FOREACH bad IN ARRAY ARRAY[-1, 3] LOOP
         BEGIN
             UPDATE mqtt_provider_message_topics SET qos = bad
-            WHERE provider_id = v_av AND direction = 'PUBLISH' AND message_code = 'TIM';
+            WHERE id = v_publish_id;
             RAISE EXCEPTION 'qos % was accepted', bad;
         EXCEPTION WHEN check_violation THEN
             NULL;
@@ -79,7 +83,7 @@ BEGIN
     FOREACH bad IN ARRAY ARRAY[0, -5] LOOP
         BEGIN
             UPDATE mqtt_provider_message_topics SET message_expiry_seconds = bad
-            WHERE provider_id = v_av AND direction = 'PUBLISH' AND message_code = 'TIM';
+            WHERE id = v_publish_id;
             RAISE EXCEPTION 'message_expiry_seconds % was accepted', bad;
         EXCEPTION WHEN check_violation THEN
             NULL;
@@ -87,24 +91,21 @@ BEGIN
     END LOOP;
 
     BEGIN
-        UPDATE mqtt_provider_message_topics SET retain = TRUE
-        WHERE provider_id = v_av AND direction = 'SUBSCRIBE' AND message_code = 'TIM';
+        UPDATE mqtt_provider_message_topics SET retain = TRUE WHERE id = v_subscribe_id;
         RAISE EXCEPTION 'retain on a SUBSCRIBE topic was accepted';
     EXCEPTION WHEN check_violation THEN
         NULL;
     END;
 
     BEGIN
-        UPDATE mqtt_provider_message_topics SET message_expiry_seconds = 60
-        WHERE provider_id = v_av AND direction = 'SUBSCRIBE' AND message_code = 'TIM';
+        UPDATE mqtt_provider_message_topics SET message_expiry_seconds = 60 WHERE id = v_subscribe_id;
         RAISE EXCEPTION 'message expiry on a SUBSCRIBE topic was accepted';
     EXCEPTION WHEN check_violation THEN
         NULL;
     END;
 
     -- QoS applies to both directions.
-    UPDATE mqtt_provider_message_topics SET qos = 2
-    WHERE provider_id = v_av AND direction = 'SUBSCRIBE' AND message_code = 'TIM';
+    UPDATE mqtt_provider_message_topics SET qos = 2 WHERE id = v_subscribe_id;
 
     BEGIN
         UPDATE mqtt_providers SET mqtt_version = 'V4' WHERE provider_key = 'nmi';

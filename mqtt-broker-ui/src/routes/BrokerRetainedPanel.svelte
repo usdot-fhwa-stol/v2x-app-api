@@ -102,6 +102,7 @@
 	{#if list}
 		<p class="text-xs text-gray-500">
 			Showing {list.messages.length} of {list.total}{list.truncated ? ' (truncated)' : ''}.
+			Expires shows the earliest deadline set by the publisher or broker.
 		</p>
 		<div class="overflow-x-auto rounded border border-gray-200 bg-white">
 			<table class="min-w-full text-left text-sm">

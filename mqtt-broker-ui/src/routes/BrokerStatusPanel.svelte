@@ -156,7 +156,7 @@
 				</dd>
 			</div>
 			<div class="rounded border border-gray-200 bg-white p-3">
-				<dt class="text-xs text-gray-500">Retained with expiry</dt>
+				<dt class="text-xs text-gray-500">Retained with publish or broker expiry</dt>
 				<dd class="font-medium">{status.retainedMessagesWithExpiry}</dd>
 			</div>
 			<div class="rounded border border-gray-200 bg-white p-3">
