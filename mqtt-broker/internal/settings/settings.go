@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/freshness"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/regional"
 )
 
@@ -84,6 +85,9 @@ type Settings struct {
 	//   MQTT_BROKER_REGIONAL_PREFIXES: comma-separated topic prefixes, default "vzimp/1/Regional"; empty turns it off
 	Regional regional.Layout
 
+	// Per-type J2735 age limits at publish time, disabled by default.
+	J2735MaxAge freshness.Limits
+
 	// Logging
 	LogLevel  string // MQTT_BROKER_LOG_LEVEL: debug, info (default), warn or error
 	LogFormat string // MQTT_BROKER_LOG_FORMAT: json (default) or text
@@ -97,6 +101,10 @@ func Load() (*Settings, error) {
 // LoadFrom reads the settings with lookup, which tests can stub.
 func LoadFrom(lookup func(string) (string, bool)) (*Settings, error) {
 	r := reader{lookup: lookup}
+	limits, err := freshness.ParseLimits(r.str("MQTT_BROKER_J2735_MAX_AGE", ""))
+	if err != nil {
+		r.errs = append(r.errs, fmt.Errorf("MQTT_BROKER_J2735_MAX_AGE: %w", err))
+	}
 	s := &Settings{
 		TCPAddress:   r.str("MQTT_BROKER_TCP_ADDRESS", ":1883"),
 		TLSAddress:   r.str("MQTT_BROKER_TLS_ADDRESS", ":8883"),
@@ -138,6 +146,8 @@ func LoadFrom(lookup func(string) (string, bool)) (*Settings, error) {
 		Regional: regional.Layout{
 			Prefixes: splitList(r.str("MQTT_BROKER_REGIONAL_PREFIXES", strings.Join(regional.DefaultLayout().Prefixes, ","))),
 		},
+
+		J2735MaxAge: limits,
 
 		LogLevel:  strings.ToLower(r.str("MQTT_BROKER_LOG_LEVEL", "info")),
 		LogFormat: strings.ToLower(r.str("MQTT_BROKER_LOG_FORMAT", "json")),

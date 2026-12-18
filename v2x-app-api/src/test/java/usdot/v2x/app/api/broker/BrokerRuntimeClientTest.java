@@ -26,6 +26,7 @@ import org.springframework.web.client.RestClient;
 
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClient;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerMetrics;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRejectionList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRetainedMessageList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerStatus;
 
@@ -99,6 +100,24 @@ class BrokerRuntimeClientTest {
         assertNull(list.messages().get(0).expiresAt());
         BrokerClient c = client.client("a/b c");
         assertEquals("x/#", c.subscriptions().get(0).filter());
+        server.verify();
+    }
+
+    @Test
+    void readsRecentRejections() {
+        server.expect(requestTo("http://broker:8081/api/v1/rejections?username=obu-1&limit=10"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("Authorization", "Bearer secret-token"))
+                .andRespond(withSuccess("""
+                        {"rejections":[{"clientId":"car-1","username":"obu-1","protocolVersion":5,
+                          "topic":"v1/g32/d/q/c/j/k/20","messageType":"BSM","reason":"stale",
+                          "error":"J2735 generation time exceeds age limit","rejectedAt":"2026-01-02T03:04:05Z"}],
+                         "total":1,"truncated":false}""", MediaType.APPLICATION_JSON));
+
+        BrokerRejectionList list = client.rejections("obu-1", 10);
+        assertEquals(1, list.total());
+        assertEquals("car-1", list.rejections().get(0).clientId());
+        assertEquals("stale", list.rejections().get(0).reason());
         server.verify();
     }
 

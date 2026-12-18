@@ -119,6 +119,54 @@ same one. With `MQTT_BROKER_TLS_CLIENT_AUTH=optional` (the default) a client wit
 accepted certificate can still log in with a password; with `required` it can't.
 Certificates are checked against their validity dates.
 
+## Rejecting old J2735 publishes
+
+Set `MQTT_BROKER_J2735_MAX_AGE` and restart the broker. The default is empty.
+Only listed message types are checked. Use comma-separated codes and positive
+Go durations. Unknown codes, duplicate entries and invalid durations prevent startup.
+
+```dotenv
+MQTT_BROKER_J2735_MAX_AGE=BSM=2s,PSM=2s,SPAT=5s,SDSM=5s,TIM=30m
+```
+
+These values illustrate the syntax. Choose limits for the actual update rates
+and clock accuracy. At publish time, the broker checks the generation time
+before retaining or forwarding a message. A message exactly at the limit passes.
+An empty retained publish still clears the topic. The freshness check runs
+only at publish time. For retained TIMs, jpo-mec-deposit sets the MQTT 5
+Message Expiry Interval to control removal after acceptance.
+
+The broker recognizes `v1/g32/{geohash path}/{messageId}`,
+`{TYPE}/unsigned/J2735/...` and `.../j2735/{TYPE}[/{packetId}]`. It reads
+binary or hex UPER MessageFrames, the embedded frame in the provider's routed
+protobuf, and the SHA-256 IEEE 1609.2 signedData profile with embedded
+unsecuredData. It does not verify signatures. The decoder reads the frame
+and fields through the clock. It does not validate the rest of the body.
+
+| Clock | Supported codes | Interpretation |
+| --- | --- | --- |
+| Milliseconds within a minute | BSM, CCM, PSM | Use the most recent matching UTC minute, allowing one second of positive skew. Whole-minute replays cannot be distinguished. Use limits well below a minute. |
+| Minute of year | MAP, CSR, EVA, NMEA, PDM, PVD, RSA, RTCM, TIM | Use the end of the indicated minute to avoid premature rejection. Infer the current or previous UTC year. |
+| Minute of year and/or milliseconds | ICA, SPAT, SRM, SSM | Use available precision. A single SPAT intersection can refine the frame time. Multiple intersections use only the frame time. |
+| Calendar time | PDRM, TAM, SDSM, MSCM, RUCCM, RUCRM, TLSM | Apply the encoded UTC offset when present. Assume UTC otherwise. RUCCM requires a single charger. |
+
+Missing or unavailable clocks and unsupported envelopes pass through. An event's
+start time, a TIM validity period and the provider's routing time do not establish
+generation time. Keep the broker and sender clocks synchronized. This check
+does not protect against forged timestamps or reject future dates.
+
+Wills are checked when issued and again before delayed dispatch. Stale or
+malformed Wills are discarded and recorded before retention or delivery.
+An empty retained clear remains valid. Regional Will topics are validated at CONNECT.
+
+At every QoS level, the broker disconnects publishers of rejected messages
+without acknowledging, routing or retaining the publish. Existing retained
+messages stay intact. MQTT 5 clients receive DISCONNECT with reason code
+`0x83` (J2735 message age exceeded limit) or `0x99` (Invalid J2735 ASN.1 payload)
+for a malformed frame, invalid clock encoding or `0x90` for a topic/type mismatch.
+For MQTT 3.x, the broker closes the connection without sending a packet.
+WARN logs include the client, topic and error without the payload.
+
 ## Retained messages
 
 For jpo-mec-deposit, leave retained policies unset for the published topics
@@ -148,14 +196,14 @@ vzimp/1/Regional/{g1}/{g2}/.../{g8}/{clientType}/{clientSubtype}/{vendorId}/{mes
 ```
 
 A sender reaches a whole area by filling the last geohash levels with `-`:
-`d/n/h/1/d/p/-/-` is the level-6 area `dnh1dp` (about 1.2 × 0.6 km), and
+`d/n/h/1/d/p/-/-` is the level-6 area `dnh1dp` (about 1.2 Ã— 0.6 km), and
 `d/n/h/1/d/p/x/-` is the level-7 area `dnh1dpx` (about 150 m square). In MQTT `-` is
 only a literal, so the broker adds the clients subscribed to any cell inside the area:
 
 | Subscription | Level-6 publish `p/-/-` | Level-7 publish `p/x/-` |
 | ------------ | ----------------------- | ----------------------- |
 | One cell, `.../p/x/y/...` | yes | yes |
-| A level-7 area, `.../p/x/+/...` (for example a 3×3 grid of them) | yes | yes |
+| A level-7 area, `.../p/x/+/...` (for example a 3Ã—3 grid of them) | yes | yes |
 | `.../p/+/+/...` or `vzimp/1/Regional/#` | yes (MQTT matching) | yes (MQTT matching) |
 | A cell or area outside, `.../q/...` or `.../p/z/+/...` | no | no |
 
@@ -214,6 +262,7 @@ such as work-zone TIMs:
 | `MQTT_BROKER_PERSISTENCE_SYNC` | `false` | fsync every write (slower, survives power loss). |
 | `MQTT_BROKER_MAX_CLIENTS` | `0` | Most clients connected at once; 0 is unlimited. |
 | `MQTT_BROKER_MAX_PACKET_SIZE` | `1048576` | Largest packet, in bytes. |
+| `MQTT_BROKER_J2735_MAX_AGE` | empty | Optional [per-type publish age limits](#rejecting-old-j2735-publishes). |
 | `MQTT_BROKER_MAX_INFLIGHT` | `8192` | QoS 1 and 2 messages in flight per client. |
 | `MQTT_BROKER_RECEIVE_MAXIMUM` | `1024` | MQTT 5 receive maximum. |
 | `MQTT_BROKER_MAX_CLIENT_WRITES_PENDING` | `8192` | Messages queued for a slow client before new ones are dropped. |
@@ -270,9 +319,9 @@ only bash, curl and Docker. Run them from the repository root:
 | `03-certificates.sh` | TLS; pinned-certificate and common-name login; untrusted and mismatched certificates |
 | `04-retained.sh` | Retained delivery, MQTT 5 publish expiry and optional policy expiry, listing and deleting through the API |
 | `05-runtime.sh` | Status, clients, disconnecting a client, rule changes on live connections, disabling a user |
-| `06-throughput.sh` | Runs [`throughput.py`](scripts/throughput.py): J2735 traffic (BSM, SPAT, MAP, TIM and more, as UPER bytes from [`scripts/j2735`](scripts/j2735)) on `v1/g32/{geohash}/{messageId}` topics at a fixed rate. Every message must arrive byte for byte; reports latency and broker counters. `--wide-rate` and `--grid` add wide-area TIMs and 3×3 grid subscribers on `vzimp/1/Regional`. Pass `--help` for its options |
-| `07-regional.sh` | Runs [`regional.py`](scripts/regional.py) with MQTT 5 and 3.1.1 clients: wide-area publishes reach 3×3 level-7 and single-cell subscribers once each, ACL rules for areas, invalid topics refused, retained wide-area messages sent once per session, persistent sessions get messages published while offline. When the broker has a TLS certificate it also checks routing over TLS |
-| `08-regional-restart.sh` | Restarts the broker between two `regional.py` phases: a retained wide-area TIM survives, and a persistent 3×3 session is restored and receives a wide-area TIM published while it was offline. Runs the broker with `MQTT_BROKER_PERSISTENCE=full` for the test and puts the original setting back; other clients are disconnected for a few seconds |
+| `06-throughput.sh` | Runs [`throughput.py`](scripts/throughput.py): J2735 traffic (BSM, SPAT, MAP, TIM and more, as UPER bytes from [`scripts/j2735`](scripts/j2735)) on `v1/g32/{geohash}/{messageId}` topics at a fixed rate. Every message must arrive byte for byte; reports latency and broker counters. `--wide-rate` and `--grid` add wide-area TIMs and 3Ã—3 grid subscribers on `vzimp/1/Regional`. Pass `--help` for its options |
+| `07-regional.sh` | Runs [`regional.py`](scripts/regional.py) with MQTT 5 and 3.1.1 clients: wide-area publishes reach 3Ã—3 level-7 and single-cell subscribers once each, ACL rules for areas, invalid topics refused, retained wide-area messages sent once per session, persistent sessions get messages published while offline. When the broker has a TLS certificate it also checks routing over TLS |
+| `08-regional-restart.sh` | Restarts the broker between two `regional.py` phases: a retained wide-area TIM survives, and a persistent 3Ã—3 session is restored and receives a wide-area TIM published while it was offline. Runs the broker with `MQTT_BROKER_PERSISTENCE=full` for the test and puts the original setting back; other clients are disconnected for a few seconds |
 | `cleanup.sh` | Removes everything the scripts created |
 
 `03-certificates.sh` needs the broker started with a server certificate and common-name
@@ -281,15 +330,16 @@ development certificates in `resources/mqtt-broker/certs` (`ca`, `server`, `clie
 and `rogue`, each a `.pem` and `.key`). Settings such as `API_URL`, `ADMIN_USER` and
 `CERTS_DIR` are listed in [`scripts/lib.sh`](scripts/lib.sh).
 
+The throughput check rejects duplicate publisher and sequence IDs as well as
+incorrect delivery totals. MQTT 5 carries the ID in user properties. MQTT 3.1.1
+uses a 12-byte benchmark header before the UPER sample, removed before byte
+comparison. Use MQTT 5 for unmodified wire payloads.
+
 The broker uses Go 1.26 and the [Mochi fork](https://github.com/usdot-fhwa-stol/server/tree/v2.7.9-v2x.2)
 pinned in `go.mod`.
 Its dependencies are permissively licensed: Mochi MQTT (MIT),
 pgx (MIT), Prometheus client_golang (Apache-2.0), golang.org/x/crypto (BSD-3-Clause) and
 Pebble (BSD-3-Clause).
-The throughput check rejects duplicate publisher and sequence IDs as well as
-incorrect delivery totals. MQTT 5 carries the ID in user properties. MQTT 3.1.1
-uses a 12-byte benchmark header before the UPER sample, removed before byte
-comparison. Use MQTT 5 for unmodified wire payloads.
 
 ### MQTT client IDs
 

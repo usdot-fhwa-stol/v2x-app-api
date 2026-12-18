@@ -8,6 +8,8 @@ import (
 	"net"
 
 	"github.com/usdot-fhwa-stol/server/v2/packets"
+
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/freshness"
 )
 
 // mochiHandler tidies the log records Mochi writes. Its listeners log every
@@ -24,6 +26,18 @@ func newMochiLogger(log *slog.Logger) *slog.Logger {
 }
 
 func (h mochiHandler) Handle(ctx context.Context, r slog.Record) error {
+	// Mochi includes the whole packet in its error log. The freshness hook
+	// already logs the refusal without the payload.
+	if r.Message == "publish packet error" {
+		var refused bool
+		r.Attrs(func(a slog.Attr) bool {
+			refused = a.Key == "hook" && a.Value.String() == freshness.HookID
+			return !refused
+		})
+		if refused {
+			return nil
+		}
+	}
 	if r.Message != "" {
 		return h.Handler.Handle(ctx, r)
 	}

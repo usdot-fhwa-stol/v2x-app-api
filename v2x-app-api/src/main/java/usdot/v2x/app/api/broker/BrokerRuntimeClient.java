@@ -25,6 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClient;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClientList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerMetrics;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRejectionList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerReloadResult;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRetainedMessageList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerStatus;
@@ -86,6 +87,17 @@ public class BrokerRuntimeClient {
             query.put("limit", limit);
         }
         return get(uri("/api/v1/clients", query), BrokerClientList.class);
+    }
+
+    public BrokerRejectionList rejections(String username, Integer limit) {
+        Map<String, Object> query = new LinkedHashMap<>();
+        if (username != null && !username.isEmpty()) {
+            query.put("username", username);
+        }
+        if (limit != null) {
+            query.put("limit", limit);
+        }
+        return get(uri("/api/v1/rejections", query), BrokerRejectionList.class);
     }
 
     public BrokerClient client(String clientId) {

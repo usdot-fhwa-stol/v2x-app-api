@@ -12,6 +12,19 @@ import (
 	"github.com/usdot-fhwa-stol/server/v2/packets"
 )
 
+func TestMochiLoggerOmitsRefusedPayload(t *testing.T) {
+	var buf bytes.Buffer
+	log := newMochiLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	log.Error("publish packet error", "error", packets.ErrPayloadFormatInvalid, "hook", "j2735-freshness", "packet", "private payload")
+	if buf.Len() != 0 {
+		t.Fatalf("refused publish logged twice: %q", buf.String())
+	}
+	log.Error("publish packet error", "error", packets.ErrTopicNameInvalid)
+	if !strings.Contains(buf.String(), "publish packet error") {
+		t.Fatal("other publish errors must pass through")
+	}
+}
+
 func TestMochiLoggerNamesEmptyMessagesAndDemotesRoutineErrors(t *testing.T) {
 	var buf bytes.Buffer
 	log := newMochiLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo})))

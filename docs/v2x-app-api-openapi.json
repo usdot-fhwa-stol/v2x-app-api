@@ -30,6 +30,10 @@
       "description": "Manage MQTT providers, ACL rules, topic variables and REST proxy endpoints (Admin only)"
     },
     {
+      "name": "V2X-MB Runtime",
+      "description": "Inspect V2X-MB status and manage connected clients and retained messages (Admin only)"
+    },
+    {
       "name": "Secret Management",
       "description": "Secret configuration endpoints"
     },
@@ -48,6 +52,10 @@
     {
       "name": "Geofence Deployments",
       "description": "Geofence deployment management endpoints"
+    },
+    {
+      "name": "V2X-MB Administration",
+      "description": "Admin-only management of users, roles, ACL rules, client certificates and retained message policies for the Vehicle-to-Everything Message Broker (V2X-MB)"
     },
     {
       "name": "Geofence Expiration",
@@ -76,14 +84,6 @@
     {
       "name": "Deposit",
       "description": "V2X Message Deposit endpoints for deployment to the ETX MQTT Broker"
-    },
-    {
-      "name": "V2X-MB Administration",
-      "description": "Admin-only management of users, roles, ACL rules, client certificates and retained message policies for the Vehicle-to-Everything Message Broker (V2X-MB)"
-    },
-    {
-      "name": "V2X-MB Runtime",
-      "description": "Inspect V2X-MB status and manage connected clients and retained messages (Admin only)"
     }
   ],
   "paths": {
@@ -2692,6 +2692,484 @@
         ]
       }
     },
+    "/prd/v3/admin/broker/users": {
+      "get": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "List broker users",
+        "operationId": "listUsers",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "description": "Only users with this role",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerUserResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Create or replace a broker user",
+        "description": "Upserts by username. Omitting password keeps the current one. Changing the password, disabling the user or changing its certificates disconnects its clients.",
+        "operationId": "upsertUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "User saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerUserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid username or password, or unknown role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerUserResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/users/{username}/certificates": {
+      "get": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "List a broker user's client certificates",
+        "operationId": "listCertificates",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerCertificateResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Pin a client certificate to a broker user",
+        "description": "A client presenting this certificate on the TLS listener logs in as the user",
+        "operationId": "addCertificate",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerCertificateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Certificate pinned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerCertificateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a single valid, unexpired PEM certificate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerCertificateResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerCertificateResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Certificate already pinned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerCertificateResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/trusted-cas": {
+      "get": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "List trusted client CAs",
+        "operationId": "listTrustedCas",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerTrustedCaResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Create or replace a trusted client CA",
+        "description": "Upserts by name. With MQTT_BROKER_TLS_CN_AUTH=true on the broker, a client certificate this CA issued logs in as the broker user named by its common name.",
+        "operationId": "upsertTrustedCa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerTrustedCaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "CA saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerTrustedCaResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a single valid, unexpired CA certificate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerTrustedCaResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Certificate already trusted under another name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerTrustedCaResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/roles": {
+      "get": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "List broker roles",
+        "operationId": "listRoles",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerRoleResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Create or replace a broker role",
+        "description": "Upserts by name; the rules replace the role's current rules. A matching DENY rule wins over any ALLOW rule, and topics no rule allows are denied. Connected clients get the new rules on their next publish or delivery.",
+        "operationId": "upsertRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Role saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRoleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name or rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRoleResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/retained-policies": {
+      "get": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "List retained message policies",
+        "operationId": "listRetainedPolicies",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerRetainedPolicyResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Create or replace a retained message policy",
+        "description": "Upserts by topic filter. Retained messages on matching topics are deleted ttlSeconds after they were published, including messages already retained. When several filters match a topic, the most specific one applies.",
+        "operationId": "upsertRetainedPolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerRetainedPolicyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Policy saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedPolicyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid topic filter or ttlSeconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedPolicyResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/reload": {
+      "post": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Reload broker configuration",
+        "description": "Makes the broker reload its configuration from the database now. Not normally needed: the broker reloads by itself within a second of every change.",
+        "operationId": "reload",
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerReloadResult"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerReloadResult"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn't answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerReloadResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v2/registration-connection": {
       "post": {
         "tags": [
@@ -2843,8 +3321,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": "Path created successfully",
+          "200": {
+            "description": "Path updated successfully",
             "content": {
               "application/json": {
                 "schema": {
@@ -2853,8 +3331,8 @@
               }
             }
           },
-          "200": {
-            "description": "Path updated successfully",
+          "201": {
+            "description": "Path created successfully",
             "content": {
               "application/json": {
                 "schema": {
@@ -3703,22 +4181,22 @@
               }
             }
           },
-          "401": {
-            "description": "Authentication failed - invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KeycloakErrorResponse"
-                }
-              }
-            }
-          },
           "400": {
             "description": "Bad request - missing or invalid parameters",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed - invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeycloakErrorResponse"
                 }
               }
             }
@@ -4117,6 +4595,712 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/users/{username}": {
+      "get": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Get a broker user",
+        "operationId": "getUser",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "obu-1234"
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerUserResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Delete a broker user",
+        "description": "Also deletes its client certificates and disconnects its clients",
+        "operationId": "deleteUser",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "User not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/status": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Get broker status",
+        "description": "Version, uptime, client and message counters, and the loaded configuration version",
+        "operationId": "status",
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerStatus"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerStatus"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn't answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/roles/{name}": {
+      "get": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Get a broker role",
+        "operationId": "getRole",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "vehicle"
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Role not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRoleResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Delete a broker role",
+        "operationId": "deleteRole",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Role not found"
+          },
+          "409": {
+            "description": "Users still have the role"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/retained-messages": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "List retained messages",
+        "description": "Retained messages on topics matching the filter, sorted by topic, with when a retained message policy will delete them",
+        "operationId": "retainedMessages",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "MQTT topic filter",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "#"
+            },
+            "example": "TIM/#"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Most messages to return (1-10000, default 100)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "includePayload",
+            "in": "query",
+            "description": "Include each payload, base64-encoded",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid filter or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn't answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Delete a retained message",
+        "operationId": "deleteRetainedMessage",
+        "parameters": [
+          {
+            "name": "topic",
+            "in": "query",
+            "description": "Topic of the retained message",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "TIM/unsigned/J2735/1"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Missing topic, or topic has wildcards"
+          },
+          "404": {
+            "description": "No retained message on that topic"
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/rejections": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "List recent client publish rejections",
+        "description": "Recent J2735 publish rejections that disconnected clients, newest first",
+        "operationId": "rejections",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "description": "Only rejections for this broker user",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Most rejections to return (1-10000, default 100)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRejectionList"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRejectionList"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRejectionList"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn't answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRejectionList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/metrics": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Get broker metrics",
+        "description": "mqtt_broker_ Prometheus samples as JSON, including authentication, ACL denies and regional wide-area counters. Go and process metrics are omitted.",
+        "operationId": "metrics",
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerMetrics"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerMetrics"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn't answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerMetrics"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/clients": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "List broker clients",
+        "description": "Connected clients and persistent sessions whose client is disconnected, sorted by client ID",
+        "operationId": "clients",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "description": "Only clients logged in as this broker user",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Most clients to return (1-10000, default 100)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClientList"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClientList"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClientList"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn't answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClientList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/client": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Look up a client by exact MQTT ID",
+        "operationId": "clientById",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn't answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Disconnect a client by exact MQTT ID",
+        "operationId": "disconnectById",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/clients/{clientId}": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Get a broker client",
+        "description": "Includes the client's subscriptions",
+        "operationId": "client",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Client not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The broker answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The broker didn't answer in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Disconnect a broker client",
+        "description": "Disconnects the client and discards its session. The client may reconnect if its credentials still allow it.",
+        "operationId": "disconnect",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Client not found"
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
           }
         },
         "security": [
@@ -4667,16 +5851,6 @@
               }
             }
           },
-          "404": {
-            "description": "Geofence deployment not found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/GeofenceDeploymentResponse"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Unauthorized - invalid or missing authentication",
             "content": {
@@ -4689,6 +5863,16 @@
           },
           "403": {
             "description": "Forbidden - insufficient permissions",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeofenceDeploymentResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Geofence deployment not found",
             "content": {
               "*/*": {
                 "schema": {
@@ -4749,19 +5933,6 @@
               }
             }
           },
-          "404": {
-            "description": "Geofence deployment not found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          },
           "401": {
             "description": "Unauthorized - invalid or missing authentication",
             "content": {
@@ -4777,6 +5948,19 @@
           },
           "403": {
             "description": "Forbidden - insufficient permissions",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Geofence deployment not found",
             "content": {
               "*/*": {
                 "schema": {
@@ -5488,623 +6672,6 @@
         ]
       }
     },
-    "/prd/v2/admin/user-limits/user/{username}/vendor/{vendorId}": {
-      "delete": {
-        "tags": [
-          "User Limits Management"
-        ],
-        "summary": "Delete user limits",
-        "description": "Deletes user limits for a specific user and vendor (Admin only)",
-        "operationId": "deleteUserLimits",
-        "parameters": [
-          {
-            "name": "username",
-            "in": "path",
-            "description": "Username to delete limits for",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "example": "john.doe"
-          },
-          {
-            "name": "vendorId",
-            "in": "path",
-            "description": "Vendor ID to delete limits for",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "example": "NeaeraEval02"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "User limits deleted successfully"
-          },
-          "401": {
-            "description": "Unauthorized - invalid or missing authentication"
-          },
-          "403": {
-            "description": "Forbidden - insufficient permissions"
-          },
-          "404": {
-            "description": "User limits not found"
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/users": {
-      "get": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "List broker users",
-        "operationId": "listUsers",
-        "parameters": [
-          {
-            "name": "role",
-            "in": "query",
-            "description": "Only users with this role",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BrokerUserResponse"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "Create or replace a broker user",
-        "description": "Upserts by username. Omitting password keeps the current one. Changing the password, disabling the user or changing its certificates disconnects its clients.",
-        "operationId": "upsertUser",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BrokerUserRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "User saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerUserResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid username or password, or unknown role",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerUserResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/users/{username}/certificates": {
-      "get": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "List a broker user's client certificates",
-        "operationId": "listCertificates",
-        "parameters": [
-          {
-            "name": "username",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "404": {
-            "description": "User not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BrokerCertificateResponse"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "Pin a client certificate to a broker user",
-        "description": "A client presenting this certificate on the TLS listener logs in as the user",
-        "operationId": "addCertificate",
-        "parameters": [
-          {
-            "name": "username",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BrokerCertificateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Certificate pinned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerCertificateResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a single valid, unexpired PEM certificate",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerCertificateResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "User not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerCertificateResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Certificate already pinned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerCertificateResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/trusted-cas": {
-      "get": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "List trusted client CAs",
-        "operationId": "listTrustedCas",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BrokerTrustedCaResponse"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "Create or replace a trusted client CA",
-        "description": "Upserts by name. With MQTT_BROKER_TLS_CN_AUTH=true on the broker, a client certificate this CA issued logs in as the broker user named by its common name.",
-        "operationId": "upsertTrustedCa",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BrokerTrustedCaRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "CA saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerTrustedCaResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a single valid, unexpired CA certificate",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerTrustedCaResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Certificate already trusted under another name",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerTrustedCaResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/roles": {
-      "get": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "List broker roles",
-        "operationId": "listRoles",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BrokerRoleResponse"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "Create or replace a broker role",
-        "description": "Upserts by name; the rules replace the role's current rules. A matching DENY rule wins over any ALLOW rule, and topics no rule allows are denied. Connected clients get the new rules on their next publish or delivery.",
-        "operationId": "upsertRole",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BrokerRoleRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Role saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerRoleResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid name or rule",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerRoleResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/retained-policies": {
-      "get": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "List retained message policies",
-        "operationId": "listRetainedPolicies",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BrokerRetainedPolicyResponse"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "Create or replace a retained message policy",
-        "description": "Upserts by topic filter. Retained messages on matching topics are deleted ttlSeconds after they were published, including messages already retained. When several filters match a topic, the most specific one applies.",
-        "operationId": "upsertRetainedPolicy",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BrokerRetainedPolicyRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Policy saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerRetainedPolicyResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid topic filter or ttlSeconds",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerRetainedPolicyResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/users/{username}": {
-      "get": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "Get a broker user",
-        "operationId": "getUser",
-        "parameters": [
-          {
-            "name": "username",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "example": "obu-1234"
-          }
-        ],
-        "responses": {
-          "404": {
-            "description": "User not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerUserResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      },
-      "delete": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "Delete a broker user",
-        "description": "Also deletes its client certificates and disconnects its clients",
-        "operationId": "deleteUser",
-        "parameters": [
-          {
-            "name": "username",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "404": {
-            "description": "User not found"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/roles/{name}": {
-      "get": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "Get a broker role",
-        "operationId": "getRole",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "example": "vehicle"
-          }
-        ],
-        "responses": {
-          "404": {
-            "description": "Role not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerRoleResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      },
-      "delete": {
-        "tags": [
-          "V2X-MB Administration"
-        ],
-        "summary": "Delete a broker role",
-        "operationId": "deleteRole",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "404": {
-            "description": "Role not found"
-          },
-          "409": {
-            "description": "Users still have the role"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
     "/prd/v3/admin/broker/users/{username}/password": {
       "delete": {
         "tags": [
@@ -6241,540 +6808,51 @@
         ]
       }
     },
-    "/prd/v3/admin/broker/reload": {
-      "post": {
-        "tags": [
-          "V2X-MB Runtime"
-        ],
-        "summary": "Reload broker configuration",
-        "description": "Makes the broker reload its configuration from the database now. Not normally needed: the broker reloads by itself within a second of every change.",
-        "operationId": "reload",
-        "responses": {
-          "502": {
-            "description": "The broker answered with an error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerReloadResult"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerReloadResult"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "The broker didn't answer in time",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerReloadResult"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/status": {
-      "get": {
-        "tags": [
-          "V2X-MB Runtime"
-        ],
-        "summary": "Get broker status",
-        "description": "Version, uptime, client and message counters, and the loaded configuration version",
-        "operationId": "status",
-        "responses": {
-          "502": {
-            "description": "The broker answered with an error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerStatus"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerStatus"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "The broker didn't answer in time",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerStatus"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/retained-messages": {
-      "get": {
-        "tags": [
-          "V2X-MB Runtime"
-        ],
-        "summary": "List retained messages",
-        "description": "Retained messages on topics matching the filter, sorted by topic, with when a retained message policy will delete them",
-        "operationId": "retainedMessages",
-        "parameters": [
-          {
-            "name": "filter",
-            "in": "query",
-            "description": "MQTT topic filter",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "#"
-            },
-            "example": "TIM/#"
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "Most messages to return (1-10000, default 100)",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "includePayload",
-            "in": "query",
-            "description": "Include each payload, base64-encoded",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          }
-        ],
-        "responses": {
-          "502": {
-            "description": "The broker answered with an error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "The broker didn't answer in time",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid filter or limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      },
+    "/prd/v2/admin/user-limits/user/{username}/vendor/{vendorId}": {
       "delete": {
         "tags": [
-          "V2X-MB Runtime"
+          "User Limits Management"
         ],
-        "summary": "Delete a retained message",
-        "operationId": "deleteRetainedMessage",
-        "parameters": [
-          {
-            "name": "topic",
-            "in": "query",
-            "description": "Topic of the retained message",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "example": "TIM/unsigned/J2735/1"
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Missing topic, or topic has wildcards"
-          },
-          "404": {
-            "description": "No retained message on that topic"
-          },
-          "502": {
-            "description": "The broker answered with an error"
-          },
-          "503": {
-            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
-          },
-          "504": {
-            "description": "The broker didn't answer in time"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/metrics": {
-      "get": {
-        "tags": [
-          "V2X-MB Runtime"
-        ],
-        "summary": "Get broker metrics",
-        "description": "mqtt_broker_ Prometheus samples as JSON, including authentication, ACL denies and regional wide-area counters. Go and process metrics are omitted.",
-        "operationId": "metrics",
-        "responses": {
-          "502": {
-            "description": "The broker answered with an error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerMetrics"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerMetrics"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "The broker didn't answer in time",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerMetrics"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/clients": {
-      "get": {
-        "tags": [
-          "V2X-MB Runtime"
-        ],
-        "summary": "List broker clients",
-        "description": "Connected clients and persistent sessions whose client is disconnected, sorted by client ID",
-        "operationId": "clients",
+        "summary": "Delete user limits",
+        "description": "Deletes user limits for a specific user and vendor (Admin only)",
+        "operationId": "deleteUserLimits",
         "parameters": [
           {
             "name": "username",
-            "in": "query",
-            "description": "Only clients logged in as this broker user",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "Most clients to return (1-10000, default 100)",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "502": {
-            "description": "The broker answered with an error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerClientList"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerClientList"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "The broker didn't answer in time",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerClientList"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerClientList"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/client": {
-      "get": {
-        "tags": [
-          "V2X-MB Runtime"
-        ],
-        "summary": "Look up a client by exact MQTT ID",
-        "operationId": "clientById",
-        "parameters": [
-          {
-            "name": "clientId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "502": {
-            "description": "The broker answered with an error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerClient"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerClient"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "The broker didn't answer in time",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerClient"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      },
-      "delete": {
-        "tags": [
-          "V2X-MB Runtime"
-        ],
-        "summary": "Disconnect a client by exact MQTT ID",
-        "operationId": "disconnectById",
-        "parameters": [
-          {
-            "name": "clientId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "502": {
-            "description": "The broker answered with an error"
-          },
-          "503": {
-            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
-          },
-          "504": {
-            "description": "The broker didn't answer in time"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/prd/v3/admin/broker/clients/{clientId}": {
-      "get": {
-        "tags": [
-          "V2X-MB Runtime"
-        ],
-        "summary": "Get a broker client",
-        "description": "Includes the client's subscriptions",
-        "operationId": "client",
-        "parameters": [
-          {
-            "name": "clientId",
             "in": "path",
+            "description": "Username to delete limits for",
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "example": "john.doe"
+          },
+          {
+            "name": "vendorId",
+            "in": "path",
+            "description": "Vendor ID to delete limits for",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "NeaeraEval02"
           }
         ],
         "responses": {
-          "502": {
-            "description": "The broker answered with an error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerClient"
-                }
-              }
-            }
+          "200": {
+            "description": "User limits deleted successfully"
           },
-          "503": {
-            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerClient"
-                }
-              }
-            }
+          "401": {
+            "description": "Unauthorized - invalid or missing authentication"
           },
-          "504": {
-            "description": "The broker didn't answer in time",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerClient"
-                }
-              }
-            }
+          "403": {
+            "description": "Forbidden - insufficient permissions"
           },
           "404": {
-            "description": "Client not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrokerClient"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      },
-      "delete": {
-        "tags": [
-          "V2X-MB Runtime"
-        ],
-        "summary": "Disconnect a broker client",
-        "description": "Disconnects the client and discards its session. The client may reconnect if its credentials still allow it.",
-        "operationId": "disconnect",
-        "parameters": [
-          {
-            "name": "clientId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "502": {
-            "description": "The broker answered with an error"
+            "description": "User limits not found"
           },
-          "503": {
-            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
-          },
-          "504": {
-            "description": "The broker didn't answer in time"
-          },
-          "404": {
-            "description": "Client not found"
+          "500": {
+            "description": "Internal server error"
           }
         },
         "security": [
@@ -7955,6 +8033,372 @@
           }
         }
       },
+      "BrokerUserRequest": {
+        "type": "object",
+        "description": "Create or replace a broker user. Omitted fields take their defaults, except password: omitting it keeps the current password (or none, for a new user).",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "Username: letters, digits, '_', '.', '@', ':' or '-' (at most 128)",
+            "example": "obu-1234"
+          },
+          "password": {
+            "type": "string",
+            "description": "New password; stored as a bcrypt hash. Omit to keep the current one. A user without a password logs in with a client certificate only."
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether the user can log in. Disabling a user disconnects its clients."
+          },
+          "description": {
+            "type": "string",
+            "description": "What the user is for"
+          },
+          "roles": {
+            "type": "array",
+            "description": "Names of the roles whose ACL rules apply to the user",
+            "example": [
+              "vehicle"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "username"
+        ]
+      },
+      "BrokerUserResponse": {
+        "type": "object",
+        "description": "A broker user",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "Whether the user can log in with a password"
+          },
+          "certificateCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number of client certificates pinned to the user"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerCertificateRequest": {
+        "type": "object",
+        "description": "Pin a client certificate to a broker user",
+        "properties": {
+          "certificatePem": {
+            "type": "string",
+            "description": "The client certificate in PEM format (just the certificate, never the private key)"
+          },
+          "description": {
+            "type": "string",
+            "description": "What the certificate is for, e.g. the device it is installed on"
+          }
+        },
+        "required": [
+          "certificatePem"
+        ]
+      },
+      "BrokerCertificateResponse": {
+        "type": "object",
+        "description": "A client certificate pinned to a broker user",
+        "properties": {
+          "fingerprintSha256": {
+            "type": "string",
+            "description": "Lower-case hex SHA-256 of the DER certificate"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": "string",
+            "description": "Serial number in hex"
+          },
+          "notBefore": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notAfter": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerTrustedCaRequest": {
+        "type": "object",
+        "description": "Create or replace a CA trusted to issue broker client certificates. Used when the broker runs with MQTT_BROKER_TLS_CN_AUTH=true: a certificate it issued logs in as the user named by its common name.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "CA name: letters, digits, '_', '.' or '-'",
+            "example": "fleet-ca"
+          },
+          "certificatePem": {
+            "type": "string",
+            "description": "The CA certificate in PEM format"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether certificates the CA issued are accepted"
+          },
+          "description": {
+            "type": "string",
+            "description": "What the CA is for"
+          }
+        },
+        "required": [
+          "certificatePem",
+          "name"
+        ]
+      },
+      "BrokerTrustedCaResponse": {
+        "type": "object",
+        "description": "A CA trusted to issue broker client certificates",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "fingerprintSha256": {
+            "type": "string",
+            "description": "Lower-case hex SHA-256 of the DER certificate"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "notAfter": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerAclRuleDto": {
+        "type": "object",
+        "description": "A broker ACL rule. Any matching DENY wins over any matching ALLOW; topics no rule matches are denied.",
+        "properties": {
+          "topicFilter": {
+            "type": "string",
+            "description": "MQTT topic filter. ${username} and ${clientid} are replaced with the client's values.",
+            "example": "vehicles/${username}/#"
+          },
+          "action": {
+            "type": "string",
+            "description": "PUBLISH, SUBSCRIBE (subscribing and receiving) or ALL",
+            "enum": [
+              "PUBLISH",
+              "SUBSCRIBE",
+              "ALL"
+            ],
+            "example": "PUBLISH"
+          },
+          "permission": {
+            "type": "string",
+            "default": "ALLOW",
+            "description": "ALLOW or DENY",
+            "enum": [
+              "ALLOW",
+              "DENY"
+            ],
+            "example": "ALLOW"
+          }
+        },
+        "required": [
+          "action",
+          "topicFilter"
+        ]
+      },
+      "BrokerRoleRequest": {
+        "type": "object",
+        "description": "Create or replace a broker role. The rules replace the role's current rules.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Role name: letters, digits, '_', '.' or '-'",
+            "example": "vehicle"
+          },
+          "description": {
+            "type": "string",
+            "description": "What the role is for"
+          },
+          "rules": {
+            "type": "array",
+            "description": "The role's ACL rules; omit or leave empty for a role that grants nothing",
+            "items": {
+              "$ref": "#/components/schemas/BrokerAclRuleDto"
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "BrokerRoleResponse": {
+        "type": "object",
+        "description": "A broker role and its ACL rules",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrokerAclRuleDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerRetainedPolicyRequest": {
+        "type": "object",
+        "description": "Create or replace a retained message policy, by topic filter. Retained messages on matching topics are deleted ttlSeconds after they were published; when several filters match a topic, the most specific one applies. A change also applies to retained messages already stored.",
+        "properties": {
+          "topicFilter": {
+            "type": "string",
+            "description": "MQTT topic filter",
+            "example": "TIM/unsigned/J2735/#"
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds after publishing that a retained message is deleted (1 to 315360000, i.e. 10 years)",
+            "example": 3600
+          },
+          "description": {
+            "type": "string",
+            "description": "What the policy is for"
+          }
+        },
+        "required": [
+          "topicFilter",
+          "ttlSeconds"
+        ]
+      },
+      "BrokerRetainedPolicyResponse": {
+        "type": "object",
+        "description": "A retained message expiry policy",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Policy ID, used to delete it"
+          },
+          "topicFilter": {
+            "type": "string"
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerReloadResult": {
+        "type": "object",
+        "description": "Result of a configuration reload",
+        "properties": {
+          "configVersion": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "RegistrationConnectionPostRequest": {
         "type": "object",
         "properties": {
@@ -8801,506 +9245,6 @@
           }
         }
       },
-      "TimConfigurationResponse": {
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "string"
-          },
-          "tims": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TimPhrase"
-            }
-          }
-        }
-      },
-      "TimOverlay": {
-        "type": "object",
-        "properties": {
-          "majorFontSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "minorFontSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "xPos": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "yPos": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "align": {
-            "type": "string"
-          }
-        }
-      },
-      "TimPhrase": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          },
-          "codes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "graphic": {
-            "type": "string"
-          },
-          "overlays": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TimOverlay"
-            }
-          }
-        }
-      },
-      "S3Config": {
-        "type": "object",
-        "properties": {
-          "s3_access_key": {
-            "type": "string"
-          },
-          "s3_secret_key": {
-            "type": "string"
-          },
-          "s3_bucket_name": {
-            "type": "string"
-          },
-          "s3_region": {
-            "type": "string"
-          },
-          "s3_destination": {
-            "type": "string"
-          }
-        }
-      },
-      "SecretResponse": {
-        "type": "object",
-        "properties": {
-          "iss_scms_token": {
-            "type": "string"
-          },
-          "s3": {
-            "$ref": "#/components/schemas/S3Config"
-          },
-          "mapbox_access_token": {
-            "type": "string"
-          },
-          "noaa_geomag_api_token": {
-            "type": "string"
-          }
-        }
-      },
-      "PathsResponse": {
-        "type": "object",
-        "description": "Response containing multiple paths in GeoJSON-like format",
-        "properties": {
-          "paths": {
-            "type": "array",
-            "description": "List of paths",
-            "items": {
-              "$ref": "#/components/schemas/PathResponse"
-            }
-          }
-        }
-      },
-      "ConfigurationGeofenceSummary": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "isActive": {
-            "type": "boolean"
-          }
-        }
-      },
-      "BrokerUserRequest": {
-        "type": "object",
-        "description": "Create or replace a broker user. Omitted fields take their defaults, except password: omitting it keeps the current password (or none, for a new user).",
-        "properties": {
-          "username": {
-            "type": "string",
-            "description": "Username: letters, digits, '_', '.', '@', ':' or '-' (at most 128)",
-            "example": "obu-1234"
-          },
-          "password": {
-            "type": "string",
-            "description": "New password; stored as a bcrypt hash. Omit to keep the current one. A user without a password logs in with a client certificate only."
-          },
-          "enabled": {
-            "type": "boolean",
-            "default": true,
-            "description": "Whether the user can log in. Disabling a user disconnects its clients."
-          },
-          "description": {
-            "type": "string",
-            "description": "What the user is for"
-          },
-          "roles": {
-            "type": "array",
-            "description": "Names of the roles whose ACL rules apply to the user",
-            "example": [
-              "vehicle"
-            ],
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "username"
-        ]
-      },
-      "BrokerUserResponse": {
-        "type": "object",
-        "description": "A broker user",
-        "properties": {
-          "username": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "description": {
-            "type": "string"
-          },
-          "roles": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "hasPassword": {
-            "type": "boolean",
-            "description": "Whether the user can log in with a password"
-          },
-          "certificateCount": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Number of client certificates pinned to the user"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "updatedBy": {
-            "type": "string"
-          }
-        }
-      },
-      "BrokerCertificateRequest": {
-        "type": "object",
-        "description": "Pin a client certificate to a broker user",
-        "properties": {
-          "certificatePem": {
-            "type": "string",
-            "description": "The client certificate in PEM format (just the certificate, never the private key)"
-          },
-          "description": {
-            "type": "string",
-            "description": "What the certificate is for, e.g. the device it is installed on"
-          }
-        },
-        "required": [
-          "certificatePem"
-        ]
-      },
-      "BrokerCertificateResponse": {
-        "type": "object",
-        "description": "A client certificate pinned to a broker user",
-        "properties": {
-          "fingerprintSha256": {
-            "type": "string",
-            "description": "Lower-case hex SHA-256 of the DER certificate"
-          },
-          "subject": {
-            "type": "string"
-          },
-          "issuer": {
-            "type": "string"
-          },
-          "serialNumber": {
-            "type": "string",
-            "description": "Serial number in hex"
-          },
-          "notBefore": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "notAfter": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "description": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "createdBy": {
-            "type": "string"
-          }
-        }
-      },
-      "BrokerTrustedCaRequest": {
-        "type": "object",
-        "description": "Create or replace a CA trusted to issue broker client certificates. Used when the broker runs with MQTT_BROKER_TLS_CN_AUTH=true: a certificate it issued logs in as the user named by its common name.",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "CA name: letters, digits, '_', '.' or '-'",
-            "example": "fleet-ca"
-          },
-          "certificatePem": {
-            "type": "string",
-            "description": "The CA certificate in PEM format"
-          },
-          "enabled": {
-            "type": "boolean",
-            "default": true,
-            "description": "Whether certificates the CA issued are accepted"
-          },
-          "description": {
-            "type": "string",
-            "description": "What the CA is for"
-          }
-        },
-        "required": [
-          "certificatePem",
-          "name"
-        ]
-      },
-      "BrokerTrustedCaResponse": {
-        "type": "object",
-        "description": "A CA trusted to issue broker client certificates",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "fingerprintSha256": {
-            "type": "string",
-            "description": "Lower-case hex SHA-256 of the DER certificate"
-          },
-          "subject": {
-            "type": "string"
-          },
-          "notAfter": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "description": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "updatedBy": {
-            "type": "string"
-          }
-        }
-      },
-      "BrokerAclRuleDto": {
-        "type": "object",
-        "description": "A broker ACL rule. Any matching DENY wins over any matching ALLOW; topics no rule matches are denied.",
-        "properties": {
-          "topicFilter": {
-            "type": "string",
-            "description": "MQTT topic filter. ${username} and ${clientid} are replaced with the client's values.",
-            "example": "vehicles/${username}/#"
-          },
-          "action": {
-            "type": "string",
-            "description": "PUBLISH, SUBSCRIBE (subscribing and receiving) or ALL",
-            "enum": [
-              "PUBLISH",
-              "SUBSCRIBE",
-              "ALL"
-            ],
-            "example": "PUBLISH"
-          },
-          "permission": {
-            "type": "string",
-            "default": "ALLOW",
-            "description": "ALLOW or DENY",
-            "enum": [
-              "ALLOW",
-              "DENY"
-            ],
-            "example": "ALLOW"
-          }
-        },
-        "required": [
-          "action",
-          "topicFilter"
-        ]
-      },
-      "BrokerRoleRequest": {
-        "type": "object",
-        "description": "Create or replace a broker role. The rules replace the role's current rules.",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "Role name: letters, digits, '_', '.' or '-'",
-            "example": "vehicle"
-          },
-          "description": {
-            "type": "string",
-            "description": "What the role is for"
-          },
-          "rules": {
-            "type": "array",
-            "description": "The role's ACL rules; omit or leave empty for a role that grants nothing",
-            "items": {
-              "$ref": "#/components/schemas/BrokerAclRuleDto"
-            }
-          }
-        },
-        "required": [
-          "name"
-        ]
-      },
-      "BrokerRoleResponse": {
-        "type": "object",
-        "description": "A broker role and its ACL rules",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "rules": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BrokerAclRuleDto"
-            }
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "updatedBy": {
-            "type": "string"
-          }
-        }
-      },
-      "BrokerRetainedPolicyRequest": {
-        "type": "object",
-        "description": "Create or replace a retained message policy, by topic filter. Retained messages on matching topics are deleted ttlSeconds after they were published; when several filters match a topic, the most specific one applies. A change also applies to retained messages already stored.",
-        "properties": {
-          "topicFilter": {
-            "type": "string",
-            "description": "MQTT topic filter",
-            "example": "TIM/unsigned/J2735/#"
-          },
-          "ttlSeconds": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Seconds after publishing that a retained message is deleted (1 to 315360000, i.e. 10 years)",
-            "example": 3600
-          },
-          "description": {
-            "type": "string",
-            "description": "What the policy is for"
-          }
-        },
-        "required": [
-          "topicFilter",
-          "ttlSeconds"
-        ]
-      },
-      "BrokerRetainedPolicyResponse": {
-        "type": "object",
-        "description": "A retained message expiry policy",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Policy ID, used to delete it"
-          },
-          "topicFilter": {
-            "type": "string"
-          },
-          "ttlSeconds": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "description": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "updatedBy": {
-            "type": "string"
-          }
-        }
-      },
-      "BrokerReloadResult": {
-        "type": "object",
-        "description": "Result of a configuration reload",
-        "properties": {
-          "configVersion": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
       "BrokerStatus": {
         "type": "object",
         "description": "MQTT broker status and counters since it started",
@@ -9423,6 +9367,63 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BrokerRetainedMessage"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BrokerRejection": {
+        "type": "object",
+        "description": "A recent J2735 publish rejection that disconnected a client",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "remoteAddress": {
+            "type": "string"
+          },
+          "listener": {
+            "type": "string"
+          },
+          "protocolVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "messageType": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "rejectedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BrokerRejectionList": {
+        "type": "object",
+        "description": "Recent client publish rejections, newest first",
+        "properties": {
+          "rejections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrokerRejection"
             }
           },
           "total": {
@@ -9574,6 +9575,140 @@
           "qos": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "TimConfigurationResponse": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "tims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimPhrase"
+            }
+          }
+        }
+      },
+      "TimOverlay": {
+        "type": "object",
+        "properties": {
+          "majorFontSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minorFontSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "xPos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "yPos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "align": {
+            "type": "string"
+          }
+        }
+      },
+      "TimPhrase": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "graphic": {
+            "type": "string"
+          },
+          "overlays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimOverlay"
+            }
+          }
+        }
+      },
+      "S3Config": {
+        "type": "object",
+        "properties": {
+          "s3_access_key": {
+            "type": "string"
+          },
+          "s3_secret_key": {
+            "type": "string"
+          },
+          "s3_bucket_name": {
+            "type": "string"
+          },
+          "s3_region": {
+            "type": "string"
+          },
+          "s3_destination": {
+            "type": "string"
+          }
+        }
+      },
+      "SecretResponse": {
+        "type": "object",
+        "properties": {
+          "iss_scms_token": {
+            "type": "string"
+          },
+          "s3": {
+            "$ref": "#/components/schemas/S3Config"
+          },
+          "mapbox_access_token": {
+            "type": "string"
+          },
+          "noaa_geomag_api_token": {
+            "type": "string"
+          }
+        }
+      },
+      "PathsResponse": {
+        "type": "object",
+        "description": "Response containing multiple paths in GeoJSON-like format",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "description": "List of paths",
+            "items": {
+              "$ref": "#/components/schemas/PathResponse"
+            }
+          }
+        }
+      },
+      "ConfigurationGeofenceSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
           }
         }
       }
