@@ -14,6 +14,9 @@ public final class SensitiveRequestPaths {
     private static final Pattern PROVIDER_CREDENTIALS = Pattern
             .compile("^/prd/v3/admin/providers/[^/]+/credentials(/.*)?$");
 
+    /** MQTT broker users: request bodies carry passwords. */
+    private static final Pattern BROKER_USERS = Pattern.compile("^/prd/v3/admin/broker/users(/.*)?$");
+
     private SensitiveRequestPaths() {
     }
 
@@ -22,6 +25,7 @@ public final class SensitiveRequestPaths {
      * @return true when the request body may contain secrets
      */
     public static boolean isSensitive(String requestUri) {
-        return requestUri != null && PROVIDER_CREDENTIALS.matcher(requestUri).matches();
+        return requestUri != null && (PROVIDER_CREDENTIALS.matcher(requestUri).matches()
+                || BROKER_USERS.matcher(requestUri).matches());
     }
 }

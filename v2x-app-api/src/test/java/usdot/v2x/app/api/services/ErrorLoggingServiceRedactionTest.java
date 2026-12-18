@@ -66,6 +66,14 @@ class ErrorLoggingServiceRedactionTest {
         assertEquals(false, SensitiveRequestPaths.isSensitive(null));
     }
 
+    @Test
+    void brokerUserPathsAreSensitive() {
+        assertEquals(true, SensitiveRequestPaths.isSensitive("/prd/v3/admin/broker/users"));
+        assertEquals(true, SensitiveRequestPaths.isSensitive("/prd/v3/admin/broker/users/obu-1/certificates"));
+        assertEquals(false, SensitiveRequestPaths.isSensitive("/prd/v3/admin/broker/roles"));
+        assertEquals(false, SensitiveRequestPaths.isSensitive("/prd/v3/admin/broker/usersX"));
+    }
+
     private static Object[] logErrorFor(String method, String path, String body) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest(method, path);
         request.setContent(body.getBytes(StandardCharsets.UTF_8));
