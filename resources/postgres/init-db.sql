@@ -479,7 +479,7 @@ CREATE TABLE IF NOT EXISTS mqtt_providers (
     ),
     CONSTRAINT chk_mqtt_providers_mqtt_version CHECK (mqtt_version IN ('V3_1_1', 'V5')),
     -- ETX brokers are MQTT 3.1.1.
-    CONSTRAINT chk_mqtt_providers_etx_mqtt_version CHECK (connection_source <> 'ETX_CONNECTION' OR mqtt_version = 'V3_1_1')
+    CONSTRAINT chk_mqtt_providers_etx_mqtt_version CHECK (connection_source <> 'ETX_CONNECTION' OR mqtt_version <> 'V5')
 );
 
 CREATE INDEX IF NOT EXISTS idx_mqtt_providers_active_enabled ON mqtt_providers(is_active, enabled);
@@ -716,7 +716,7 @@ CREATE TABLE IF NOT EXISTS mqtt_provider_message_topics (
     ),
     CONSTRAINT chk_mqtt_provider_message_topics_payload_encoding CHECK (payload_encoding IN ('BINARY', 'HEX')),
     CONSTRAINT chk_mqtt_provider_message_topics_qos CHECK (qos BETWEEN 0 AND 2),
-    CONSTRAINT chk_mqtt_provider_message_topics_retain CHECK (retain = FALSE OR direction = 'PUBLISH'),
+    CONSTRAINT chk_mqtt_provider_message_topics_retain CHECK (NOT retain OR direction = 'PUBLISH'),
     CONSTRAINT chk_mqtt_provider_message_topics_message_expiry CHECK (
         message_expiry_seconds IS NULL OR (message_expiry_seconds > 0 AND direction = 'PUBLISH')
     )
