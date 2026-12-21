@@ -33,6 +33,7 @@ import usdot.v2x.app.api.models.provider.MqttProviderAclRule;
 import usdot.v2x.app.api.models.provider.MqttProviderMessageTopic;
 import usdot.v2x.app.api.models.provider.MqttProviderRestEndpoint;
 import usdot.v2x.app.api.models.provider.MqttProviderTopicVariable;
+import usdot.v2x.app.api.models.provider.MqttVersion;
 import usdot.v2x.app.api.models.provider.PayloadEncoding;
 import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.models.provider.ProviderRole;
@@ -71,6 +72,7 @@ public class ProviderAdminService {
     static final List<String> HTTP_METHODS = List.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE");
     private static final int MAX_TOPIC_LENGTH = 1024;
     private static final int MAX_SYMBOL_LENGTH = 8;
+    private static final int MAX_QOS = 2;
 
     private final MqttProviderRepository providerRepository;
     private final MqttProviderAclRuleRepository aclRuleRepository;
@@ -96,7 +98,10 @@ public class ProviderAdminService {
 
     /**
      * Creates a provider, or replaces an existing one (reactivating it if it was
-     * deleted). Omitted optional fields take their defaults.
+     * deleted). Omitted optional fields take their defaults. An
+     * {@code ETX_CONNECTION} provider can't be {@link MqttVersion#V5} (400),
+     * and a provider can't leave V5 while a message topic uses retain or a
+     * message expiry (409).
      */
     @Transactional
     public MqttProvider upsertProvider(ProviderRequest request, String username) {
@@ -138,6 +143,12 @@ public class ProviderAdminService {
         provider.setTlsEnabled(request.getTlsEnabled() != null && request.getTlsEnabled());
         provider.setMqttAuthType(
                 request.getMqttAuthType() == null ? MqttAuthType.NONE : request.getMqttAuthType());
+        MqttVersion mqttVersion = request.getMqttVersion() == null ? MqttVersion.V3_1_1 : request.getMqttVersion();
+        if (provider.getConnectionSource() == ConnectionSource.ETX_CONNECTION && mqttVersion == MqttVersion.V5) {
+            throw new IllegalArgumentException("ETX_CONNECTION providers must use mqttVersion V3_1_1");
+        }
+        requireNoMqttV5Topics(provider, mqttVersion);
+        provider.setMqttVersion(mqttVersion);
         provider.setPayloadFormat(payloadFormat);
         provider.setRestBaseUrl(normalizeRestBaseUrl(request.getRestBaseUrl()));
         provider.setRestAuthType(request.getRestAuthType());
@@ -368,7 +379,8 @@ public class ProviderAdminService {
      * template must resolve with the provider's topic variables, a publish
      * topic must resolve to a single topic, and, except for ETX (whose ACL
      * rules come from Thingspace), the topic must be allowed by at least one
-     * active ACL rule.
+     * active ACL rule. QoS, retain and message expiry are checked by
+     * {@link #validatePublishSettings}.
      */
     @Transactional
     public MessageTopicResponse upsertMessageTopic(String key, String direction, String messageType,
@@ -394,6 +406,10 @@ public class ProviderAdminService {
         PayloadFormat payloadFormat = request.getPayloadFormat();
         PayloadEncoding encoding = request.getPayloadEncoding() == null ? PayloadEncoding.BINARY
                 : request.getPayloadEncoding();
+        int qos = request.getQos() == null ? 0 : request.getQos();
+        boolean retain = Boolean.TRUE.equals(request.getRetain());
+        Integer messageExpirySeconds = request.getMessageExpirySeconds();
+        validatePublishSettings(provider, parsedDirection, qos, retain, messageExpirySeconds);
 
         MqttProviderMessageTopic candidate = new MqttProviderMessageTopic();
         candidate.setDirection(parsedDirection);
@@ -419,10 +435,13 @@ public class ProviderAdminService {
         topic.setTopic(template);
         topic.setPayloadFormat(payloadFormat);
         topic.setPayloadEncoding(encoding);
+        topic.setQos(qos);
+        topic.setRetain(retain);
+        topic.setMessageExpirySeconds(messageExpirySeconds);
         topic.setUpdatedBy(username);
         MqttProviderMessageTopic saved = messageTopicRepository.saveAndFlush(topic);
-        log.info("Message topic {} {} for provider '{}' saved by {} ({})", parsedDirection, code, key, username,
-                encoding);
+        log.info("Message topic {} {} for provider '{}' saved by {} ({}, qos {}, retain {}, expiry {})",
+                parsedDirection, code, key, username, encoding, qos, retain, messageExpirySeconds);
         return MessageTopicResponse.from(saved, provider, messageId);
     }
 
@@ -498,6 +517,72 @@ public class ProviderAdminService {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /**
+     * Checks a message topic's QoS, retain flag and message expiry. Retain
+     * and expiry are MQTT 5 settings for publish topics: they need a
+     * {@link MqttVersion#V5} provider, which an {@code ETX_CONNECTION}
+     * provider never is, and a retained topic must also expire so a stale
+     * message can't stay on the broker forever.
+     *
+     * @throws IllegalArgumentException if a setting is out of range or not
+     *                                  allowed for the provider or direction
+     */
+    static void validatePublishSettings(MqttProvider provider, MessageTopicDirection direction, int qos,
+            boolean retain, Integer messageExpirySeconds) {
+        if (qos < 0 || qos > MAX_QOS) {
+            throw new IllegalArgumentException("qos must be 0, 1 or 2");
+        }
+        if (messageExpirySeconds != null && messageExpirySeconds <= 0) {
+            throw new IllegalArgumentException("messageExpirySeconds must be above 0; omit it for no expiry");
+        }
+        if (!retain && messageExpirySeconds == null) {
+            return;
+        }
+        String setting = retain ? "retain" : "messageExpirySeconds";
+        if (direction != MessageTopicDirection.PUBLISH) {
+            throw new IllegalArgumentException(setting + " applies to PUBLISH topics only");
+        }
+        if (provider.getConnectionSource() == ConnectionSource.ETX_CONNECTION) {
+            throw new IllegalArgumentException(
+                    "ETX_CONNECTION providers use MQTT 3.1.1 and can't have " + setting + " topics");
+        }
+        if (provider.getMqttVersion() != MqttVersion.V5) {
+            throw new IllegalArgumentException(setting + " requires an MQTT 5 provider; provider '"
+                    + provider.getProviderKey() + "' has mqttVersion " + provider.getMqttVersion());
+        }
+        if (retain && messageExpirySeconds == null) {
+            throw new IllegalArgumentException("a retained topic needs messageExpirySeconds");
+        }
+    }
+
+    /**
+     * Checks that a provider keeps MQTT 5 while any of its message topics
+     * uses retain or a message expiry.
+     *
+     * @param provider   the provider, before the change; a new provider has
+     *                   no topics
+     * @param newVersion the version it is being set to
+     * @throws ProviderConfigurationConflictException if it would leave such
+     *                                                topics on a 3.1.1
+     *                                                provider
+     */
+    private void requireNoMqttV5Topics(MqttProvider provider, MqttVersion newVersion) {
+        if (newVersion == MqttVersion.V5 || provider.getId() == null) {
+            return;
+        }
+        List<String> problems = messageTopicRepository
+                .findAllByProviderIdOrderByDirectionAscMessageCodeAsc(provider.getId()).stream()
+                .filter(MqttProviderMessageTopic::requiresMqttV5)
+                .map(topic -> topic.getDirection() + " " + topic.getMessageCode()
+                        + (Boolean.TRUE.equals(topic.getRetain()) ? " (retain)" : " (messageExpirySeconds)"))
+                .toList();
+        if (!problems.isEmpty()) {
+            throw new ProviderConfigurationConflictException("Setting mqttVersion to " + newVersion
+                    + " would break message topics that need MQTT 5: " + String.join("; ", problems)
+                    + ". Clear their retain and messageExpirySeconds first");
+        }
+    }
 
     /**
      * Checks the active rules and message topics against candidate variable

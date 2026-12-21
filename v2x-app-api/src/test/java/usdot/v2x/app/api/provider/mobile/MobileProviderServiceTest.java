@@ -41,6 +41,7 @@ import usdot.v2x.app.api.models.dto.provider.ProviderRequest;
 import usdot.v2x.app.api.models.dto.provider.RestEndpointRequest;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.MqttAuthType;
+import usdot.v2x.app.api.models.provider.MqttVersion;
 import usdot.v2x.app.api.models.provider.PayloadEncoding;
 import usdot.v2x.app.api.models.provider.PayloadFormat;
 import usdot.v2x.app.api.models.provider.ProviderRole;
@@ -328,6 +329,116 @@ class MobileProviderServiceTest {
         admin.setEnabled("av", false, "admin");
         assertThrows(ProviderNotFoundException.class, () -> service.messageTopics("av", USER));
         assertThrows(ProviderNotFoundException.class, () -> service.messageTopics("missing", USER));
+    }
+
+    @Test
+    void v5ProviderAndRetainedTimTopicCarryTheirPublishSettings() throws Exception {
+        ProviderRequest v5 = avRequest();
+        v5.setMqttVersion(MqttVersion.V5);
+        admin.upsertProvider(v5, "admin");
+        AclRuleRequest depositorOnly = new AclRuleRequest();
+        depositorOnly.setName("av.depositor");
+        depositorOnly.setRoles(List.of("DEPOSITOR"));
+        depositorOnly.setPublish(List.of("TIM/unsigned/J2735/@"));
+        admin.upsertRule("av", depositorOnly, "admin");
+        MessageTopicRequest retained = messageTopic("TIM/unsigned/J2735/@");
+        retained.setQos(1);
+        retained.setRetain(true);
+        retained.setMessageExpirySeconds(86400);
+        admin.upsertMessageTopic("av", "PUBLISH", "TIM", retained, "admin");
+
+        JsonNode provider = new ObjectMapper().valueToTree(av(service.listProviders(DEPOSITOR)));
+        assertEquals("V5", provider.get("mqtt").get("version").asText());
+
+        JsonNode publish = new ObjectMapper().valueToTree(service.messageTopics("av", DEPOSITOR)).get("publish");
+        assertEquals(new ObjectMapper().readTree("""
+                {"messageType":"TIM","messageId":31,"topic":"TIM/unsigned/J2735/@",
+                 "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY",
+                 "qos":1,"retain":true,"messageExpirySeconds":86400}
+                """), publish.get(2));
+        // Topics with default settings still omit them.
+        assertEquals(new ObjectMapper().readTree("""
+                {"messageType":"BSM","messageId":20,"topic":"BSM/unsigned/J2735/DDOT/@",
+                 "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"}
+                """), publish.get(0));
+    }
+
+    @Test
+    void defaultPublishSettingsAndVersionAreOmitted() {
+        JsonNode providers = new ObjectMapper().valueToTree(service.listProviders(USER));
+        for (JsonNode provider : providers) {
+            assertTrue(provider.get("mqtt").get("version") == null, provider.toString());
+        }
+        MessageTopicRequest qos0 = messageTopic("MAP/unsigned/J2735/{subscribeAgency}/+");
+        qos0.setQos(0);
+        qos0.setRetain(false);
+        admin.upsertMessageTopic("av", "SUBSCRIBE", "MAP", qos0, "admin");
+        JsonNode topics = new ObjectMapper().valueToTree(service.messageTopics("av", USER));
+        for (String direction : List.of("publish", "subscribe")) {
+            for (JsonNode topic : topics.get(direction)) {
+                assertNull(topic.get("qos"), topic.toString());
+                assertNull(topic.get("retain"), topic.toString());
+                assertNull(topic.get("messageExpirySeconds"), topic.toString());
+            }
+        }
+    }
+
+    @Test
+    void avTimTopicsMoveToOneTopicPerPacketInTheRunbookOrder() throws Exception {
+        AclRuleRequest mobile = new AclRuleRequest();
+        mobile.setName("av.mobile.default");
+        mobile.setSubscribeLimit(99);
+        mobile.setPublishRateLimit(10);
+        mobile.setPublish(List.of("PSM/unsigned/J2735/{publishAgency}/@", "BSM/unsigned/J2735/{publishAgency}/@"));
+        List<String> others = List.of(
+                "PSM/unsigned/J2735/{subscribeAgency}/+",
+                "BSM/unsigned/J2735/{subscribeAgency}/+",
+                "SDSM/unsigned/J2735/{subscribeAgency}/+",
+                "SPAT/unsigned/J2735/{subscribeAgency}/+",
+                "MAP/unsigned/J2735/{subscribeAgency}/+");
+        List<String> both = new java.util.ArrayList<>(others);
+        both.add("TIM/unsigned/J2735/@");
+        both.add("TIM/unsigned/J2735/@/+");
+        List<String> perPacket = new java.util.ArrayList<>(others);
+        perPacket.add("TIM/unsigned/J2735/@/+");
+
+        // Dropping the old TIM topic first would strand the seeded message topic.
+        mobile.setSubscribe(perPacket);
+        assertThrows(usdot.v2x.app.api.provider.ProviderConfigurationConflictException.class,
+                () -> admin.upsertRule("av", mobile, "admin"));
+
+        // 1. Allow both, 2. move the message topic, 3. drop the old one.
+        mobile.setSubscribe(both);
+        admin.upsertRule("av", mobile, "admin");
+        admin.upsertMessageTopic("av", "SUBSCRIBE", "TIM", messageTopic("TIM/unsigned/J2735/@/+"), "admin");
+        mobile.setSubscribe(perPacket);
+        admin.upsertRule("av", mobile, "admin");
+
+        // The depositor publishes each TIM on its own packetId level, retained.
+        ProviderRequest v5 = avRequest();
+        v5.setMqttVersion(MqttVersion.V5);
+        admin.upsertProvider(v5, "admin");
+        AclRuleRequest depositor = new AclRuleRequest();
+        depositor.setName("av.depositor");
+        depositor.setRoles(List.of("DEPOSITOR"));
+        depositor.setPublish(List.of("TIM/unsigned/J2735/@/packetId"));
+        admin.upsertRule("av", depositor, "admin");
+        MessageTopicRequest retained = messageTopic("TIM/unsigned/J2735/@/packetId");
+        retained.setQos(1);
+        retained.setRetain(true);
+        retained.setMessageExpirySeconds(3600);
+        admin.upsertMessageTopic("av", "PUBLISH", "TIM", retained, "admin");
+
+        MobileMessageTopicsResponse user = service.messageTopics("av", USER);
+        assertEquals("TIM/unsigned/J2735/@/+", user.getSubscribe().stream()
+                .filter(topic -> topic.getMessageType().equals("TIM")).findFirst().orElseThrow().getTopic());
+        MobileMessageTopicsResponse depositorTopics = service.messageTopics("av", DEPOSITOR);
+        MobileMessageTopicsResponse.MessageTopic tim = depositorTopics.getPublish().stream()
+                .filter(topic -> topic.getMessageType().equals("TIM")).findFirst().orElseThrow();
+        assertEquals("TIM/unsigned/J2735/@/packetId", tim.getTopic());
+        assertTrue(tim.getRetain());
+        assertTrue(new ObjectMapper().valueToTree(service.aclRules("av", USER).block()).toString()
+                .contains("TIM/unsigned/J2735/@/+"));
     }
 
     // ------------------------------------------------------------------ helpers
