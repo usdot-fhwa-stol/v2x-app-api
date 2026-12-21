@@ -27,6 +27,11 @@ public class GeohashPayloadMessage {
     private String msgType;
     /** {@code geofence_deployments.expires_at}; {@code null} when the deployment has no end time. */
     private Instant expiresAt;
+    private Long deploymentId;
+
+    public GeohashPayloadMessage(String geohash, String hexPayload, String msgType, Instant expiresAt) {
+        this(geohash, hexPayload, msgType, expiresAt, null);
+    }
 
     /**
      * Creates a message with no message type and no end time.
