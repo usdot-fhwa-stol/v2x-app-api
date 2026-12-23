@@ -36,6 +36,12 @@ class TopicTemplateResolverTest {
             "TIM/unsigned/J2735/@");
 
     @Test
+    void leavesSenderIdForThePublisher() {
+        assertEquals("MAP/unsigned/J2735/DDOT/{senderId}", TopicTemplateResolver.resolve(
+                "MAP/unsigned/J2735/{agency}/{senderId}", Map.of("agency", List.of("DDOT")), SPEC));
+    }
+
+    @Test
     void resolvesSingleValueToOneLevel() {
         assertEquals(List.of(
                 "PSM/unsigned/J2735/DDOT/@",

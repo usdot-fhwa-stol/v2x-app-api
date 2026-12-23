@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import usdot.v2x.app.api.models.dto.provider.GeohashTopicSpec;
+import usdot.v2x.app.api.models.provider.ConnectionSource;
 
 /**
  * Validates provider ACL topic templates.
@@ -24,11 +25,21 @@ import usdot.v2x.app.api.models.dto.provider.GeohashTopicSpec;
  * topic variable (for example {@code {subscribeAgency}} becomes {@code DDOT|Raven}) before
  * the rules are returned to the app; see {@link TopicTemplateResolver}</li>
  * </ul>
+ * {@code {senderId}} is reserved: it is allowed only in publish templates, and the
+ * publisher replaces it with its own ID (for example an intersection ID).
  * Publish templates may not contain wildcards. All methods throw
  * {@link IllegalArgumentException}, which the global exception handler maps to
  * HTTP 400.
  */
 public final class TopicTemplateValidator {
+
+    /**
+     * Reserved placeholder for the publisher's own ID. The API leaves it in the
+     * topic and the publisher replaces it, so it can't be a topic variable.
+     */
+    public static final String SENDER_ID = "senderId";
+
+    private static final Set<String> ETX_CLIENT_LEVELS = Set.of("${clientType}", "${clientSubtype}");
 
     static final int MAX_LEVELS = 12;
     static final int MAX_GRID_RADIUS = 2;
@@ -65,12 +76,12 @@ public final class TopicTemplateValidator {
         List<String> errors = new ArrayList<>();
         if (publish != null) {
             for (String topic : publish) {
-                collectErrors(topic, spec, true, errors);
+                collectErrors(topic, spec, true, ConnectionSource.STATIC, errors);
             }
         }
         if (subscribe != null) {
             for (String topic : subscribe) {
-                collectErrors(topic, spec, false, errors);
+                collectErrors(topic, spec, false, ConnectionSource.STATIC, errors);
             }
         }
         if (!errors.isEmpty()) {
@@ -144,14 +155,18 @@ public final class TopicTemplateValidator {
      * Validates one publish topic template.
      */
     public static void validatePublishTopic(String topic, GeohashTopicSpec spec) {
-        validateTopic(topic, spec, true);
+        validatePublishTopic(topic, spec, ConnectionSource.STATIC);
+    }
+
+    public static void validatePublishTopic(String topic, GeohashTopicSpec spec, ConnectionSource source) {
+        validateTopic(topic, spec, true, source);
     }
 
     /**
      * Validates one subscribe topic template.
      */
     public static void validateSubscribeTopic(String topic, GeohashTopicSpec spec) {
-        validateTopic(topic, spec, false);
+        validateTopic(topic, spec, false, ConnectionSource.STATIC);
     }
 
     /**
@@ -177,16 +192,18 @@ public final class TopicTemplateValidator {
         return total;
     }
 
-    private static void validateTopic(String topic, GeohashTopicSpec spec, boolean publish) {
+    private static void validateTopic(String topic, GeohashTopicSpec spec, boolean publish,
+            ConnectionSource source) {
         validateSpec(spec);
         List<String> errors = new ArrayList<>();
-        collectErrors(topic, spec, publish, errors);
+        collectErrors(topic, spec, publish, source, errors);
         if (!errors.isEmpty()) {
             throw new IllegalArgumentException(String.join("; ", errors));
         }
     }
 
-    private static void collectErrors(String topic, GeohashTopicSpec spec, boolean publish, List<String> errors) {
+    private static void collectErrors(String topic, GeohashTopicSpec spec, boolean publish,
+            ConnectionSource source, List<String> errors) {
         String kind = publish ? "publish" : "subscribe";
         if (topic == null || topic.isBlank()) {
             errors.add(kind + " topic must not be blank");
@@ -212,11 +229,18 @@ public final class TopicTemplateValidator {
                 geohashLevels++;
                 continue;
             }
+            if (publish && source == ConnectionSource.ETX_CONNECTION && ETX_CLIENT_LEVELS.contains(level)) {
+                continue;
+            }
             if (isPlaceholder(level)) {
+                if (!publish && SENDER_ID.equals(placeholderName(level))) {
+                    errors.add(prefix + "{" + SENDER_ID + "} is only allowed in publish topics");
+                }
                 continue;
             }
             if (level.contains(PLACEHOLDER_OPEN) || level.contains(PLACEHOLDER_CLOSE)) {
-                errors.add(prefix + "placeholders must be written as {name} and occupy a whole level");
+                errors.add(prefix + "placeholders must be written as {name} and occupy a whole level"
+                        + " (only ETX_CONNECTION publish topics also allow ${clientType} and ${clientSubtype})");
                 continue;
             }
             if (level.contains(symbol)) {

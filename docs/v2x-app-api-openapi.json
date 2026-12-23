@@ -5619,7 +5619,7 @@
         "properties": {
           "topic": {
             "type": "string",
-            "description": "Topic template, same syntax as ACL topics: '@' for the geohash, {name} for a topic variable. Publish topics must resolve to a single topic (no '|' or wildcards). Must be allowed by an ACL rule of the provider (not checked for ETX)",
+            "description": "Topic template, same syntax as ACL topics: '@' for the geohash, {name} for a topic variable. Publish topics must resolve to a single topic (no '|' or wildcards). Must be allowed by an ACL rule of the provider (not checked for ETX). Publishers replace {senderId} with their own ID. Only ETX_CONNECTION publish topics may also use ${clientType} and ${clientSubtype} as whole levels. The API preserves these for the client to replace with its registered type and subtype.",
             "example": "MAP/unsigned/J2735/{subscribeAgency}/+"
           },
           "payloadFormat": {
@@ -5689,7 +5689,8 @@
           },
           "topic": {
             "type": "string",
-            "example": "MAP/unsigned/J2735/{subscribeAgency}/+"
+            "example": "MAP/unsigned/J2735/{subscribeAgency}/+",
+            "description": "Stored template. Publish topics preserve {senderId} and, for ETX_CONNECTION only, ${clientType} and ${clientSubtype}."
           },
           "payloadFormat": {
             "type": "string",
@@ -7465,7 +7466,7 @@
           },
           "topic": {
             "type": "string",
-            "description": "Topic with variables resolved; the app replaces '@' with the geohash path and, for subscriptions, expands '|' alternatives",
+            "description": "Topic with variables resolved; the app replaces '@' with the geohash path and, for subscriptions, expands '|' alternatives. In publish topics the publisher replaces {senderId} with its own ID. ETX_CONNECTION publish topics also preserve ${clientType} and ${clientSubtype} for the client to replace with its registered type and subtype.",
             "example": "MAP/unsigned/J2735/DDOT|Raven/+"
           },
           "payloadFormat": {
@@ -7485,6 +7486,10 @@
               "HEX"
             ],
             "example": "HEX"
+          },
+          "geohash": {
+            "$ref": "#/components/schemas/GeohashTopicSpec",
+            "description": "How to expand '@', from the ACL rule that allows the topic; omitted for topics without '@' and for ETX"
           },
           "qos": {
             "type": "integer",

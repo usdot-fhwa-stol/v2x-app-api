@@ -527,6 +527,34 @@ class ProviderAdminServiceTest {
                 messageTopic("vzimp/1/BSM|PSM/@", null), "admin"));
     }
 
+    @Test
+    void switchingToStaticRequiresRemovingEtxPlaceholders() {
+        service.upsertProvider(etxRequest(), "admin");
+        service.upsertMessageTopic("etx", "PUBLISH", "BSM", messageTopic("BSM/${clientType}", null), "admin");
+        service.upsertProvider(etxRequest(), "admin");
+        ProviderRequest changed = avRequest();
+        changed.setKey("etx");
+        assertThrows(ProviderConfigurationConflictException.class, () -> service.upsertProvider(changed, "admin"));
+    }
+
+    @Test
+    void clientPlaceholdersAreRestrictedToEtxPublishTopics() {
+        service.upsertProvider(etxRequest(), "admin");
+        service.upsertProvider(avRequest(), "admin");
+        for (String level : List.of("${clientType}", "${clientSubtype}")) {
+            MessageTopicRequest request = messageTopic("BSM/" + level, null);
+            assertThrows(IllegalArgumentException.class,
+                    () -> service.upsertMessageTopic("etx", "SUBSCRIBE", "BSM", request, "admin"));
+            IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                    () -> service.upsertMessageTopic("av", "PUBLISH", "BSM", request, "admin"));
+            assertTrue(error.getMessage().contains("ETX_CONNECTION"), error.getMessage());
+        }
+        for (String level : List.of("${unknown}", "${senderId}", "prefix${clientType}", "${clientSubtype}|other")) {
+            assertThrows(IllegalArgumentException.class, () -> service.upsertMessageTopic("etx", "PUBLISH", "BSM",
+                    messageTopic("BSM/" + level, null), "admin"));
+        }
+    }
+
     // ------------------------------------------------- MQTT version and retain
 
     @Test
