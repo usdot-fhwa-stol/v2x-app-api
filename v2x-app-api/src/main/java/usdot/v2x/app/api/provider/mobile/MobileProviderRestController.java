@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import reactor.core.publisher.Mono;
+import usdot.v2x.app.api.broker.BrokerTokenService;
 import usdot.v2x.app.api.models.dto.provider.MobileMessageTopicsResponse;
 import usdot.v2x.app.api.models.dto.provider.MobileProviderResponse;
 import usdot.v2x.app.api.models.provider.ProviderRole;
@@ -36,9 +37,10 @@ public class MobileProviderRestController {
 
     @PreAuthorize("hasRole('ROLE_ADMIN') || hasRole('ROLE_DEPOSITOR') || hasRole('ROLE_USER')")
     @GetMapping
-    @Operation(summary = "List providers", description = "Enabled providers in key order: connection settings, payload format, the REST proxy endpoints the caller may use, and where to fetch ACL rules, message topics and MQTT credentials. Contains no secrets or upstream URLs.", security = @SecurityRequirement(name = "BearerAuth"))
+    @Operation(summary = "List providers", description = "Enabled providers in key order: connection settings, payload format, the REST proxy endpoints the caller may use, and where to fetch ACL rules, message topics and MQTT credentials or tokens. Contains no secrets or upstream URLs.", security = @SecurityRequirement(name = "BearerAuth"))
     public List<MobileProviderResponse> listAvailableProviders() {
-        return mobileProviderService.listProviders(callerRoles());
+        return mobileProviderService.listProviders(callerRoles(),
+                BrokerTokenService.hasBrokerRole(SecurityContextHolder.getContext().getAuthentication()));
     }
 
     @PreAuthorize("hasRole('ROLE_ADMIN') || hasRole('ROLE_DEPOSITOR') || hasRole('ROLE_USER')")

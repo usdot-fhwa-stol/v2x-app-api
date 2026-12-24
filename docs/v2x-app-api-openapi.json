@@ -2321,6 +2321,45 @@
         ]
       }
     },
+    "/prd/v3/broker/token": {
+      "post": {
+        "tags": [
+          "Providers"
+        ],
+        "summary": "Get a V2X-MB token",
+        "description": "Exchanges the caller's API token for a short-lived token that only V2X-MB, the MQTT broker, accepts. Send the returned username and token as the MQTT username and password, and get a new token before it expires. The request has no body. Sent with Cache-Control: no-store.",
+        "operationId": "createToken",
+        "responses": {
+          "200": {
+            "description": "Broker token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerTokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API token is invalid, expired or no longer accepted by Keycloak; sign in again"
+          },
+          "403": {
+            "description": "No API token was sent, or it has no v2x-mb role. After a role is assigned, sign in again"
+          },
+          "502": {
+            "description": "Keycloak refused the API's request or sent an unusable response"
+          },
+          "503": {
+            "description": "Keycloak can't be reached, or broker tokens aren't configured"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v3/admin/providers": {
       "get": {
         "tags": [
@@ -3948,7 +3987,7 @@
           "Providers"
         ],
         "summary": "List providers",
-        "description": "Enabled providers in key order: connection settings, payload format, the REST proxy endpoints the caller may use, and where to fetch ACL rules, message topics and MQTT credentials. Contains no secrets or upstream URLs.",
+        "description": "Enabled providers in key order: connection settings, payload format, the REST proxy endpoints the caller may use, and where to fetch ACL rules, message topics and MQTT credentials or tokens. Contains no secrets or upstream URLs.",
         "operationId": "listAvailableProviders",
         "responses": {
           "200": {
@@ -6653,6 +6692,27 @@
           }
         }
       },
+      "BrokerTokenResponse": {
+        "type": "object",
+        "description": "Credentials for connecting to V2X-MB",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "MQTT username",
+            "example": "jdoe"
+          },
+          "token": {
+            "type": "string",
+            "description": "MQTT password: a Keycloak token that only V2X-MB accepts"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds until the token expires and the broker disconnects the client",
+            "example": 3600
+          }
+        }
+      },
       "ProviderRequest": {
         "type": "object",
         "description": "Create or replace an MQTT provider",
@@ -6710,11 +6770,12 @@
           "mqttAuthType": {
             "type": "string",
             "default": "NONE",
-            "description": "MQTT authentication: NONE (anonymous), USERNAME_PASSWORD or CLIENT_CERT",
+            "description": "MQTT authentication: NONE (anonymous), USERNAME_PASSWORD, CLIENT_CERT or KEYCLOAK_JWT (V2X-MB)",
             "enum": [
               "NONE",
               "USERNAME_PASSWORD",
-              "CLIENT_CERT"
+              "CLIENT_CERT",
+              "KEYCLOAK_JWT"
             ],
             "example": "USERNAME_PASSWORD"
           },
@@ -6803,7 +6864,8 @@
             "enum": [
               "NONE",
               "USERNAME_PASSWORD",
-              "CLIENT_CERT"
+              "CLIENT_CERT",
+              "KEYCLOAK_JWT"
             ]
           },
           "mqttVersion": {
@@ -7899,6 +7961,11 @@
             "description": "Present only when MQTT credentials exist for the caller's role",
             "example": "/prd/v3/providers/av/credentials"
           },
+          "tokenPath": {
+            "type": "string",
+            "description": "KEYCLOAK_JWT providers only, and only when the caller's token has a v2x-mb role: POST here to get the MQTT username and password",
+            "example": "/prd/v3/broker/token"
+          },
           "registrationPath": {
             "type": "string",
             "description": "ETX_CONNECTION providers only: register a device to get its client certificate",
@@ -7940,7 +8007,8 @@
             "enum": [
               "NONE",
               "USERNAME_PASSWORD",
-              "CLIENT_CERT"
+              "CLIENT_CERT",
+              "KEYCLOAK_JWT"
             ]
           },
           "version": {

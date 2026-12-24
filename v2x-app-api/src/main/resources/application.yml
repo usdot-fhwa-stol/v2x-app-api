@@ -38,6 +38,8 @@ keycloak:
   realm: ${KEYCLOAK_REALM:v2x-app}
   clientId: ${KEYCLOAK_CLIENT_NAME:v2x-app-api}
   clientSecret: ${KEYCLOAK_CLIENT_SECRET:change_this_for_production_use}
+  # Secret of the v2x-mb client, used to issue V2X-MB broker tokens; blank turns the endpoint off
+  brokerClientSecret: ${KEYCLOAK_BROKER_CLIENT_SECRET:}
   endpoint: ${KEYCLOAK_ENDPOINT:http://localhost:8084}
 geometry:
   geofence-offset-meters: ${GEOFENCE_OFFSET_METERS:50.0}

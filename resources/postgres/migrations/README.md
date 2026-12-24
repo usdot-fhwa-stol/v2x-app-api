@@ -5,13 +5,13 @@ expects.
 
 ## When to apply migrations
 
-Each script is numbered (`001_…` to `012_…`; see the [summary](#summary)), and
+Each script is numbered (`001_…` to `013_…`; see the [summary](#summary)), and
 the numbers below refer to those scripts.
 
 - **New databases** need no migrations. Docker runs
   [`../init-db.sql`](../init-db.sql) only when the PostgreSQL volume is first
   initialized, and that file already creates the full current schema:
-  - everything from migrations 001–008 and 010–012, plus the `error_logs` table,
+  - everything from migrations 001–008 and 010–013, plus the `error_logs` table,
     which has no migration;
   - the composite `user_limits` constraint that 009 adds, so 009 has nothing to
     change on a new database.
@@ -51,6 +51,7 @@ docker compose exec -T postgres sh -c \
 | 010 | `010_add_mqtt_providers.sql` | `mqtt_providers` and child tables, per-role `mqtt_provider_credentials`, `j2735_message_ids`, `mqtt_provider_message_topics`, ETX/NMI/AV seeds | Yes (transactional) |
 | 011 | `011_add_mqtt_publish_settings.sql` | `mqtt_providers.mqtt_version`; `qos`, `retain` and `message_expiry_seconds` on `mqtt_provider_message_topics`; AV set to `V5` | Yes (transactional) |
 | 012 | `012_add_mqtt_broker.sql` | `mqtt_broker_*` tables (roles, ACL rules, denied subjects, retained message policies) and `mqtt_broker_config` notification triggers | Yes (transactional) |
+| 013 | `013_add_keycloak_jwt_auth_type.sql` | `KEYCLOAK_JWT` as a value of `mqtt_providers.mqtt_auth_type` | Yes (transactional) |
 
 "No" means that a second run fails on a plain `CREATE TRIGGER`. The tables and
 indexes use `IF NOT EXISTS`, so before you re-run one of these scripts, check
@@ -212,7 +213,8 @@ the `/prd/v3/providers` endpoints:
     app gets it from the ETX connection endpoint);
   - TLS;
   - `mqtt_auth_type`: `NONE` (anonymous, NMI), `USERNAME_PASSWORD` (AV) or
-    `CLIENT_CERT` (ETX), enforced by a CHECK constraint;
+    `CLIENT_CERT` (ETX), enforced by a CHECK constraint
+    ([013](#013_add_keycloak_jwt_auth_typesql) adds `KEYCLOAK_JWT`);
   - `payload_format`: `UNSIGNED_UPER` (AV), `IEEE1609_2_SIGNED_UPER` (NMI) or
     `GEO_ROUTED_PROTO_UNSIGNED_UPER` (ETX), enforced by a CHECK constraint;
   - optional REST base URL and auth type.
@@ -480,3 +482,22 @@ psql -X -v ON_ERROR_STOP=1 --dbname=mqtt_broker_test \
   -f resources/postgres/migrations/tests/012_add_mqtt_broker_test.sql
 dropdb mqtt_broker_test
 ```
+
+## 013_add_keycloak_jwt_auth_type.sql
+
+Adds `KEYCLOAK_JWT` to the values that the CHECK constraint on
+`mqtt_providers.mqtt_auth_type` allows. Clients of such a provider get their MQTT
+password from `POST /prd/v3/broker/token` (see the
+[provider design](../../../docs/design/mqtt-providers.md#52-mobile-endpoints)).
+No provider is added or changed. Run it before an administrator adds V2X-MB as a
+provider. The script manages its own transaction:
+
+```bash
+docker compose exec -T postgres sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < resources/postgres/migrations/013_add_keycloak_jwt_auth_type.sql
+```
+
+[`tests/013_add_keycloak_jwt_auth_type_test.sql`](tests/013_add_keycloak_jwt_auth_type_test.sql)
+applies 010, then 013 twice, and checks that `KEYCLOAK_JWT` is accepted and kept,
+and that unknown values are still rejected. Run it against a throwaway database,
+like the other tests.

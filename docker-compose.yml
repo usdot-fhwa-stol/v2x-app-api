@@ -37,6 +37,8 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
+      # Read only when the realm is first imported
+      KEYCLOAK_BROKER_CLIENT_SECRET: ${KEYCLOAK_BROKER_CLIENT_SECRET:-}
       # Use the same configured URL for token issuance and API issuer validation.
       KC_HOSTNAME: ${KEYCLOAK_ENDPOINT}
       KC_DB: postgres
@@ -46,11 +48,15 @@ services:
       KC_DB_SCHEMA: keycloak
       KC_HTTP_MANAGEMENT_PORT: 9000
       KC_HEALTH_ENABLED: true
+      # Production mode refuses plain HTTP and expects a cluster by default. TLS ends at
+      # the reverse proxy (docker-compose-lets-encrypt.yml), and this is the only node.
+      KC_HTTP_ENABLED: true
+      KC_CACHE: local
     logging:
       options:
         max-size: "10m"
     command:
-      - start-dev
+      - start
       - --log-level=${KC_LOGGING_LEVEL:-WARN}
       - --import-realm
     networks:
@@ -72,6 +78,7 @@ services:
       KEYCLOAK_REALM: ${KEYCLOAK_REALM}
       KEYCLOAK_CLIENT_NAME: ${KEYCLOAK_CLIENT_NAME}
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
+      KEYCLOAK_BROKER_CLIENT_SECRET: ${KEYCLOAK_BROKER_CLIENT_SECRET:-}
 
       # Thingspace configuration
       THINGSPACE_ENABLED: ${THINGSPACE_ENABLED:-true}

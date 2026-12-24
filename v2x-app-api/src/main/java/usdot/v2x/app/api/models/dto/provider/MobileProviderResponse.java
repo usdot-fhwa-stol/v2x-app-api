@@ -14,7 +14,7 @@ import usdot.v2x.app.api.models.provider.PayloadFormat;
 /**
  * A provider as listed to the mobile app: how to connect, the payload format,
  * the REST proxy endpoints the caller may use, and where to fetch ACL rules,
- * message topics and MQTT credentials. Contains no secrets and no upstream URLs.
+ * message topics and MQTT credentials or tokens. Contains no secrets and no upstream URLs.
  * <p>
  * The admin counterpart is {@link ProviderResponse}, which also has the REST
  * base URL and auth type, the connection fields for every provider, and audit
@@ -45,6 +45,8 @@ public class MobileProviderResponse {
     private String messageTopicsPath;
     @Schema(description = "Present only when MQTT credentials exist for the caller's role", example = "/prd/v3/providers/av/credentials")
     private String credentialsPath;
+    @Schema(description = "KEYCLOAK_JWT providers only, and only when the caller's token has a v2x-mb role: POST here to get the MQTT username and password", example = "/prd/v3/broker/token")
+    private String tokenPath;
     @Schema(description = "ETX_CONNECTION providers only: register a device to get its client certificate", example = "/prd/v3/providers/etx/registration")
     private String registrationPath;
     @Schema(description = "ETX_CONNECTION providers only: report location and network to get the MQTT URL", example = "/prd/v3/providers/etx/connection")

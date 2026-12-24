@@ -43,6 +43,7 @@ This guide provides step-by-step instructions for deploying the V2X App API usin
    KEYCLOAK_REALM=v2x-app
    KEYCLOAK_CLIENT_NAME=v2x-app-api
    KEYCLOAK_CLIENT_SECRET=<generate-32-character-secret>
+   KEYCLOAK_BROKER_CLIENT_SECRET=<generate-another-32-character-secret>
    ```
    > **Note:** The sample administrator password `change_me_123` and client secret
    > `change_this_for_production_use` are retained for local development. Replace both
@@ -266,10 +267,13 @@ Ensure these ports are available and not blocked by firewall rules.
 1. **Security:**
    - Change all default passwords
    - Use strong, unique passwords for all services
-   - Generate secure `KEYCLOAK_CLIENT_SECRET` (32 characters)
+   - Generate secure `KEYCLOAK_CLIENT_SECRET` and `KEYCLOAK_BROKER_CLIENT_SECRET` (32 characters each)
    - Generate secure `KEYCLOAK_ADMIN_PASSWORD` (32 characters)
    - Complete the [production credential checklist](#production-credential-checklist)
-   - Follow Keycloak's guidance for [deploying in production](https://www.keycloak.org/server/configuration-production)
+   - Compose runs Keycloak in production mode over plain HTTP, for a reverse proxy that
+     terminates TLS (`docker-compose-lets-encrypt.yml`). Don't publish port 8084 to the
+     internet, and follow Keycloak's guidance for
+     [deploying in production](https://www.keycloak.org/server/configuration-production)
 
 2. **Restart Policy:**
    - Set `RESTART_POLICY=always` in `.env` for automatic restarts
@@ -314,7 +318,9 @@ Before making the API or Keycloak publicly reachable:
 2. Replace `KEYCLOAK_CLIENT_SECRET=change_this_for_production_use` with a unique secret.
    For an existing realm, regenerate the `v2x-app-api` client's secret in Keycloak and
    update the API environment to match. A new environment value alone does not modify
-   an already imported client. Restart the API after updating it.
+   an already imported client. Restart the API after updating it. Do the same for
+   `KEYCLOAK_BROKER_CLIENT_SECRET` and the `v2x-mb` client; the
+   [setup script](#add-the-v2x-mb-client-to-an-existing-realm) updates that client.
 3. In **v2x-app**, create individually credentialed users and assign only the required
    `ROLE_USER`, `ROLE_DEPOSITOR`, or `ROLE_ADMIN` roles. These are application users,
    separate from the Keycloak administrator in the master realm.
@@ -323,6 +329,34 @@ Before making the API or Keycloak publicly reachable:
    can no longer obtain tokens with the documented password `12345`.
 5. Confirm replacement accounts can authenticate and access only their intended APIs.
    If the realm used the earlier key-bearing template, also complete recovery below.
+
+### Add the V2X-MB Client to an Existing Realm
+
+V2X-MB, the MQTT broker, accepts tokens that the API requests as the `v2x-mb` client.
+New realms get this client from the realm template. For a realm that already exists,
+use Keycloak 26.2 or later and:
+
+1. Set `KEYCLOAK_BROKER_CLIENT_SECRET` in `.env`.
+2. Run the setup script. It creates or updates the client and turns on brute-force
+   protection, which temporarily locks an account after repeated failed logins. Running
+   it again is safe:
+
+   ```bash
+   export KEYCLOAK_ADMIN=admin KEYCLOAK_ADMIN_PASSWORD='<password>'
+   export KEYCLOAK_BROKER_CLIENT_SECRET='<value from .env>'
+   python3 scripts/setup_keycloak_broker_client.py --keycloak-url http://localhost:8084
+   ```
+
+3. Recreate the API container so that it reads the secret:
+
+   ```bash
+   docker compose up -d --no-deps --force-recreate v2x-app-api
+   ```
+
+In new and existing realms, access to the broker comes from client roles of `v2x-mb`.
+Create one with the same name as each broker role, in the Keycloak admin console or with
+the script's `--role` option, then assign them to users. A user must sign in again before
+a new role takes effect.
 
 ### Recover an Existing Realm Without Deleting PostgreSQL Data
 

@@ -59,9 +59,10 @@ class ErrorLoggingServiceRedactionTest {
     }
 
     @Test
-    void onlyAdminCredentialPathsAreSensitive() {
+    void onlyCredentialAndTokenPathsAreSensitive() {
         assertEquals(true, SensitiveRequestPaths.isSensitive("/prd/v3/admin/providers/av/credentials"));
         assertEquals(true, SensitiveRequestPaths.isSensitive("/prd/v3/admin/providers/av/credentials/USER"));
+        assertEquals(true, SensitiveRequestPaths.isSensitive("/prd/v3/broker/token"));
         assertEquals(false, SensitiveRequestPaths.isSensitive("/prd/v3/admin/providers/av"));
         assertEquals(false, SensitiveRequestPaths.isSensitive("/prd/v3/admin/providers/av/credentialsX"));
         assertEquals(false, SensitiveRequestPaths.isSensitive(null));

@@ -36,7 +36,7 @@
     "duplicateEmailsAllowed": false,
     "resetPasswordAllowed": false,
     "editUsernameAllowed": false,
-    "bruteForceProtected": false,
+    "bruteForceProtected": true,
     "permanentLockout": false,
     "maxTemporaryLockouts": 0,
     "maxFailureWaitSeconds": 900,
@@ -933,6 +933,34 @@
           "offline_access",
           "microprofile-jwt"
         ]
+      },
+      {
+        "clientId": "v2x-mb",
+        "name": "V2X Message Broker",
+        "description": "Issues short-lived V2X-MB tokens to the API through token exchange. Its client roles are the broker's roles.",
+        "enabled": true,
+        "protocol": "openid-connect",
+        "clientAuthenticatorType": "client-secret",
+        "secret": "${KEYCLOAK_BROKER_CLIENT_SECRET}",
+        "publicClient": false,
+        "bearerOnly": false,
+        "consentRequired": false,
+        "standardFlowEnabled": false,
+        "implicitFlowEnabled": false,
+        "directAccessGrantsEnabled": false,
+        "serviceAccountsEnabled": false,
+        "fullScopeAllowed": false,
+        "redirectUris": [],
+        "webOrigins": [],
+        "attributes": {
+          "standard.token.exchange.enabled": "true",
+          "access.token.lifespan": "3600"
+        },
+        "protocolMappers": [],
+        "defaultClientScopes": [
+          "v2x-mb"
+        ],
+        "optionalClientScopes": []
       }
     ],
     "clientScopes": [
@@ -1509,6 +1537,71 @@
             "config": {
               "introspection.token.claim": "true",
               "access.token.claim": "true"
+            }
+          }
+        ]
+      },
+      {
+        "name": "v2x-mb",
+        "description": "The only claims a V2X-MB token carries: audience, subject, username and broker roles",
+        "protocol": "openid-connect",
+        "attributes": {
+          "include.in.token.scope": "false",
+          "display.on.consent.screen": "false"
+        },
+        "protocolMappers": [
+          {
+            "name": "v2x-mb audience",
+            "protocol": "openid-connect",
+            "protocolMapper": "oidc-audience-mapper",
+            "consentRequired": false,
+            "config": {
+              "included.client.audience": "v2x-mb",
+              "id.token.claim": "false",
+              "access.token.claim": "true",
+              "introspection.token.claim": "true",
+              "userinfo.token.claim": "false"
+            }
+          },
+          {
+            "name": "sub",
+            "protocol": "openid-connect",
+            "protocolMapper": "oidc-sub-mapper",
+            "consentRequired": false,
+            "config": {
+              "access.token.claim": "true",
+              "introspection.token.claim": "true"
+            }
+          },
+          {
+            "name": "username",
+            "protocol": "openid-connect",
+            "protocolMapper": "oidc-usermodel-attribute-mapper",
+            "consentRequired": false,
+            "config": {
+              "user.attribute": "username",
+              "claim.name": "preferred_username",
+              "jsonType.label": "String",
+              "id.token.claim": "false",
+              "userinfo.token.claim": "false",
+              "access.token.claim": "true",
+              "introspection.token.claim": "true"
+            }
+          },
+          {
+            "name": "v2x-mb roles",
+            "protocol": "openid-connect",
+            "protocolMapper": "oidc-usermodel-client-role-mapper",
+            "consentRequired": false,
+            "config": {
+              "usermodel.clientRoleMapping.clientId": "v2x-mb",
+              "claim.name": "resource_access.v2x-mb.roles",
+              "jsonType.label": "String",
+              "multivalued": "true",
+              "id.token.claim": "false",
+              "userinfo.token.claim": "false",
+              "access.token.claim": "true",
+              "introspection.token.claim": "true"
             }
           }
         ]
