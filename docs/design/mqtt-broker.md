@@ -96,7 +96,8 @@ flowchart LR
   related changes, then loads every table in one read-only `REPEATABLE READ`
   transaction and swaps in a new immutable snapshot. It also reloads every 5 minutes
   and whenever the `LISTEN` connection reconnects, bounding worst-case snapshot
-  staleness to 5 minutes when Postgres is reachable. If a reload fails, the broker keeps
+  staleness to 5 minutes when Postgres is reachable. A load that takes longer than 30
+  seconds fails and is retried on the next reload. If a reload fails, the broker keeps
   the last good snapshot, increments the reload-failure metric (which operators alert
   on), and logs the error. Administrators verify that a change took effect via
   `GET /prd/v3/admin/broker/status` (which reports the active snapshot's load timestamp
@@ -311,6 +312,13 @@ session that belongs to another subject.
 - **Delivery:** Mochi asks again for every message delivered, so a subscription
   `a/#` with a `DENY` on `a/secret/#` doesn't receive `a/secret/x`, and rule changes
   apply to existing subscriptions at their next message, without reconnecting.
+- **Invalid rules:** The API rejects them, but rows written directly to the database can
+  still have a malformed filter, an unknown variable or an unknown action. Such an
+  `ALLOW` rule is skipped with a warning. Such a `DENY` rule fails the whole reload, with
+  an error naming the role and filter, because skipping it would open access; the broker
+  keeps the last good snapshot, and one that is starting retries until
+  `MQTT_BROKER_STARTUP_DB_TIMEOUT` and then exits with that error. Any permission other
+  than exactly `ALLOW` denies.
 
 A substituted value that is empty or contains `/`, `+`, `#` or NUL could widen a rule,
 so such an `ALLOW` rule is dropped, and such a `DENY` rule is widened to `#` from that
