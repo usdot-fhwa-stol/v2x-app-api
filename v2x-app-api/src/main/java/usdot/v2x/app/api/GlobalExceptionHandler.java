@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 
+import usdot.v2x.app.api.broker.BrokerUnavailableException;
 import usdot.v2x.app.api.models.etx.ErrorResponseException;
 import usdot.v2x.app.api.services.ErrorLoggingService;
 import usdot.v2x.app.api.config.SensitiveRequestPaths;
@@ -13,6 +14,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.access.AccessDeniedException;
@@ -82,6 +85,28 @@ public class GlobalExceptionHandler {
         log.error("Invalid argument", ex);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ex.getMessage());
+    }
+
+    // Handle 400 for a missing request parameter, or one that can't be converted to its type
+    @ExceptionHandler({ MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class })
+    public ResponseEntity<Object> handleInvalidParameter(Exception ex) {
+        String message = ex instanceof MethodArgumentTypeMismatchException mismatch
+                ? "Invalid value for parameter '" + mismatch.getName() + "'"
+                : ex.getMessage();
+        // Log to database only if it's from an API request
+        errorLoggingService.logErrorFromRequest("INVALID_PARAMETER", ex, ErrorLoggingService.ErrorSeverity.MEDIUM);
+
+        log.warn("Invalid request parameter: {}", message);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(message);
+    }
+
+    // Running without the broker is supported and its status is polled, so this is not logged to the database
+    @ExceptionHandler(BrokerUnavailableException.class)
+    public ResponseEntity<Object> handleBrokerUnavailableException(BrokerUnavailableException ex) {
+        log.warn("MQTT broker call failed: {} (cause: {})", ex.getMessage(), String.valueOf(ex.getCause()));
+        return ResponseEntity.status(ex.getStatusCode())
+                .body(ex.getReason());
     }
 
     @ExceptionHandler(ResponseStatusException.class)

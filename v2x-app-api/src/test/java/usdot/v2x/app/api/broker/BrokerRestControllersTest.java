@@ -2,21 +2,25 @@ package usdot.v2x.app.api.broker;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,32 +40,39 @@ import usdot.v2x.app.api.models.broker.BrokerAclPermission;
 import usdot.v2x.app.api.models.dto.broker.BrokerAclRuleDto;
 import usdot.v2x.app.api.models.dto.broker.BrokerDeniedSubjectResponse;
 import usdot.v2x.app.api.models.dto.broker.BrokerRoleResponse;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerMetricSample;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerMetrics;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRetainedMessageList;
 import usdot.v2x.app.api.services.ErrorLoggingService;
 import usdot.v2x.app.api.utils.SecurityContextUtils;
 
 class BrokerRestControllersTest {
 
     private BrokerAdminService service;
+    private BrokerRuntimeClient runtime;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         service = mock(BrokerAdminService.class);
+        runtime = mock(BrokerRuntimeClient.class);
         SecurityContextUtils security = mock(SecurityContextUtils.class);
         when(security.getCurrentUsername()).thenReturn("admin");
         GlobalExceptionHandler globalHandler = new GlobalExceptionHandler(new ErrorLoggingService());
         mvc = MockMvcBuilders
-                .standaloneSetup(new BrokerAdminRestController(service, security, globalHandler))
+                .standaloneSetup(new BrokerAdminRestController(service, security, globalHandler),
+                        new BrokerRuntimeRestController(runtime, security))
                 .setControllerAdvice(globalHandler)
                 .build();
     }
 
     @Test
-    void configurationControllerIsAdminOnly() {
-        Class<?> c = BrokerAdminRestController.class;
-        PreAuthorize authorization = c.getAnnotation(PreAuthorize.class);
-        assertNotNull(authorization, c.getSimpleName());
-        assertEquals("hasRole('ROLE_ADMIN')", authorization.value());
+    void bothControllersAreAdminOnly() {
+        for (Class<?> c : List.of(BrokerAdminRestController.class, BrokerRuntimeRestController.class)) {
+            PreAuthorize authorization = c.getAnnotation(PreAuthorize.class);
+            assertNotNull(authorization, c.getSimpleName());
+            assertEquals("hasRole('ROLE_ADMIN')", authorization.value());
+        }
     }
 
     @Test
@@ -111,6 +123,56 @@ class BrokerRestControllersTest {
         when(service.upsertRetainedPolicy(any(), any())).thenThrow(new IllegalArgumentException("bad ttl"));
         mvc.perform(post("/prd/v3/admin/broker/retained-policies").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"topicFilter\":\"a\",\"ttlSeconds\":0}")).andExpect(status().isBadRequest());
+
+        when(runtime.status()).thenThrow(new BrokerUnavailableException(HttpStatus.SERVICE_UNAVAILABLE, "down"));
+        mvc.perform(get("/prd/v3/admin/broker/status")).andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void namesTheMissingOrInvalidParameter() throws Exception {
+        mvc.perform(delete("/prd/v3/admin/broker/retained-messages"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("'topic'")));
+        mvc.perform(get("/prd/v3/admin/broker/client"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("'clientId'")));
+        mvc.perform(get("/prd/v3/admin/broker/clients").param("limit", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("'limit'")));
+    }
+
+    @Test
+    void listsRetainedMessagesWithADefaultFilter() throws Exception {
+        when(runtime.retained("#", null, false)).thenReturn(new BrokerRetainedMessageList(List.of(), 0, false));
+        mvc.perform(get("/prd/v3/admin/broker/retained-messages"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
+    void passesTheBrokersTopicValidationErrorsOn() throws Exception {
+        // The broker validates retained-message filters and topics; its 400
+        // reaches the client as IllegalArgumentException.
+        when(runtime.retained("a/#/b", null, false)).thenThrow(new IllegalArgumentException("bad filter"));
+        mvc.perform(get("/prd/v3/admin/broker/retained-messages").param("filter", "a/#/b"))
+                .andExpect(status().isBadRequest());
+        doThrow(new IllegalArgumentException("wildcards")).when(runtime).deleteRetained("a/+");
+        mvc.perform(delete("/prd/v3/admin/broker/retained-messages").param("topic", "a/+"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(delete("/prd/v3/admin/broker/retained-messages").param("topic", "TIM/1"))
+                .andExpect(status().isOk());
+        verify(runtime).deleteRetained("TIM/1");
+    }
+
+    @Test
+    void returnsBrokerMetrics() throws Exception {
+        when(runtime.metrics()).thenReturn(new BrokerMetrics(List.of(new BrokerMetricSample(
+                "mqtt_broker_wide_area_publishes_total", Map.of(), 3))));
+        mvc.perform(get("/prd/v3/admin/broker/metrics"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.samples[0].name").value("mqtt_broker_wide_area_publishes_total"))
+                .andExpect(jsonPath("$.samples[0].value").value(3));
     }
 
     @ParameterizedTest
