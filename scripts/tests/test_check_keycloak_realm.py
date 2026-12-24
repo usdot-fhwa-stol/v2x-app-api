@@ -38,6 +38,20 @@ class RealmGuardTest(unittest.TestCase):
         client["secret"] = "sensitive-test-value"
         self.assertTrue(guard.validate_realms(self.template))
 
+    def test_broker_client_needs_its_own_secret_and_a_limited_scope(self):
+        index, client = next((i, c) for i, c in enumerate(self.template[0]["clients"]) if c["clientId"] == "v2x-mb")
+        for field, value in (("secret", "sensitive-test-value"), ("secret", "${KEYCLOAK_CLIENT_SECRET}"),
+                             ("secret", None), ("publicClient", True), ("fullScopeAllowed", True)):
+            with self.subTest(field=field, value=value):
+                data = copy.deepcopy(self.template)
+                if value is None:
+                    del data[0]["clients"][index][field]
+                else:
+                    data[0]["clients"][index][field] = value
+                problems = guard.validate_realms(data)
+                self.assertEqual([f"/0/clients/{index}/{field}"], [location for location, _ in problems])
+                self.assertNotIn("sensitive-test-value", str(problems))
+
     def test_additional_users_and_other_realms_do_not_get_credential_exemption(self):
         user = copy.deepcopy(self.template[0]["users"][0])
         user["username"] = "another-user"

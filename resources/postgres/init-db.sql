@@ -470,7 +470,7 @@ CREATE TABLE IF NOT EXISTS mqtt_providers (
     CONSTRAINT chk_mqtt_providers_mqtt_protocol CHECK (mqtt_protocol IS NULL OR mqtt_protocol IN ('tcp', 'ssl', 'ws', 'wss')),
     CONSTRAINT chk_mqtt_providers_mqtt_port CHECK (mqtt_port IS NULL OR mqtt_port BETWEEN 1 AND 65535),
     -- UNSIGNED_UPER (AV), IEEE1609_2_SIGNED_UPER (NMI), GEO_ROUTED_PROTO_UNSIGNED_UPER (ETX)
-    CONSTRAINT chk_mqtt_providers_mqtt_auth_type CHECK (mqtt_auth_type IN ('NONE', 'USERNAME_PASSWORD', 'CLIENT_CERT')),
+    CONSTRAINT chk_mqtt_providers_mqtt_auth_type CHECK (mqtt_auth_type IN ('NONE', 'USERNAME_PASSWORD', 'CLIENT_CERT', 'KEYCLOAK_JWT')),
     CONSTRAINT chk_mqtt_providers_payload_format CHECK (payload_format IN ('UNSIGNED_UPER', 'IEEE1609_2_SIGNED_UPER', 'GEO_ROUTED_PROTO_UNSIGNED_UPER')),
     -- An enabled STATIC provider must say where to connect.
     CONSTRAINT chk_mqtt_providers_static_connection CHECK (

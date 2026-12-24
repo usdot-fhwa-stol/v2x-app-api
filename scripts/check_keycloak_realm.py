@@ -2,7 +2,9 @@
 """Reject secrets in realm templates without displaying their values.
 
 The three documented local-development users are intentionally retained.
-Client secrets must reference KEYCLOAK_CLIENT_SECRET at import time.
+Client secrets must reference an environment variable at import time:
+KEYCLOAK_BROKER_CLIENT_SECRET for v2x-mb, KEYCLOAK_CLIENT_SECRET for the others.
+The v2x-mb client must also keep its tokens limited to the broker.
 """
 
 import argparse
@@ -20,6 +22,7 @@ DEVELOPMENT_CREDENTIALS = {
     "admin": "c8c3b691d0a6e510b20b36bd8fd2f2b3996ef5260fbc279b816d0a3640d718db",
     "depositor": "d8c775ec79cc37926aa0d3e0ca7ab3dc681736a358a9f58923ac14128c91d620",
 }
+BROKER_CLIENT = "v2x-mb"
 KEY_MATERIAL_FIELDS = {"privatekey", "private_key", "certificate", "secret", "kid"}
 
 
@@ -53,9 +56,16 @@ def validate_realms(data):
         inspect_keys(realm.get("components", {}).get("org.keycloak.keys.KeyProvider", []),
                      f"{prefix}/components/org.keycloak.keys.KeyProvider")
         for client_index, client in enumerate(realm.get("clients", [])):
-            if "secret" in client and client["secret"] != "${KEYCLOAK_CLIENT_SECRET}":
-                problems.append((f"{prefix}/clients/{client_index}/secret",
-                                 "client secret must reference KEYCLOAK_CLIENT_SECRET"))
+            location = f"{prefix}/clients/{client_index}"
+            is_broker = client.get("clientId") == BROKER_CLIENT
+            variable = "KEYCLOAK_BROKER_CLIENT_SECRET" if is_broker else "KEYCLOAK_CLIENT_SECRET"
+            if (is_broker or "secret" in client) and client.get("secret") != f"${{{variable}}}":
+                problems.append((f"{location}/secret", f"client secret must reference {variable}"))
+            if is_broker and client.get("publicClient") is not False:
+                problems.append((f"{location}/publicClient", "the broker client must be confidential"))
+            if is_broker and client.get("fullScopeAllowed") is not False:
+                problems.append((f"{location}/fullScopeAllowed",
+                                 "broker tokens must not carry roles of other clients or the realm"))
         for user_index, user in enumerate(realm.get("users", [])):
             credentials = user.get("credentials")
             if not credentials:

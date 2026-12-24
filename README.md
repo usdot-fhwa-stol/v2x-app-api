@@ -77,6 +77,7 @@ for result meanings and the full recovery procedure.
    - `KEYCLOAK_REALM`: Realm name (default: `v2x-app`)
    - `KEYCLOAK_CLIENT_NAME`: Client ID (default: `v2x-app-api`)
    - `KEYCLOAK_CLIENT_SECRET`: Client secret (generate a secure 32-character string)
+   - `KEYCLOAK_BROKER_CLIENT_SECRET`: Secret of the `v2x-mb` client, which the API uses to issue V2X-MB broker tokens (generate a different 32-character string; when blank, `POST /prd/v3/broker/token` returns 503). An existing realm also needs the [setup script](docs/DEPLOYMENT_GUIDE.md#add-the-v2x-mb-client-to-an-existing-realm)
    - `KEYCLOAK_ADMIN`: Keycloak admin username (default: `admin`)
    - `KEYCLOAK_ADMIN_PASSWORD`: Keycloak admin password
 
@@ -330,10 +331,11 @@ docker compose -f docker-compose.yml -f docker-compose-lets-encrypt.yml logs -f 
 
 ### MQTT Providers (v3)
 Open to `ROLE_USER`, `ROLE_DEPOSITOR` and `ROLE_ADMIN`. See the [design](docs/design/mqtt-providers.md).
-- `GET /prd/v3/providers` - Enabled MQTT providers: connection settings, payload format, available REST proxy endpoints, and ACL rule, message topic and credential paths
+- `GET /prd/v3/providers` - Enabled MQTT providers: connection settings, payload format, available REST proxy endpoints, and ACL rule, message topic, credential and token paths
 - `GET /prd/v3/providers/{key}/acl-rules` - ACL rules with topic variables resolved (ETX returns the same result as `GET /prd/v2/acl-rules`)
 - `GET /prd/v3/providers/{key}/message-topics` - The topic, payload format and payload encoding (`BINARY` or `HEX`) for each message type the caller may publish or subscribe to
 - `GET /prd/v3/providers/{key}/credentials` - MQTT credentials for the caller's role (`Cache-Control: no-store`)
+- `POST /prd/v3/broker/token` - A one-hour V2X-MB token for a caller with a `v2x-mb` role: the MQTT username and password of `KEYCLOAK_JWT` providers (`Cache-Control: no-store`)
 - `POST|GET|PUT /prd/v3/providers/{key}/registration`, `POST /prd/v3/providers/{key}/connection` - ETX device registration (client certificate) and connection (MQTT URL); same bodies as the v2 endpoints, ETX-connection providers only
 - `/prd/v3/providers/{key}/rest/{endpoint}/...` - REST proxy to the provider's API, using server-held credentials
 

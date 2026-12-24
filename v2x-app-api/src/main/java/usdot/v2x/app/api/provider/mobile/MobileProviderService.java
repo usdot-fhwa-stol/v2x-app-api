@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
+import usdot.v2x.app.api.broker.BrokerTokenService;
 import usdot.v2x.app.api.config.etx.EtxProperties;
 import usdot.v2x.app.api.etx.registration.EtxAclRules;
 import usdot.v2x.app.api.etx.registration.RegistrationApi;
@@ -22,6 +23,7 @@ import usdot.v2x.app.api.models.dto.provider.MobileProviderResponse;
 import usdot.v2x.app.api.models.provider.ConnectionSource;
 import usdot.v2x.app.api.models.provider.J2735MessageId;
 import usdot.v2x.app.api.models.provider.MessageTopicDirection;
+import usdot.v2x.app.api.models.provider.MqttAuthType;
 import usdot.v2x.app.api.models.provider.MqttProvider;
 import usdot.v2x.app.api.models.provider.MqttProviderAclRule;
 import usdot.v2x.app.api.models.provider.MqttProviderMessageTopic;
@@ -67,13 +69,14 @@ public class MobileProviderService {
     private final EtxProperties etxProperties;
 
     /**
+     * @param hasBrokerRole whether the caller can get a V2X-MB token
      * @return enabled providers in key order, as the caller sees them
      */
-    public List<MobileProviderResponse> listProviders(Set<ProviderRole> callerRoles) {
+    public List<MobileProviderResponse> listProviders(Set<ProviderRole> callerRoles, boolean hasBrokerRole) {
         List<MobileProviderResponse> providers = new ArrayList<>();
         for (MqttProvider provider : providerRepository
                 .findAllByIsActiveTrueAndEnabledTrueOrderByProviderKeyAsc()) {
-            providers.add(toResponse(provider, callerRoles));
+            providers.add(toResponse(provider, callerRoles, hasBrokerRole));
         }
         return providers;
     }
@@ -229,12 +232,15 @@ public class MobileProviderService {
      * included.</li>
      * <li>{@code credentialsPath} is set only when MQTT credentials exist for
      * the caller's role, so the app knows whether to fetch them.</li>
+     * <li>{@code tokenPath} replaces it for {@code KEYCLOAK_JWT} providers, and is
+     * set only when the caller can get a token.</li>
      * <li>{@code registrationPath} and {@code connectionPath} are set only for
      * {@code ETX_CONNECTION} providers, whose devices get a client certificate
      * by registering and the MQTT URL by connecting.</li>
      * </ul>
      */
-    private MobileProviderResponse toResponse(MqttProvider provider, Set<ProviderRole> callerRoles) {
+    private MobileProviderResponse toResponse(MqttProvider provider, Set<ProviderRole> callerRoles,
+            boolean hasBrokerRole) {
         String key = provider.getProviderKey();
         MobileProviderResponse response = new MobileProviderResponse();
         response.setKey(key);
@@ -279,7 +285,9 @@ public class MobileProviderService {
             response.setRest(rest);
         }
 
-        if (credentialService.hasMqttCredentials(provider, callerRoles)) {
+        if (provider.getMqttAuthType() == MqttAuthType.KEYCLOAK_JWT) {
+            response.setTokenPath(hasBrokerRole ? BrokerTokenService.TOKEN_PATH : null);
+        } else if (credentialService.hasMqttCredentials(provider, callerRoles)) {
             response.setCredentialsPath(BASE_PATH + key + "/credentials");
         }
         return response;

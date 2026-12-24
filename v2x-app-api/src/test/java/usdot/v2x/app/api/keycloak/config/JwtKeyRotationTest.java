@@ -119,6 +119,19 @@ class JwtKeyRotationTest {
         assertEquals("lab-user", restarted.decode(token(RETIRED, "ROLE_ADMIN")).getSubject());
     }
 
+    /** Also where any signed-in caller, or anyone at all, is allowed. */
+    @Test
+    void brokerTokensAreRejectedOnEveryEndpoint() throws Exception {
+        String brokerToken = tokenIssuedTo("v2x-mb", "ROLE_ADMIN");
+        for (String path : List.of("/test/admin", "/test/signed-in", "/prd/v3/providers", "/actuator/health", "/unknown")) {
+            mvc.perform(get(path).header("Authorization", "Bearer " + brokerToken))
+                    .andExpect(status().isUnauthorized());
+        }
+        assertThrows(JwtException.class, () -> decoder.decode(brokerToken));
+        mvc.perform(get("/test/admin").header("Authorization", "Bearer " + tokenIssuedTo("v2x-app-api", "ROLE_ADMIN")))
+                .andExpect(status().isOk());
+    }
+
     private static RSAKey generateKey(String kid) {
         try {
             return new RSAKeyGenerator(2048).keyID(kid).generate();
@@ -150,9 +163,17 @@ class JwtKeyRotationTest {
         return token(key, key.getKeyID(), role);
     }
 
+    private static String tokenIssuedTo(String azp, String role) throws JOSEException {
+        return token(TRUSTED, TRUSTED.getKeyID(), role, azp);
+    }
+
     private static String token(RSAKey key, String kid, String role) throws JOSEException {
+        return token(key, kid, role, null);
+    }
+
+    private static String token(RSAKey key, String kid, String role, String azp) throws JOSEException {
         SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(kid).build(),
-                new JWTClaimsSet.Builder().issuer(ISSUER).subject("lab-user")
+                new JWTClaimsSet.Builder().issuer(ISSUER).subject("lab-user").claim("azp", azp)
                         .expirationTime(Date.from(Instant.now().plusSeconds(300)))
                         .claim("realm_access", Map.of("roles", List.of(role))).build());
         jwt.sign(new RSASSASigner(key));
@@ -182,6 +203,11 @@ class JwtKeyRotationTest {
         @GetMapping("/test/admin")
         @PreAuthorize("hasRole('ROLE_ADMIN')")
         public String admin() {
+            return "ok";
+        }
+
+        @GetMapping("/test/signed-in")
+        public String signedIn() {
             return "ok";
         }
     }

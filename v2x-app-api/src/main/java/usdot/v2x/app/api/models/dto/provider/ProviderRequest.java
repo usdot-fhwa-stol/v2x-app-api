@@ -43,7 +43,7 @@ public class ProviderRequest {
     @Schema(description = "Whether the MQTT connection uses TLS", defaultValue = "false")
     private Boolean tlsEnabled;
 
-    @Schema(description = "MQTT authentication: NONE (anonymous), USERNAME_PASSWORD or CLIENT_CERT", defaultValue = "NONE", example = "USERNAME_PASSWORD")
+    @Schema(description = "MQTT authentication: NONE (anonymous), USERNAME_PASSWORD, CLIENT_CERT or KEYCLOAK_JWT (V2X-MB)", defaultValue = "NONE", example = "USERNAME_PASSWORD")
     private MqttAuthType mqttAuthType;
 
     @Schema(description = "MQTT version the server-side publisher uses: V3_1_1 or V5. V5 is required for retained "

@@ -112,7 +112,7 @@ class MobileProviderServiceTest {
 
     @Test
     void listsEnabledProvidersInKeyOrderLikeTheDesignExample() throws Exception {
-        JsonNode providers = new ObjectMapper().valueToTree(service.listProviders(USER));
+        JsonNode providers = new ObjectMapper().valueToTree(service.listProviders(USER, false));
 
         assertEquals(3, providers.size());
         assertEquals(new ObjectMapper().readTree("""
@@ -136,7 +136,7 @@ class MobileProviderServiceTest {
     void disabledAndDeletedProvidersAreHidden() {
         admin.setEnabled("av", false, "admin");
         admin.deleteProvider("nmi", "admin");
-        assertEquals(List.of("etx"), service.listProviders(USER).stream().map(MobileProviderResponse::getKey).toList());
+        assertEquals(List.of("etx"), service.listProviders(USER, false).stream().map(MobileProviderResponse::getKey).toList());
         assertThrows(ProviderNotFoundException.class, () -> service.aclRules("av", USER));
         assertThrows(ProviderNotFoundException.class, () -> service.aclRules("nmi", USER));
     }
@@ -148,15 +148,33 @@ class MobileProviderServiceTest {
         admin.upsertRestEndpoint("av", endpoint("deposit", "/deposits", List.of("POST"), List.of("DEPOSITOR")),
                 "admin");
 
-        MobileProviderResponse depositorView = av(service.listProviders(DEPOSITOR));
+        MobileProviderResponse depositorView = av(service.listProviders(DEPOSITOR, false));
         assertEquals("/prd/v3/providers/av/credentials", depositorView.getCredentialsPath());
         assertEquals(List.of("deposit", "tim"), List.copyOf(depositorView.getRest().getEndpoints().keySet()));
         assertEquals("/prd/v3/providers/av/rest/deposit", depositorView.getRest().getEndpoints().get("deposit").getPath());
         assertEquals(List.of("POST"), depositorView.getRest().getEndpoints().get("deposit").getMethods());
 
-        MobileProviderResponse userView = av(service.listProviders(USER));
+        MobileProviderResponse userView = av(service.listProviders(USER, false));
         assertNull(userView.getCredentialsPath());
         assertEquals(List.of("tim"), List.copyOf(userView.getRest().getEndpoints().keySet()));
+    }
+
+    @Test
+    void tokenPathIsOnlyForKeycloakJwtProvidersAndCallersWithABrokerRole() {
+        // Left over from before the switch: never offered for KEYCLOAK_JWT.
+        credentials.set("av", "USER", mqtt("av-user", "secret"), "admin");
+        assertNull(av(service.listProviders(USER, true)).getTokenPath());
+
+        ProviderRequest keycloakJwt = avRequest();
+        keycloakJwt.setMqttAuthType(MqttAuthType.KEYCLOAK_JWT);
+        admin.upsertProvider(keycloakJwt, "admin");
+
+        MobileProviderResponse withRole = av(service.listProviders(USER, true));
+        assertEquals("/prd/v3/broker/token", withRole.getTokenPath());
+        assertNull(withRole.getCredentialsPath());
+        MobileProviderResponse withoutRole = av(service.listProviders(USER, false));
+        assertNull(withoutRole.getTokenPath());
+        assertNull(withoutRole.getCredentialsPath());
     }
 
     @Test
@@ -165,7 +183,7 @@ class MobileProviderServiceTest {
         ProviderRequest noBaseUrl = avRequest();
         noBaseUrl.setRestBaseUrl(null);
         admin.upsertProvider(noBaseUrl, "admin");
-        assertNull(av(service.listProviders(USER)).getRest());
+        assertNull(av(service.listProviders(USER, false)).getRest());
     }
 
     @Test
@@ -283,7 +301,7 @@ class MobileProviderServiceTest {
                   {"messageType":"TIM","messageId":31,"topic":"TIM/unsigned/J2735/@",
                    "payloadFormat":"UNSIGNED_UPER","payloadEncoding":"BINARY"}]}
                 """), topics);
-        assertEquals("/prd/v3/providers/av/message-topics", av(service.listProviders(USER)).getMessageTopicsPath());
+        assertEquals("/prd/v3/providers/av/message-topics", av(service.listProviders(USER, false)).getMessageTopicsPath());
     }
 
     @Test
@@ -347,7 +365,7 @@ class MobileProviderServiceTest {
         retained.setMessageExpirySeconds(86400);
         admin.upsertMessageTopic("av", "PUBLISH", "TIM", retained, "admin");
 
-        JsonNode provider = new ObjectMapper().valueToTree(av(service.listProviders(DEPOSITOR)));
+        JsonNode provider = new ObjectMapper().valueToTree(av(service.listProviders(DEPOSITOR, false)));
         assertEquals("V5", provider.get("mqtt").get("version").asText());
 
         JsonNode publish = new ObjectMapper().valueToTree(service.messageTopics("av", DEPOSITOR)).get("publish");
@@ -365,7 +383,7 @@ class MobileProviderServiceTest {
 
     @Test
     void defaultPublishSettingsAndVersionAreOmitted() {
-        JsonNode providers = new ObjectMapper().valueToTree(service.listProviders(USER));
+        JsonNode providers = new ObjectMapper().valueToTree(service.listProviders(USER, false));
         for (JsonNode provider : providers) {
             assertTrue(provider.get("mqtt").get("version") == null, provider.toString());
         }

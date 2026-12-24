@@ -1,5 +1,8 @@
 package usdot.v2x.app.api.config;
 
+import java.util.List;
+import java.util.stream.Stream;
+
 import org.springframework.http.server.PathContainer;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
@@ -14,8 +17,9 @@ public final class SensitiveRequestPaths {
     /** Replaces the request body of a sensitive request in the error log. */
     public static final String REDACTED = "[redacted]";
 
-    private static final PathPattern PROVIDER_CREDENTIALS = PathPatternParser.defaultInstance
-            .parse("/prd/v3/admin/providers/{key}/credentials/**");
+    private static final List<PathPattern> SENSITIVE = Stream
+            .of("/prd/v3/admin/providers/{key}/credentials/**", "/prd/v3/broker/token/**")
+            .map(PathPatternParser.defaultInstance::parse).toList();
 
     private SensitiveRequestPaths() {
     }
@@ -25,6 +29,10 @@ public final class SensitiveRequestPaths {
      * @return true when the request body may contain secrets
      */
     public static boolean isSensitive(String requestUri) {
-        return requestUri != null && PROVIDER_CREDENTIALS.matches(PathContainer.parsePath(requestUri));
+        if (requestUri == null) {
+            return false;
+        }
+        PathContainer path = PathContainer.parsePath(requestUri);
+        return SENSITIVE.stream().anyMatch(pattern -> pattern.matches(path));
     }
 }

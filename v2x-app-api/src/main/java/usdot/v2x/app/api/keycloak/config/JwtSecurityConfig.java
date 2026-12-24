@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 
+import usdot.v2x.app.api.broker.BrokerTokenService;
 import usdot.v2x.app.api.keycloak.support.KeycloakGrantedAuthoritiesConverter;
 import usdot.v2x.app.api.keycloak.support.KeycloakJwtAuthenticationConverter;
 
@@ -64,6 +65,15 @@ class JwtSecurityConfig {
         validators.add(new JwtIssuerValidator(properties.getJwt().getIssuerUri()));
 
         return new DelegatingOAuth2TokenValidator<>(validators);
+    }
+
+    /**
+     * Rejects V2X-MB broker tokens. The same realm issues and signs them, so the
+     * other checks pass, but they are only for connecting to the broker.
+     */
+    @Bean
+    OAuth2TokenValidator<Jwt> brokerTokenRejectingValidator() {
+        return new JwtClaimValidator<>("azp", azp -> !BrokerTokenService.CLIENT_ID.equals(azp));
     }
 
     @Bean
