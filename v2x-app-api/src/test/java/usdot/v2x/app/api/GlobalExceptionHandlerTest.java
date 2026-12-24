@@ -17,6 +17,7 @@ import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 
+import usdot.v2x.app.api.broker.BrokerUnavailableException;
 import usdot.v2x.app.api.services.ErrorLoggingService;
 
 import org.springframework.security.access.AccessDeniedException;
@@ -130,5 +131,19 @@ class GlobalExceptionHandlerTest {
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
         assertNotNull(response.getBody());
         verify(errorLoggingService).logErrorFromRequest(eq("BAD_CREDENTIALS"), eq(ex), any());
+    }
+
+    @Test
+    void handleBrokerUnavailableException_ShouldSkipTheErrorLogTable() {
+        // Arrange
+        BrokerUnavailableException ex = new BrokerUnavailableException(HttpStatus.SERVICE_UNAVAILABLE, "unreachable");
+
+        // Act
+        ResponseEntity<Object> response = globalExceptionHandler.handleBrokerUnavailableException(ex);
+
+        // Assert
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
+        assertEquals("unreachable", response.getBody());
+        verifyNoInteractions(errorLoggingService);
     }
 }

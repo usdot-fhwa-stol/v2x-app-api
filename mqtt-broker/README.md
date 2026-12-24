@@ -111,6 +111,9 @@ All need a Keycloak token with `ROLE_ADMIN`.
 | `GET/POST /retained-policies`, `DELETE /retained-policies/{id}` | Retained message expiry, upserted by topic filter. |
 | `GET/POST /denylist`, `DELETE /denylist/{id}` | Denied token subjects (Keycloak user IDs), upserted by subject, each with an expiry time. |
 
+After an outage, the endpoints that call the broker can keep returning 503 for up to
+10 seconds once it is back, because the JVM caches failed DNS lookups that long.
+
 ## Tokens
 
 The token goes in the CONNECT password. MQTT 3 clients must also send a username; if any
@@ -287,3 +290,10 @@ go vet ./...
 go test -race ./...
 docker build -t v2x-mqtt-broker .
 ```
+
+### MQTT client IDs
+
+For exact client lookup and disconnect, use GET or DELETE on
+`/prd/v3/admin/broker/client?clientId={encodedId}`. URL-encode the entire ID
+as a query value so slashes, spaces and plus signs survive routing.
+The original path endpoints remain available for simple IDs.

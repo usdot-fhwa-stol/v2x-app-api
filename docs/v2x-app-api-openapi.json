@@ -30,6 +30,10 @@
       "description": "Manage MQTT providers, ACL rules, topic variables and REST proxy endpoints (Admin only)"
     },
     {
+      "name": "V2X-MB Runtime",
+      "description": "Inspect V2X-MB status and manage connected clients and retained messages (Admin only)"
+    },
+    {
       "name": "Secret Management",
       "description": "Secret configuration endpoints"
     },
@@ -2867,6 +2871,42 @@
         ]
       }
     },
+    "/prd/v3/admin/broker/reload": {
+      "post": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Reload broker configuration",
+        "description": "Makes the broker reload its configuration from the database now. Not normally needed: the broker reloads by itself within a second of every change.",
+        "operationId": "reload",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerReloadResult"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v3/admin/broker/denylist": {
       "get": {
         "tags": [
@@ -4371,6 +4411,42 @@
         ]
       }
     },
+    "/prd/v3/admin/broker/status": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Get broker status",
+        "description": "Version, uptime, client and message counters, and the loaded configuration version",
+        "operationId": "status",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerStatus"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v3/admin/broker/roles/{name}": {
       "get": {
         "tags": [
@@ -4433,6 +4509,400 @@
           },
           "404": {
             "description": "Role not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/retained-messages": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "List retained messages",
+        "description": "Retained messages on topics matching the filter, sorted by topic, with when a retained message policy will delete them",
+        "operationId": "retainedMessages",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "MQTT topic filter",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "#"
+            },
+            "example": "TIM/#"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Most messages to return (1-10000, default 100). With includePayload\u003dtrue, 1-20 and default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "includePayload",
+            "in": "query",
+            "description": "Include each payload, base64-encoded. At most 20 messages are then returned.",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedMessageList"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          },
+          "400": {
+            "description": "Invalid filter or limit"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Delete a retained message",
+        "operationId": "deleteRetainedMessage",
+        "parameters": [
+          {
+            "name": "topic",
+            "in": "query",
+            "description": "Topic of the retained message",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "TIM/unsigned/J2735/1"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Missing topic, or topic has wildcards"
+          },
+          "404": {
+            "description": "No retained message on that topic"
+          },
+          "200": {
+            "description": "OK"
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/metrics": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Get broker metrics",
+        "description": "mqtt_broker_ Prometheus samples as JSON, including authentication, ACL denies and regional wide-area counters. Go and process metrics are omitted.",
+        "operationId": "metrics",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerMetrics"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/clients": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "List broker clients",
+        "description": "Connected clients and persistent sessions whose client is disconnected, sorted by client ID",
+        "operationId": "clients",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "description": "Only clients with this username",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Most clients to return (1-10000, default 100)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClientList"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          },
+          "400": {
+            "description": "Invalid limit"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/clients/{clientId}": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Get a broker client",
+        "description": "Includes the client's subscriptions",
+        "operationId": "client",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          },
+          "404": {
+            "description": "Client not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Disconnect a broker client",
+        "description": "Disconnects the client and discards its session. The client can reconnect until its token expires; use the denylist to block it.",
+        "operationId": "disconnect",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          },
+          "404": {
+            "description": "Client not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/client": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Look up a client by exact MQTT ID",
+        "operationId": "clientById",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Missing clientId"
+          },
+          "404": {
+            "description": "Client not found"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerClient"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "Disconnect a client by exact MQTT ID",
+        "operationId": "disconnectById",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Missing clientId"
+          },
+          "404": {
+            "description": "Client not found"
+          },
+          "200": {
+            "description": "OK"
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
           }
         },
         "security": [
@@ -7273,6 +7743,16 @@
           }
         }
       },
+      "BrokerReloadResult": {
+        "type": "object",
+        "description": "Result of a configuration reload",
+        "properties": {
+          "configVersion": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "BrokerDeniedSubjectRequest": {
         "type": "object",
         "description": "Deny a token subject, or replace its entry. The broker rejects the subject's logins and disconnects its sessions until expiresAt.",
@@ -8186,6 +8666,291 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "BrokerStatus": {
+        "type": "object",
+        "description": "MQTT broker status and counters since it started",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uptimeSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clientsConnected": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clientsDisconnected": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Persistent sessions whose client is disconnected"
+          },
+          "clientsMaximum": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Most clients connected at once since start"
+          },
+          "subscriptions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "retainedMessages": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "retainedMessagesWithExpiry": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Retained messages with a publish or broker expiry deadline"
+          },
+          "inflightMessages": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "messagesReceived": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "messagesSent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "messagesDropped": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Messages dropped because a subscriber was too slow"
+          },
+          "bytesReceived": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bytesSent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "configVersion": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Increments every time the broker reloads its configuration"
+          },
+          "configLoadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "listeners": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BrokerRetainedMessage": {
+        "type": "object",
+        "description": "A retained message",
+        "properties": {
+          "topic": {
+            "type": "string"
+          },
+          "payloadSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "qos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Earliest expiry from the MQTT publish, broker cap or retained policy. Absent when none applies."
+          },
+          "payloadBase64": {
+            "type": "string",
+            "description": "Base64 payload, only with includePayload\u003dtrue"
+          }
+        }
+      },
+      "BrokerRetainedMessageList": {
+        "type": "object",
+        "description": "Retained messages, sorted by topic",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrokerRetainedMessage"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BrokerMetricSample": {
+        "type": "object",
+        "description": "One mqtt_broker_ Prometheus sample. Go and process metrics are omitted.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "BrokerMetrics": {
+        "type": "object",
+        "description": "Broker Prometheus samples since the process started",
+        "properties": {
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrokerMetricSample"
+            }
+          }
+        }
+      },
+      "BrokerClient": {
+        "type": "object",
+        "description": "A broker client: connected, or a persistent session whose client is disconnected",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Keycloak user ID (the token's sub), which the denylist takes. Absent for anonymous clients."
+          },
+          "authMethod": {
+            "type": "string",
+            "description": "jwt or anonymous"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "tokenExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the client's token expires and the broker disconnects it. Absent for anonymous clients."
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "disconnectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "remoteAddress": {
+            "type": "string"
+          },
+          "listener": {
+            "type": "string",
+            "description": "tcp, tls or ws"
+          },
+          "protocolVersion": {
+            "type": "integer",
+            "format": "int32",
+            "description": "3 (MQTT 3.1), 4 (MQTT 3.1.1) or 5 (MQTT 5)"
+          },
+          "cleanSession": {
+            "type": "boolean"
+          },
+          "subscriptionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inflightMessages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "messagesReceived": {
+            "type": "integer",
+            "format": "int64",
+            "description": "PUBLISH packets received from this client since it was first seen"
+          },
+          "messagesSent": {
+            "type": "integer",
+            "format": "int64",
+            "description": "PUBLISH packets sent to this client since it was first seen"
+          },
+          "bytesReceived": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bytesSent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "messagesDropped": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Publishes dropped because this client's outbound queue was full"
+          },
+          "subscriptions": {
+            "type": "array",
+            "description": "Only when fetching a single client",
+            "items": {
+              "$ref": "#/components/schemas/BrokerSubscription"
+            }
+          }
+        }
+      },
+      "BrokerClientList": {
+        "type": "object",
+        "description": "Broker clients, sorted by client ID",
+        "properties": {
+          "clients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrokerClient"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BrokerSubscription": {
+        "type": "object",
+        "description": "A subscription of a broker client",
+        "properties": {
+          "filter": {
+            "type": "string"
+          },
+          "qos": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
