@@ -80,6 +80,7 @@ flowchart LR
 | Provider list: connection settings and payload format | `GET /prd/v3/providers` | ETX, NMI, AV |
 | ACL rules: the topics the app may publish and subscribe to | `GET /prd/v3/providers/{key}/acl-rules` | ETX, NMI, AV |
 | MQTT credentials for the caller's role | `GET /prd/v3/providers/{key}/credentials` | AV. NMI is anonymous, and ETX uses its certificate. |
+| Short-lived MQTT token for the caller (planned) | `POST /prd/v3/broker/token`, linked by `tokenPath` | This repository's own broker, [V2X-MB](mqtt-broker.md) |
 | Device registration (returns the client certificate) and connection (returns the MQTT URL) | `/prd/v3/providers/{key}/registration`, `/prd/v3/providers/{key}/connection` | ETX |
 | REST proxy to the provider's REST API | `/prd/v3/providers/{key}/rest/{endpoint}` | AV (TIM) |
 
@@ -90,12 +91,12 @@ flowchart LR
 
 **At startup, the app:**
 1. Lists the providers.
-2. Fetches each provider's ACL rules and, where needed, its MQTT credentials. For ETX it registers the device (once, to get its certificate) and calls the connection endpoint to get the broker URL.
+2. Fetches each provider's ACL rules and, where needed, its MQTT credentials or token. For ETX it registers the device (once, to get its certificate) and calls the connection endpoint to get the broker URL.
 3. Connects to each broker.
 
 ## 4. Topic templates
 
-**Each provider defines its own topic structure on its own broker.** v2x-app-api does not run or proxy an MQTT broker. Topic templates are how the API describes each provider's real topics to the app:
+**Each provider defines its own topic structure on its own broker.** v2x-app-api does not proxy MQTT traffic to providers' brokers. (The repository's own broker, [`mqtt-broker/`](mqtt-broker.md), is separate.) Topic templates are how the API describes each provider's real topics to the app:
 - `@` and `{name}` are notation used only in API responses.
 - They are replaced before anything is sent to a broker: the API substitutes `{name}`, and the app expands `@`.
 - Brokers only ever see the provider's real topic names.
@@ -248,6 +249,7 @@ These are open to `USER`, `DEPOSITOR` and `ADMIN`.
 | GET | `/prd/v3/providers/{key}/acl-rules` | ACL rules in the ETX format plus the geohash settings, with variables resolved. |
 | GET | `/prd/v3/providers/{key}/message-topics` | The topic, payload format and payload encoding for each message type the caller may publish or subscribe to, with variables resolved ([section 4.4](#44-message-topics-and-payload-encoding)). |
 | GET | `/prd/v3/providers/{key}/credentials` | MQTT credentials for the caller's role. Sent with `Cache-Control: no-store`. Returns 404 if the provider has none, as with NMI. |
+| POST | `/prd/v3/broker/token` | Planned, for `KEYCLOAK_JWT` providers: exchanges the caller's API token for a short-lived broker token. Sent with `Cache-Control: no-store`. Returns 403 if the caller has no `v2x-mb` role. |
 | POST, GET, PUT | `/prd/v3/providers/{key}/registration` | ETX only: register a device (device ID and client certificate), check it (`?DeviceID=`), or renew it. Sent with `Cache-Control: no-store`. Returns 404 for providers that are not `ETX_CONNECTION`. |
 | POST | `/prd/v3/providers/{key}/connection` | ETX only: report location and network; returns the MQTT URL. |
 | *varies* | `/prd/v3/providers/{key}/rest/{endpoint}/…` | REST proxy ([section 6](#6-rest-proxy)). |
@@ -255,7 +257,7 @@ These are open to `USER`, `DEPOSITOR` and `ADMIN`.
 <details>
 <summary>Example: <code>GET /prd/v3/providers</code></summary>
 
-Null fields are left out. `mqtt.connectionSource` says where the broker address comes from. `STATIC` providers (NMI, AV) have one fixed broker, so its host, protocol, port and TLS setting are included here. For `ETX_CONNECTION` the broker URL is issued per device by Thingspace, so the app gets it from `connectionPath` instead. `mqtt.authType` is `USERNAME_PASSWORD` (credentials from `credentialsPath`), `CLIENT_CERT` (an X.509 client certificate; ETX devices get theirs from `registrationPath`), or `NONE` for anonymous brokers such as NMI. `credentialsPath` appears only when MQTT credentials exist for the caller's role. `registrationPath` and `connectionPath` appear only for `ETX_CONNECTION` providers. `rest.endpoints` lists only the proxy endpoints the caller may use. The `tim` endpoint is illustrative: the real endpoints will come from AV's OpenAPI spec.
+Null fields are left out. `mqtt.connectionSource` says where the broker address comes from. `STATIC` providers (NMI, AV) have one fixed broker, so its host, protocol, port and TLS setting are included here. For `ETX_CONNECTION` the broker URL is issued per device by Thingspace, so the app gets it from `connectionPath` instead. `mqtt.authType` is `USERNAME_PASSWORD` (credentials from `credentialsPath`), `CLIENT_CERT` (an X.509 client certificate; ETX devices get theirs from `registrationPath`), `KEYCLOAK_JWT` (planned: a token from `tokenPath`, see the V2X-MB example below), or `NONE` for anonymous brokers such as NMI. `credentialsPath` appears only when MQTT credentials exist for the caller's role. `registrationPath` and `connectionPath` appear only for `ETX_CONNECTION` providers. `rest.endpoints` lists only the proxy endpoints the caller may use. The `tim` endpoint is illustrative: the real endpoints will come from AV's OpenAPI spec.
 
 ```json
 [
@@ -385,6 +387,36 @@ Only topics allowed by the caller's ACL rules are listed, sorted by message type
 </details>
 
 <details>
+<summary>Example: V2X-MB provider and token (planned)</summary>
+
+[V2X-MB](mqtt-broker.md), this repository's own broker, is listed like any other `STATIC` provider, with `authType` `KEYCLOAK_JWT` and a `tokenPath`. The host and payload format here are examples.
+
+```json
+{
+    "key": "v2x-mb",
+    "type": "V2X_MB",
+    "displayName": "V2X Message Broker",
+    "enabled": true,
+    "mqtt": { "connectionSource": "STATIC", "host": "mqtt.example.com", "protocol": "ssl", "port": 8883, "tls": true, "authType": "KEYCLOAK_JWT", "version": "V5" },
+    "payloadFormat": "UNSIGNED_UPER",
+    "aclRulesPath": "/prd/v3/providers/v2x-mb/acl-rules",
+    "messageTopicsPath": "/prd/v3/providers/v2x-mb/message-topics",
+    "tokenPath": "/prd/v3/broker/token"
+}
+```
+
+`tokenPath` appears only for `KEYCLOAK_JWT` providers, and only when the caller's API token carries a `v2x-mb` role. A newly assigned role therefore shows up after the user's next sign-in. The provider list never contains the token itself, and these providers have no `credentialsPath`.
+
+`POST /prd/v3/broker/token`, sent with the API token and no body, returns:
+
+```json
+{ "username": "jdoe", "token": "eyJ…", "expiresIn": 3600 }
+```
+
+The client sends `username` as the MQTT username and `token` as the MQTT password. `expiresIn` is in seconds; the client gets a new token and reconnects before then (see [Renewing tokens](mqtt-broker.md#renewing-tokens)).
+</details>
+
+<details>
 <summary>Example: ETX registration and connection</summary>
 
 ETX authenticates devices with a client certificate instead of MQTT credentials. `POST /prd/v3/providers/etx/registration` with `{"ClientType": "Vehicle", "ClientSubtype": "PassengerCar"}` returns the device ID and certificate, sent with `no-store` because it includes the private key:
@@ -497,7 +529,7 @@ The new tables are added by migration `010_add_mqtt_providers.sql`, following th
 
 | Table | Purpose |
 |---|---|
-| `mqtt_providers` | Key, type, enabled flag, MQTT connection, MQTT auth type (`NONE`, `USERNAME_PASSWORD` or `CLIENT_CERT`), MQTT version (`V3_1_1` or `V5`, migration 011), payload format (`UNSIGNED_UPER`, `IEEE1609_2_SIGNED_UPER` or `GEO_ROUTED_PROTO_UNSIGNED_UPER`), REST base URL and auth type |
+| `mqtt_providers` | Key, type, enabled flag, MQTT connection, MQTT auth type (`NONE`, `USERNAME_PASSWORD` or `CLIENT_CERT`; `KEYCLOAK_JWT` is planned with V2X-MB), MQTT version (`V3_1_1` or `V5`, migration 011), payload format (`UNSIGNED_UPER`, `IEEE1609_2_SIGNED_UPER` or `GEO_ROUTED_PROTO_UNSIGNED_UPER`), REST base URL and auth type |
 | `mqtt_provider_rest_endpoints` | Proxy allowlist: name, upstream path, allowed methods, roles |
 | `mqtt_provider_acl_rules` and topic child tables | Limits, geohash settings, role scoping, publish and subscribe templates |
 | `mqtt_provider_topic_variables` | Admin overrides: an ordered list of values per variable (for example `subscribeAgency` → `DDOT`, `Raven`) |
