@@ -74,7 +74,7 @@ for result meanings and the full recovery procedure.
 
    **Docker Configuration:**
    - `DOCKER_HOST_IP`: Docker host IP address (used for service URLs)
-   - `COMPOSE_PROFILES`: Docker Compose profiles to use (default: `all`). Available profiles: `postgres`, `keycloak`, `v2x-app-api`, `kafka-producer`, `mqtt-broker`, `all`
+   - `COMPOSE_PROFILES`: Docker Compose profiles to use (default: `all`). Available profiles: `postgres`, `keycloak`, `v2x-app-api`, `kafka-producer`, `mqtt-broker`, `mqtt-broker-ui`, `all`
    - `RESTART_POLICY`: Docker container restart policy (default: `"no"`). See [Docker documentation](https://docs.docker.com/engine/containers/start-containers-automatically/) for options.
 
    **Keycloak Configuration:**
@@ -196,7 +196,8 @@ Control which services start using profiles:
 - `v2x-app-api`: API (needs `postgres`)
 - `kafka-producer`: Kafka producer sidecar (needs `postgres`, and external or host-reachable Kafka)
 - `mqtt-broker`: V2X-MB (needs `postgres`; clients can log in once `keycloak` runs)
-- `all`: All services (default)
+- `mqtt-broker-ui`: V2X-MB Admin UI (needs `v2x-app-api`)
+- `all`: All services except the Admin UI (default)
 
 Compose reports an undefined service when a profile that needs `postgres` is used without it.
 
