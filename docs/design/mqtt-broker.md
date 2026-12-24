@@ -468,15 +468,19 @@ are managed in Keycloak. It runs as an opt-in Docker Compose service under the
   with their own Keycloak admin account (via OIDC / server-side login session backed by
   an `HttpOnly`, `Secure`, `SameSite=Lax` session cookie).
 - **Upstream tokens stay server-side:** The SvelteKit server holds the operator's
-  Keycloak token in the server-side session (refreshing it server-side) and attaches
+  Keycloak access token in the server-side session and attaches
   `Authorization: Bearer ...` when proxying allowlisted `/api/broker/**` calls to
   `v2x-app-api`'s `/prd/v3/admin/broker/**` endpoints. No upstream bearer token is
   returned to browser JavaScript.
+- **Session lifetime:** The session ends when the access token expires. The UI does not
+  refresh tokens; the operator signs in again. The page then reloads all data, and
+  unsaved edits are lost.
 - **Auditability:** Because calls use the signed-in operator's Keycloak token rather
   than a shared service account, `v2x-app-api` audit logs (`created_by`, `updated_by`,
   and request logs) attribute every change to the individual administrator.
 - **Network exposure:** Bind the UI to an internal management network or behind an
   authenticating HTTPS reverse proxy; do not expose it directly on the public internet.
+  Compose publishes it on `127.0.0.1` by default.
 
 ## Throughput and latency
 
@@ -569,8 +573,8 @@ are managed in Keycloak. It runs as an opt-in Docker Compose service under the
   token, and overlapping connections under load with no lost or reordered messages.
 - `resources/postgres/migrations/tests/012_add_mqtt_broker_test.sql` (added in the
   schema PR) checks migration 012 against Postgres.
-- `mqtt-broker-ui/`: `svelte-check`, `vitest` (`brokerApi.test.ts`), and production
-  `vite build`.
+- `mqtt-broker-ui/`: `svelte-check`, `vitest` (API helpers, sign-in and proxy routes, and
+  the page), production `vite build`, and the Docker image build.
 
 ## Implementation plan (PR stack)
 
