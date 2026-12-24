@@ -5,13 +5,13 @@ expects.
 
 ## When to apply migrations
 
-Each script is numbered (`001_…` to `011_…`; see the [summary](#summary)), and
+Each script is numbered (`001_…` to `012_…`; see the [summary](#summary)), and
 the numbers below refer to those scripts.
 
 - **New databases** need no migrations. Docker runs
   [`../init-db.sql`](../init-db.sql) only when the PostgreSQL volume is first
   initialized, and that file already creates the full current schema:
-  - everything from migrations 001–008, 010 and 011, plus the `error_logs` table,
+  - everything from migrations 001–008 and 010–012, plus the `error_logs` table,
     which has no migration;
   - the composite `user_limits` constraint that 009 adds, so 009 has nothing to
     change on a new database.
@@ -50,6 +50,7 @@ docker compose exec -T postgres sh -c \
 | 009 | `009_user_limits_username_vendor_uniqueness.sql` | `(username, vendor_id)` uniqueness on `user_limits` | Yes (transactional) |
 | 010 | `010_add_mqtt_providers.sql` | `mqtt_providers` and child tables, per-role `mqtt_provider_credentials`, `j2735_message_ids`, `mqtt_provider_message_topics`, ETX/NMI/AV seeds | Yes (transactional) |
 | 011 | `011_add_mqtt_publish_settings.sql` | `mqtt_providers.mqtt_version`; `qos`, `retain` and `message_expiry_seconds` on `mqtt_provider_message_topics`; AV set to `V5` | Yes (transactional) |
+| 012 | `012_add_mqtt_broker.sql` | `mqtt_broker_*` tables (roles, ACL rules, denied subjects, retained message policies) and `mqtt_broker_config` notification triggers | Yes (transactional) |
 
 "No" means that a second run fails on a plain `CREATE TRIGGER`. The tables and
 indexes use `IF NOT EXISTS`, so before you re-run one of these scripts, check
@@ -368,4 +369,114 @@ Run it against a throwaway database:
 createdb mqtt_publish_settings_test
 psql -X -v ON_ERROR_STOP=1 --dbname=mqtt_publish_settings_test   -f resources/postgres/migrations/tests/011_add_mqtt_publish_settings_test.sql
 dropdb mqtt_publish_settings_test
+```
+
+## 012_add_mqtt_broker.sql
+
+Creates the V2X-MB configuration tables (see the
+[design](../../../docs/design/mqtt-broker.md)). The admin API
+(`/prd/v3/admin/broker/**`) writes them; the broker reads them.
+
+- `mqtt_broker_roles` and `mqtt_broker_acl_rules`: named sets of topic-filter
+  rules. Each rule covers `PUBLISH`, `SUBSCRIBE` (subscribing and receiving) or
+  `ALL`, and is an `ALLOW` or a `DENY`. A matching `DENY` wins; a topic no rule
+  allows is denied. Filters may use `${username}` and `${clientid}`.
+  A role has the name of a client role of the Keycloak client `v2x-mb`; Keycloak
+  decides who holds it.
+- `mqtt_broker_denied_subjects`: token subjects (Keycloak user IDs) that can't
+  connect until `expires_at`.
+- `mqtt_broker_retained_policies`: retained messages on matching topics are
+  deleted `ttl_seconds` after they were published.
+
+Statement-level triggers on every table call `notify_mqtt_broker_config()`,
+which sends a notification on the `mqtt_broker_config` channel. The broker
+listens on it and reloads its configuration within a second of a change.
+Without the triggers the broker still reloads every
+`MQTT_BROKER_CONFIG_REFRESH_INTERVAL` (5 minutes by default).
+
+Nothing is seeded. The script uses `IF NOT EXISTS` and `CREATE OR REPLACE`, and
+manages its own transaction. Run it before starting an API version that has the
+broker admin endpoints:
+
+```bash
+docker compose exec -T postgres sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < resources/postgres/migrations/012_add_mqtt_broker.sql
+```
+
+### Databases that ran an earlier draft
+
+Earlier drafts of this migration, used only in test deployments, had their own
+broker users, passwords and certificates. Running the current script on such a
+database succeeds but leaves the old tables, **with their password hashes and
+certificates**, in place. Reset the broker configuration instead:
+
+1. Stop the API and the broker, or update them to versions without these tables.
+   An older API creates them again when it starts.
+2. Drop every table that a draft created. This deletes all roles, rules and
+   retained policies; export them with the admin API first if you need them.
+
+   ```sql
+   DROP TABLE IF EXISTS mqtt_broker_user_roles, mqtt_broker_client_certificates, mqtt_broker_trusted_cas,
+       mqtt_broker_users, mqtt_broker_acl_rules, mqtt_broker_roles, mqtt_broker_retained_policies;
+   ```
+3. Run the script again, and check that no old table is left. This must list only
+   `mqtt_broker_acl_rules`, `mqtt_broker_denied_subjects`,
+   `mqtt_broker_retained_policies` and `mqtt_broker_roles`:
+
+   ```sql
+   SELECT tablename FROM pg_tables WHERE tablename LIKE 'mqtt\_broker\_%' ORDER BY 1;
+   ```
+4. Delete database backups and dumps that contain the old password hashes when
+   you no longer need them, and create the roles in Keycloak.
+
+### Tables created by Hibernate
+
+If the API starts first, `ddl-auto=update` creates these tables without most
+of the check constraints, and without the column defaults, cascades and notify
+triggers. The script then stops with `mqtt_broker_* tables already exist without the constraints
+migration 012 defines` and changes nothing. It never drops a table itself. To
+recover:
+
+1. Stop the API, so that it doesn't create the tables again.
+2. If the tables contain rows you want to keep, save them:
+
+   ```bash
+   docker compose exec -T postgres sh -c 'PGTZ=UTC pg_dump --data-only --column-inserts \
+     -t mqtt_broker_roles -t mqtt_broker_acl_rules -t mqtt_broker_denied_subjects -t mqtt_broker_retained_policies \
+     -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > mqtt_broker_rows.sql
+   ```
+3. Drop the tables. Empty tables can be dropped without step 2:
+
+   ```sql
+   DROP TABLE IF EXISTS mqtt_broker_acl_rules, mqtt_broker_roles, mqtt_broker_denied_subjects,
+       mqtt_broker_retained_policies;
+   ```
+4. Run the script again. If you saved rows, load `mqtt_broker_rows.sql` with the
+   same `psql` command plus `--single-transaction`. A row that breaks a
+   constraint stops the load; correct it in the file and load it again.
+5. Start the API.
+
+### Test
+
+[`tests/012_add_mqtt_broker_test.sql`](tests/012_add_mqtt_broker_test.sql)
+applies the migration twice and checks:
+
+- that it stops, and changes nothing, when a table exists without its
+  constraints (`psql` prints the expected errors);
+- that each table has exactly one notify trigger, which fires per statement on
+  every kind of change and notifies `mqtt_broker_config`;
+- that valid rows are accepted and `permission` defaults to `ALLOW`;
+- that the `updated_at` triggers fire;
+- the name, subject, action, permission and TTL checks, and the unique and
+  foreign key constraints;
+- that deleting a role cascades to its rules;
+- that a third run keeps existing rows.
+
+Run it against a throwaway database:
+
+```bash
+createdb mqtt_broker_test
+psql -X -v ON_ERROR_STOP=1 --dbname=mqtt_broker_test \
+  -f resources/postgres/migrations/tests/012_add_mqtt_broker_test.sql
+dropdb mqtt_broker_test
 ```
