@@ -167,6 +167,12 @@ class ProviderCredentialServiceTest {
         CredentialRequest badTokenUrl = mqttAndRest("u", "p", "s");
         badTokenUrl.setRestTokenUrl("ftp://auth.example.com/token");
         assertThrows(IllegalArgumentException.class, () -> service.set("av", "USER", badTokenUrl, "admin"));
+        // Neither the message nor a cause may quote the URL: both are logged.
+        badTokenUrl.setRestTokenUrl("https://client:hunter 2@auth.example.com/token");
+        IllegalArgumentException invalid = assertThrows(IllegalArgumentException.class,
+                () -> service.set("av", "USER", badTokenUrl, "admin"));
+        assertEquals("restTokenUrl is not a valid URL", invalid.getMessage());
+        assertNull(invalid.getCause());
 
         assertThrows(IllegalArgumentException.class,
                 () -> service.set("av", "OWNER", mqttAndRest("u", "p", null), "admin"));

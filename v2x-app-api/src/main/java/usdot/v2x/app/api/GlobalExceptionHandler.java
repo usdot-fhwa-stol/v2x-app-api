@@ -7,7 +7,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 
 import usdot.v2x.app.api.models.etx.ErrorResponseException;
 import usdot.v2x.app.api.services.ErrorLoggingService;
+import usdot.v2x.app.api.config.SensitiveRequestPaths;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -42,7 +44,13 @@ public class GlobalExceptionHandler {
 
     // Handle 400 bad request exceptions for failed JSON parsing
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<Map<String, Object>> handleHttpMessageNotReadable(HttpMessageNotReadableException ex) {
+    public ResponseEntity<Map<String, Object>> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+            HttpServletRequest request) {
+        // Jackson's messages quote the input, which may be a secret
+        if (SensitiveRequestPaths.isSensitive(request.getRequestURI())) {
+            ex = new HttpMessageNotReadableException("The request body is malformed or has a value of the wrong type",
+                    ex.getHttpInputMessage());
+        }
         Map<String, Object> errorDetails = new HashMap<>();
         errorDetails.put("error", ex.getMessage());
         errorDetails.put("description", "Invalid JSON payload");

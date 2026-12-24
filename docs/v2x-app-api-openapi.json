@@ -46,6 +46,10 @@
       "description": "Authentication and authorization for Registration and Deposit endpoints"
     },
     {
+      "name": "V2X-MB Administration",
+      "description": "Admin-only management of roles, ACL rules, denied token subjects and retained message policies for the Vehicle-to-Everything Message Broker (V2X-MB)"
+    },
+    {
       "name": "Geofence Deployments",
       "description": "Geofence deployment management endpoints"
     },
@@ -1463,7 +1467,7 @@
           "Provider Administration"
         ],
         "summary": "Get one role's credential set",
-        "description": "Secrets are masked unless reveal=true, which returns plaintext and writes an audit log entry (admin, provider, role, time; never the value).",
+        "description": "Secrets are masked unless reveal\u003dtrue, which returns plaintext and writes an audit log entry (admin, provider, role, time; never the value).",
         "operationId": "get",
         "parameters": [
           {
@@ -2684,6 +2688,216 @@
         ]
       }
     },
+    "/prd/v3/admin/broker/roles": {
+      "get": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "List broker roles",
+        "operationId": "listRoles",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerRoleResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Create or replace a broker role",
+        "description": "Upserts by name, which is the name of a client role of the Keycloak client v2x-mb; the rules replace the role's current rules. A matching DENY rule wins over any ALLOW rule, and topics no rule allows are denied. Connected clients get the new rules on their next publish or delivery.",
+        "operationId": "upsertRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Role saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRoleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name or rule"
+          },
+          "409": {
+            "description": "Changed by another request at the same time"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/retained-policies": {
+      "get": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "List retained message policies",
+        "operationId": "listRetainedPolicies",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerRetainedPolicyResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Create or replace a retained message policy",
+        "description": "Upserts by topic filter. Retained messages on matching topics are deleted ttlSeconds after they were published, including messages already retained. When several filters match a topic, the most specific one applies.",
+        "operationId": "upsertRetainedPolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerRetainedPolicyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Policy saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRetainedPolicyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid topic filter or ttlSeconds"
+          },
+          "409": {
+            "description": "Changed by another request at the same time"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/denylist": {
+      "get": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "List denied token subjects",
+        "operationId": "listDeniedSubjects",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerDeniedSubjectResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Deny a token subject",
+        "description": "Upserts by subject. Until expiresAt, the broker rejects the subject's logins; it also disconnects its current sessions. To revoke a user, also disable the account in Keycloak, which stops new tokens, and set expiresAt later than the expiry of every token already issued.",
+        "operationId": "upsertDeniedSubject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerDeniedSubjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Subject denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerDeniedSubjectResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid subject, or expiresAt missing or not in the future"
+          },
+          "409": {
+            "description": "Changed by another request at the same time"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v2/registration-connection": {
       "post": {
         "tags": [
@@ -3068,7 +3282,7 @@
           "Deposit"
         ],
         "summary": "Preview geohashes for a V2X message",
-        "description": "Returns the geohashes that would be selected if the provided message were deposited, without creating a deployment. Useful for validating coverage before committing a deposit. By default the response is computed without a database round-trip (fastest path). Pass `check_conflicts=true` to apply the same collision-avoidance logic used during deposit.",
+        "description": "Returns the geohashes that would be selected if the provided message were deposited, without creating a deployment. Useful for validating coverage before committing a deposit. By default the response is computed without a database round-trip (fastest path). Pass `check_conflicts\u003dtrue` to apply the same collision-avoidance logic used during deposit.",
         "operationId": "previewGeofenceGeohashes",
         "parameters": [
           {
@@ -3822,7 +4036,7 @@
           "Providers"
         ],
         "summary": "Get MQTT credentials",
-        "description": "Returns the MQTT credentials for the caller's role, chosen in the order ADMIN -> DEPOSITOR -> USER starting from the caller's highest role. REST credentials are never returned. Sent with Cache-Control: no-store.",
+        "description": "Returns the MQTT credentials for the caller's role, chosen in the order ADMIN -\u003e DEPOSITOR -\u003e USER starting from the caller's highest role. REST credentials are never returned. Sent with Cache-Control: no-store.",
         "operationId": "getCredentials",
         "parameters": [
           {
@@ -4109,6 +4323,77 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/roles/{name}": {
+      "get": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Get a broker role",
+        "operationId": "getRole",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "vehicle"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Role found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRoleResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Role not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Delete a broker role",
+        "description": "The broker rejects logins with a token that still carries the role, so remove it from users in Keycloak first",
+        "operationId": "deleteRole",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Role deleted"
+          },
+          "404": {
+            "description": "Role not found"
           }
         },
         "security": [
@@ -5480,6 +5765,74 @@
         ]
       }
     },
+    "/prd/v3/admin/broker/retained-policies/{id}": {
+      "delete": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Delete a retained message policy",
+        "description": "Retained messages it covered are kept until another policy applies or they are replaced",
+        "operationId": "deleteRetainedPolicy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Policy deleted"
+          },
+          "404": {
+            "description": "Policy not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/prd/v3/admin/broker/denylist/{id}": {
+      "delete": {
+        "tags": [
+          "V2X-MB Administration"
+        ],
+        "summary": "Remove a subject from the denylist",
+        "description": "The subject can connect again with any token that hasn't expired",
+        "operationId": "deleteDeniedSubject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entry deleted"
+          },
+          "404": {
+            "description": "Entry not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v2/admin/user-limits/user/{username}/vendor/{vendorId}": {
       "delete": {
         "tags": [
@@ -6647,7 +7000,7 @@
           "subscribeGridRadius": {
             "type": "integer",
             "format": "int32",
-            "description": "Rings of neighbouring cells to subscribe to around the current cell; 1 = 3x3 grid",
+            "description": "Rings of neighbouring cells to subscribe to around the current cell; 1 \u003d 3x3 grid",
             "example": 1
           }
         }
@@ -6688,6 +7041,218 @@
             "items": {
               "type": "string"
             }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerAclRuleDto": {
+        "type": "object",
+        "description": "A broker ACL rule. Any matching DENY wins over any matching ALLOW; topics no rule matches are denied.",
+        "properties": {
+          "topicFilter": {
+            "type": "string",
+            "description": "MQTT topic filter. ${username} and ${clientid} are replaced with the client's values.",
+            "example": "vehicles/${username}/#"
+          },
+          "action": {
+            "type": "string",
+            "description": "PUBLISH, SUBSCRIBE (subscribing and receiving) or ALL",
+            "enum": [
+              "PUBLISH",
+              "SUBSCRIBE",
+              "ALL"
+            ],
+            "example": "PUBLISH"
+          },
+          "permission": {
+            "type": "string",
+            "default": "ALLOW",
+            "description": "ALLOW or DENY",
+            "enum": [
+              "ALLOW",
+              "DENY"
+            ],
+            "example": "ALLOW"
+          }
+        },
+        "required": [
+          "action",
+          "topicFilter"
+        ]
+      },
+      "BrokerRoleRequest": {
+        "type": "object",
+        "description": "Create or replace a broker role. The rules replace the role's current rules.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Role name, the same as the Keycloak client role: letters, digits, '_', '.' or '-'",
+            "example": "vehicle"
+          },
+          "description": {
+            "type": "string",
+            "description": "What the role is for"
+          },
+          "rules": {
+            "type": "array",
+            "description": "The role's ACL rules; omit or leave empty for a role that grants nothing",
+            "items": {
+              "$ref": "#/components/schemas/BrokerAclRuleDto"
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "BrokerRoleResponse": {
+        "type": "object",
+        "description": "A broker role and its ACL rules",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrokerAclRuleDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerRetainedPolicyRequest": {
+        "type": "object",
+        "description": "Create or replace a retained message policy, by topic filter. Retained messages on matching topics are deleted ttlSeconds after they were published; when several filters match a topic, the most specific one applies. A change also applies to retained messages already stored.",
+        "properties": {
+          "topicFilter": {
+            "type": "string",
+            "description": "MQTT topic filter",
+            "example": "vehicles/+/status"
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds after publishing that a retained message is deleted (1 to 315360000, i.e. 10 years)",
+            "example": 3600
+          },
+          "description": {
+            "type": "string",
+            "description": "What the policy is for"
+          }
+        },
+        "required": [
+          "topicFilter",
+          "ttlSeconds"
+        ]
+      },
+      "BrokerRetainedPolicyResponse": {
+        "type": "object",
+        "description": "A retained message expiry policy",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Policy ID, used to delete it"
+          },
+          "topicFilter": {
+            "type": "string"
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BrokerDeniedSubjectRequest": {
+        "type": "object",
+        "description": "Deny a token subject, or replace its entry. The broker rejects the subject's logins and disconnects its sessions until expiresAt.",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "description": "The token's sub claim, which is the Keycloak user ID",
+            "example": "3f0c9a52-6d1e-4b8f-9a51-0c4c1a2b7d11"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the entry ends; must be in the future, and later than the expiry of the subject's tokens",
+            "example": "2030-01-01T00:00:00Z"
+          },
+          "description": {
+            "type": "string",
+            "description": "Why the subject is denied"
+          }
+        },
+        "required": [
+          "expiresAt",
+          "subject"
+        ]
+      },
+      "BrokerDeniedSubjectResponse": {
+        "type": "object",
+        "description": "A token subject that can't connect to the broker until expiresAt",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Entry ID, used to delete it"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
           },
           "createdAt": {
             "type": "string",

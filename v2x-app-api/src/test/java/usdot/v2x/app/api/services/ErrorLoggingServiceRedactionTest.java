@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
@@ -64,6 +65,14 @@ class ErrorLoggingServiceRedactionTest {
         assertEquals(false, SensitiveRequestPaths.isSensitive("/prd/v3/admin/providers/av"));
         assertEquals(false, SensitiveRequestPaths.isSensitive("/prd/v3/admin/providers/av/credentialsX"));
         assertEquals(false, SensitiveRequestPaths.isSensitive(null));
+    }
+
+    @Test
+    void otherSpellingsOfASensitivePathAreSensitive() {
+        for (String path : List.of("/prd/v3/admin/providers/av/credentials/", "/prd/v3/admin/providers/av/credentials;a=b",
+                "/prd/v3/admin;a=b/providers/av/credentials", "/prd/v3/%61dmin/providers/av/%63redentials/USER")) {
+            assertEquals(true, SensitiveRequestPaths.isSensitive(path), path);
+        }
     }
 
     private static Object[] logErrorFor(String method, String path, String body) throws Exception {
