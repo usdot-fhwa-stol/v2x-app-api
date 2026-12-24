@@ -110,6 +110,14 @@ All need a Keycloak token with `ROLE_ADMIN`.
 | `GET/POST /roles`, `GET/DELETE /roles/{name}` | Roles and their ACL rules. POST upserts by name and replaces the rules. Deleting a role disconnects every client whose token names it. |
 | `GET/POST /retained-policies`, `DELETE /retained-policies/{id}` | Retained message expiry, upserted by topic filter. |
 | `GET/POST /denylist`, `DELETE /denylist/{id}` | Denied token subjects (Keycloak user IDs), upserted by subject, each with an expiry time. |
+| `GET /status` | Version, uptime, client and message counters, configuration version. |
+| `GET /metrics` | The broker's `mqtt_broker_` Prometheus samples as JSON. |
+| `GET /clients`, `GET/DELETE /clients/{clientId}` | Connected clients and persistent sessions; DELETE disconnects and discards the session. |
+| `GET/DELETE /retained-messages` | Lists retained messages (`filter`, `limit`, `includePayload`) or deletes one (`topic`). |
+| `POST /reload` | Reloads configuration now (not normally needed). |
+
+The runtime endpoints (`/status` and below) call the broker's internal admin API,
+which needs the same `MQTT_BROKER_ADMIN_TOKEN` on both services.
 
 After an outage, the endpoints that call the broker can keep returning 503 for up to
 10 seconds once it is back, because the JVM caches failed DNS lookups that long.
@@ -290,6 +298,59 @@ go vet ./...
 go test -race ./...
 docker build -t v2x-mqtt-broker .
 ```
+
+### Test a running stack
+
+[`scripts/`](scripts) holds end-to-end checks that run against the compose stack
+(postgres, keycloak, v2x-app-api and mqtt-broker). They configure the broker through
+v2x-app-api's admin endpoints as the local `admin` user. MQTT clients log in with real
+tokens: the scripts create temporary Keycloak users (`test-*`) and `v2x-mb` client roles
+through Keycloak's admin API, sign the users in to v2x-app-api and exchange their tokens at
+`POST /prd/v3/broker/token`. Run them against a test realm only.
+
+MQTT clients and Python run in the `eclipse-mosquitto` and `python:3.12-slim` images on
+the compose network, so the scripts need only bash, curl and Docker. On Windows, use Git
+Bash or WSL. With the stack running, from the repository root:
+
+```bash
+./mqtt-broker/scripts/run-all.sh             # everything; leaves the test configuration in place
+./mqtt-broker/scripts/run-all.sh --cleanup   # and removes it at the end
+./mqtt-broker/scripts/02-auth-acl.sh         # or one script at a time, after 01-setup.sh
+```
+
+| Script | Checks |
+|--------|--------|
+| `01-setup.sh` | Creates the `test-*` roles, Keycloak users and a retained policy; input validation |
+| `02-auth-acl.sh` | Token claims and lifetime; token login on MQTT 5, 3.1.1 and 3.1, and over TLS when it is on; logins and tokens that must be refused; publish and subscribe rules; DENY rules |
+| `04-retained.sh` | Retained delivery, MQTT 5 publish expiry and optional policy expiry, listing and deleting through the API |
+| `05-runtime.sh` | Status, clients, disconnecting a client, rule changes on live connections, the denylist, deleting a role |
+| `06-throughput.sh` | Runs [`throughput.py`](scripts/throughput.py): J2735 traffic (BSM, SPAT, MAP, TIM and more, as UPER bytes from [`scripts/j2735`](scripts/j2735)) on `v1/g32/{geohash}/{messageId}` topics at a fixed rate. Every message must arrive byte for byte, at no less than 90% of `--rate` (see `--rate-tolerance`); reports latency and broker counters. `--max-p99-ms` also sets a latency limit. Pass `--help` for its options |
+| `cleanup.sh` | Removes what the scripts created, by exact name |
+
+To include TLS, create a certificate for local use before starting the stack. The key is
+readable by every local user, because the broker's container runs as UID 65532:
+
+```bash
+mkdir -p resources/mqtt-broker/certs && cd resources/mqtt-broker/certs
+MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj /CN=mqtt-broker \
+  -addext subjectAltName=DNS:mqtt-broker,DNS:localhost -keyout server.key -out server.pem
+chmod 644 server.key
+# and in .env:
+#   MQTT_BROKER_TLS_CERT_FILE=/certs/server.pem
+#   MQTT_BROKER_TLS_KEY_FILE=/certs/server.key
+```
+
+Settings such as `API_URL`, `ADMIN_USER` and `TLS_CA_FILE` are listed in
+[`scripts/lib.sh`](scripts/lib.sh). New scripts can log in with its `broker_login` and
+`mqtt`, or in Python with `BrokerUsers` from [`brokerapi.py`](scripts/brokerapi.py).
+
+The broker needs Go 1.26. Its dependencies are permissively licensed: Mochi MQTT (MIT),
+pgx (MIT), Prometheus client_golang (Apache-2.0), golang-jwt (MIT), keyfunc (Apache-2.0) and
+Pebble (BSD-3-Clause).
+The throughput check rejects duplicate publisher and sequence IDs as well as
+incorrect delivery totals. MQTT 5 carries the ID in user properties. MQTT 3.1.1
+uses a 12-byte benchmark header before the UPER sample, removed before byte
+comparison. Use MQTT 5 for unmodified wire payloads.
 
 ### MQTT client IDs
 
