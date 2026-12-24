@@ -2,6 +2,8 @@
 package metrics
 
 import (
+	"time"
+
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 
@@ -18,6 +20,7 @@ type Metrics struct {
 	aclDenied        *prometheus.CounterVec
 	retainedExpired  prometheus.Counter
 	configReloads    *prometheus.CounterVec
+	jwksRefreshes    *prometheus.CounterVec
 	listenerBytesIn  *prometheus.CounterVec
 	listenerBytesOut *prometheus.CounterVec
 	listenerPubsIn   *prometheus.CounterVec
@@ -47,6 +50,10 @@ func New(info func() *system.Info) *Metrics {
 			Namespace: namespace, Name: "config_reloads_total",
 			Help: "Configuration reloads from the database by result.",
 		}, []string{"result"}),
+		jwksRefreshes: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "jwks_refreshes_total",
+			Help: "Attempts to fetch Keycloak's signing keys by result.",
+		}, []string{"result"}),
 		listenerBytesIn: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Name: "listener_bytes_received_total",
 			Help: "Bytes received on a listener (tcp, tls, ws, or other).",
@@ -72,7 +79,7 @@ func New(info func() *system.Info) *Metrics {
 			Help: "Version number of the loaded configuration (increments on each reload).",
 		}),
 	}
-	reg.MustRegister(m.authResults, m.aclDenied, m.retainedExpired, m.configReloads, m.ConfigVersion,
+	reg.MustRegister(m.authResults, m.aclDenied, m.retainedExpired, m.configReloads, m.jwksRefreshes, m.ConfigVersion,
 		m.listenerBytesIn, m.listenerBytesOut, m.listenerPubsIn, m.listenerPubsOut, m.disconnects,
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		&infoCollector{info: info})
@@ -120,6 +127,42 @@ func (m *Metrics) ConfigReload(err error) {
 		return
 	}
 	m.configReloads.WithLabelValues("success").Inc()
+}
+
+// JWKSRefresh counts an attempt to fetch Keycloak's signing keys.
+func (m *Metrics) JWKSRefresh(err error) {
+	if err != nil {
+		m.jwksRefreshes.WithLabelValues("error").Inc()
+		return
+	}
+	m.jwksRefreshes.WithLabelValues("success").Inc()
+}
+
+// RegisterJWKS reports the key set that status returns at scrape time.
+func (m *Metrics) RegisterJWKS(status func() (keys int, fetchedAt time.Time)) {
+	m.Registry.MustRegister(&jwksCollector{status: status})
+}
+
+type jwksCollector struct {
+	status func() (int, time.Time)
+}
+
+var (
+	jwksKeys = desc("jwks_keys", "Keycloak signing keys in use. Token logins are refused while it is 0.")
+	jwksAge  = desc("jwks_age_seconds", "Seconds since Keycloak last served the signing keys in use. Absent without keys.")
+)
+
+func (c *jwksCollector) Describe(ch chan<- *prometheus.Desc) {
+	ch <- jwksKeys
+	ch <- jwksAge
+}
+
+func (c *jwksCollector) Collect(ch chan<- prometheus.Metric) {
+	keys, fetchedAt := c.status()
+	ch <- prometheus.MustNewConstMetric(jwksKeys, prometheus.GaugeValue, float64(keys))
+	if keys > 0 {
+		ch <- prometheus.MustNewConstMetric(jwksAge, prometheus.GaugeValue, time.Since(fetchedAt).Seconds())
+	}
 }
 
 // infoCollector reports the broker's own counters at scrape time.

@@ -376,7 +376,7 @@ dropdb mqtt_publish_settings_test
 ## 012_add_mqtt_broker.sql
 
 Creates the V2X-MB configuration tables (see the
-[design](../../../docs/design/mqtt-broker.md)). The admin API
+[V2X-MB README](../../../mqtt-broker/README.md)). The admin API
 (`/prd/v3/admin/broker/**`) writes them; the broker reads them.
 
 - `mqtt_broker_roles` and `mqtt_broker_acl_rules`: named sets of topic-filter
