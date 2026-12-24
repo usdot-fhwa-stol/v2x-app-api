@@ -164,6 +164,75 @@ services:
     depends_on:
       - postgres
 
+  mqtt-broker:
+    profiles:
+      - mqtt-broker
+      - all
+    image: v2x-mqtt-broker:${IMAGE_TAG:-latest}
+    build:
+      context: ./mqtt-broker
+    restart: ${RESTART_POLICY:-no}
+    # Stalled clients can hold up the shutdown for about 8 seconds before the message store is closed.
+    stop_grace_period: 20s
+    environment:
+      # Configuration (roles, ACL rules, retained policies, denylist) is read from
+      # the mqtt_broker_* tables and managed through /prd/v3/admin/broker/**.
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-v2x_app_db}
+      PGUSER: ${POSTGRES_USER:-admin_user}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      # Shared with v2x-app-api; the internal admin API is off when empty.
+      MQTT_BROKER_ADMIN_TOKEN: ${MQTT_BROKER_ADMIN_TOKEN:-}
+      # The issuer must equal the "iss" in the tokens. The JWKS URL only has to be reachable
+      # from this container.
+      MQTT_BROKER_JWT_ISSUER: ${MQTT_BROKER_JWT_ISSUER:-${KEYCLOAK_ENDPOINT}/realms/${KEYCLOAK_REALM}}
+      MQTT_BROKER_JWKS_URL: ${MQTT_BROKER_JWKS_URL:-http://keycloak:8080/realms/${KEYCLOAK_REALM}/protocol/openid-connect/certs}
+      # TLS listener (port 8883) starts when a certificate and key are set.
+      # Paths are inside the container; ${MQTT_BROKER_CERTS_DIR} is mounted at /certs.
+      MQTT_BROKER_TLS_CERT_FILE: ${MQTT_BROKER_TLS_CERT_FILE:-}
+      MQTT_BROKER_TLS_KEY_FILE: ${MQTT_BROKER_TLS_KEY_FILE:-}
+      MQTT_BROKER_TLS_MIN_VERSION: ${MQTT_BROKER_TLS_MIN_VERSION:-1.2}
+      MQTT_BROKER_TLS_RELOAD_INTERVAL: ${MQTT_BROKER_TLS_RELOAD_INTERVAL:-1m}
+      MQTT_BROKER_TCP_ADDRESS: ${MQTT_BROKER_TCP_ADDRESS-:1883}
+      MQTT_BROKER_WS_ADDRESS: ${MQTT_BROKER_WS_ADDRESS:-}
+      MQTT_BROKER_ALLOW_ANONYMOUS: ${MQTT_BROKER_ALLOW_ANONYMOUS:-false}
+      # Set but empty means no role, so anonymous clients can do nothing.
+      MQTT_BROKER_ANONYMOUS_ROLE: ${MQTT_BROKER_ANONYMOUS_ROLE-anonymous}
+      MQTT_BROKER_CONFIG_REFRESH_INTERVAL: ${MQTT_BROKER_CONFIG_REFRESH_INTERVAL:-5m}
+      MQTT_BROKER_CONFIG_DEBOUNCE: ${MQTT_BROKER_CONFIG_DEBOUNCE:-250ms}
+      MQTT_BROKER_STARTUP_DB_TIMEOUT: ${MQTT_BROKER_STARTUP_DB_TIMEOUT:-2m}
+      MQTT_BROKER_PERSISTENCE: ${MQTT_BROKER_PERSISTENCE:-retained}
+      MQTT_BROKER_PERSISTENCE_SYNC: ${MQTT_BROKER_PERSISTENCE_SYNC:-false}
+      MQTT_BROKER_MAX_CLIENTS: ${MQTT_BROKER_MAX_CLIENTS:-0}
+      MQTT_BROKER_MAX_PACKET_SIZE: ${MQTT_BROKER_MAX_PACKET_SIZE:-1048576}
+      MQTT_BROKER_MAX_INFLIGHT: ${MQTT_BROKER_MAX_INFLIGHT:-8192}
+      MQTT_BROKER_RECEIVE_MAXIMUM: ${MQTT_BROKER_RECEIVE_MAXIMUM:-1024}
+      MQTT_BROKER_MAX_CLIENT_WRITES_PENDING: ${MQTT_BROKER_MAX_CLIENT_WRITES_PENDING:-8192}
+      MQTT_BROKER_MAX_SESSION_EXPIRY: ${MQTT_BROKER_MAX_SESSION_EXPIRY:-86400}
+      MQTT_BROKER_MAX_MESSAGE_EXPIRY: ${MQTT_BROKER_MAX_MESSAGE_EXPIRY:-0}
+      MQTT_BROKER_MAX_QOS: ${MQTT_BROKER_MAX_QOS:-2}
+      MQTT_BROKER_READ_BUFFER_SIZE: ${MQTT_BROKER_READ_BUFFER_SIZE:-4096}
+      MQTT_BROKER_WRITE_BUFFER_SIZE: ${MQTT_BROKER_WRITE_BUFFER_SIZE:-4096}
+      MQTT_BROKER_SYS_TOPIC_INTERVAL: ${MQTT_BROKER_SYS_TOPIC_INTERVAL:-10}
+      MQTT_BROKER_LOG_LEVEL: ${MQTT_BROKER_LOG_LEVEL:-info}
+      MQTT_BROKER_LOG_FORMAT: ${MQTT_BROKER_LOG_FORMAT:-json}
+    ports:
+      - "${MQTT_BROKER_PORT:-1883}:1883"
+      - "${MQTT_BROKER_TLS_PORT:-8883}:8883"
+      # The optional WebSocket listener isn't published: it is unencrypted and needs a TLS proxy.
+      # 8081 (health, metrics, internal admin API) is reachable only on v2x-api-network.
+    volumes:
+      - mqtt_broker_data:/data
+      - ${MQTT_BROKER_CERTS_DIR:-./resources/mqtt-broker/certs}:/certs:ro
+    logging:
+      options:
+        max-size: "10m"
+    networks:
+      - v2x-api-network
+    depends_on:
+      - postgres
+
   kafka-producer:
     profiles:
       - kafka-producer
@@ -194,6 +263,7 @@ services:
 
 volumes:
   postgres_data:
+  mqtt_broker_data:
 
 
 networks:
