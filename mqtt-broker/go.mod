@@ -3,6 +3,7 @@ module github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker
 go 1.26.0
 
 require (
+	asn1jvm.local/asn1go-runtime v0.0.0
 	github.com/MicahParks/jwkset v0.11.4
 	github.com/MicahParks/keyfunc/v3 v3.9.2
 	github.com/cespare/xxhash/v2 v2.3.0
@@ -45,3 +46,5 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
+
+replace asn1jvm.local/asn1go-runtime => ./third_party/asn1go-runtime

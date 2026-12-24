@@ -12,7 +12,7 @@ Only configured types are checked. An unknown configuration code prevents startu
 | Message codes and IDs | Generation time source | How the broker interprets it |
 | --- | --- | --- |
 | BSM (20), PSM (32), CCM (40) | Milliseconds within a minute | The broker infers the UTC minute and allows one second of positive clock skew. It cannot distinguish replays exactly one or more minutes apart. |
-| MAP (18), CSR (21), EVA (22), NMEA (24), PDM (25), PVD (26), RSA (27), RTCM (28), TIM (31) | Minute of year | The broker infers the current or previous UTC year and uses the end of the minute. For TIM, the validity period does not establish generation time. |
+| MAP (18), CSR (21), EVA (22), NMEA (24), PDM (25), PVD (26), RSA (27), RTCM (28), TIM (31) | Minute of year | The broker infers the current or previous UTC year, allowing a minute up to five minutes ahead of its own clock, and uses the end of the minute. For TIM, the validity period does not establish generation time. |
 | SPAT (19) | Frame minute of year and a single intersection’s minute and milliseconds | One intersection can supply or refine the frame time. If the minutes disagree or the frame contains multiple intersections, the broker uses only the frame minute. |
 | ICA (23), SRM (29), SSM (30) | Minute of year and milliseconds within the minute | The broker combines both fields when available. With only one usable field, it applies the corresponding rule above. |
 | PDRM (36), TAM (37), SDSM (41), MSCM (42), RUCCM (48), RUCRM (49), TLSM (50) | Calendar date and time | The broker uses the encoded UTC offset when present and assumes UTC otherwise. RUCCM requires exactly one charger. |

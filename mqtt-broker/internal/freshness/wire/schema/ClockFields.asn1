@@ -1,0 +1,111 @@
+-- Broker-specific UPER projections, derived from the 2024 generated codecs.
+-- Only Frame consumes the complete input. The other values end at the clock.
+ClockFields DEFINITIONS AUTOMATIC TAGS ::= BEGIN
+
+Frame ::= SEQUENCE {
+    id INTEGER (0..32767),
+    body OCTET STRING,
+    ...
+}
+
+VehicleClock ::= SEQUENCE {
+    count INTEGER (0..127),
+    vehicle OCTET STRING (SIZE(4)),
+    millis INTEGER (0..65535)
+}
+
+CalendarClock ::= SEQUENCE {
+    year INTEGER (0..4095) OPTIONAL,
+    month INTEGER (0..12) OPTIONAL,
+    day INTEGER (0..31) OPTIONAL,
+    hour INTEGER (0..31) OPTIONAL,
+    minute INTEGER (0..60) OPTIONAL,
+    millis INTEGER (0..65535) OPTIONAL,
+    offset INTEGER (-840..840) OPTIONAL
+}
+
+-- Preserve the six presence flags. The last three values follow the clock
+-- and do not consume bits in this projection.
+IntersectionClock ::= SEQUENCE {
+    name IA5String (SIZE(1..63)) OPTIONAL,
+    junction SEQUENCE {
+        region INTEGER (0..65535) OPTIONAL,
+        number INTEGER (0..65535)
+    },
+    revision INTEGER (0..127),
+    status BIT STRING (SIZE(16)),
+    minute INTEGER (0..527040) OPTIONAL,
+    millis INTEGER (0..65535) OPTIONAL,
+    lanes NULL OPTIONAL,
+    assistance NULL OPTIONAL,
+    regional NULL OPTIONAL
+}
+
+-- A TAM carries its generation time after the variable-length tariff.
+-- Keep the wire widths and choices, without interpreting prices or units.
+TollClock ::= SEQUENCE {
+    tariff Tariff,
+    flagsAndCounter INTEGER (0..1023),
+    total INTEGER (1..10,...),
+    part INTEGER (1..10,...),
+    charger SEQUENCE {
+        identifier OCTET STRING,
+        point INTEGER (1..2048),
+        name IA5String (SIZE(1..63)) OPTIONAL,
+        ...
+    },
+    clock CalendarClock
+}
+
+Tariff ::= SEQUENCE {
+    plan CHOICE {
+        flat Rates,
+        lanes SEQUENCE (SIZE(1..64,...)) OF SEQUENCE { lane INTEGER (0..255), rates Rates, ... },
+        network SEQUENCE (SIZE(1..64,...)) OF CHOICE {
+            entry SEQUENCE { destination Destination, rates Rates, ... },
+            exit SEQUENCE { origin INTEGER (1..2048) OPTIONAL, rates Rates, ... },
+            ...
+        },
+        timed SEQUENCE { duration INTEGER (1..1440), rates Rates, ... },
+        ...
+    },
+    ...
+}
+
+Destination ::= SEQUENCE {
+    number INTEGER (1..999,...),
+    letter INTEGER (65..90) OPTIONAL,
+    point INTEGER (1..2048) OPTIONAL,
+    ...
+}
+
+Rates ::= CHOICE {
+    byClass SEQUENCE (SIZE(1..13,...)) OF SEQUENCE {
+        class ENUMERATED { a,b,c,d,e,f,g,h,i,j,k,l,m,... }, price Price, extras Extras OPTIONAL, ...
+    },
+    byAxles SEQUENCE (SIZE(2..10,...)) OF SEQUENCE {
+        axles INTEGER (2..10,...), price Price, ...
+    },
+    byWeight SEQUENCE (SIZE(1..10,...)) OF CHOICE {
+        total SEQUENCE { limit INTEGER (0..16777215), unit Unit, price Price, ... },
+        axle SEQUENCE { limit INTEGER (0..16777215), axle INTEGER (0..65535), unit Unit, price Price, ... },
+        ...
+    },
+    ...
+}
+
+Unit ::= ENUMERATED { pounds, kilograms, ... }
+Price ::= OCTET STRING (SIZE(4))
+Extras ::= SEQUENCE {
+    a Price OPTIONAL, b Price OPTIONAL, c Price OPTIONAL, d Price OPTIONAL, e Price OPTIONAL,
+    other SEQUENCE {
+        a Price OPTIONAL, b Price OPTIONAL, c Price OPTIONAL, d Price OPTIONAL,
+        e Price OPTIONAL, f Price OPTIONAL, g Price OPTIONAL, h Price OPTIONAL,
+        i Price OPTIONAL, j Price OPTIONAL, k Price OPTIONAL, l Price OPTIONAL,
+        m Price OPTIONAL, n Price OPTIONAL, o Price OPTIONAL, p Price OPTIONAL, ...
+    } OPTIONAL,
+    engine INTEGER (0..255) OPTIONAL,
+    ...
+}
+
+END
