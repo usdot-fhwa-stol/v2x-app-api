@@ -41,6 +41,10 @@ type TokenValidator interface {
 type Options struct {
 	AllowAnonymous bool
 	AnonymousRole  string
+	// WideArea returns the region of a wide-area topic name (see
+	// regional.Layout.WideArea). Such topics are checked with
+	// acl.RuleSet.CanPublishWide and CanReceiveWide. Nil means no topic is wide-area.
+	WideArea func(topicName string) (area topic.Area, ok bool)
 }
 
 // Metrics receives authentication and authorization events.
@@ -110,6 +114,9 @@ type compiledRules struct {
 func NewHook(server *mqtt.Server, snapshotFn func() *snapshot.Snapshot, tokens TokenValidator, opts Options, metrics Metrics, log *slog.Logger) *Hook {
 	if metrics == nil {
 		metrics = noMetrics{}
+	}
+	if opts.WideArea == nil {
+		opts.WideArea = func(string) (topic.Area, bool) { return topic.Area{}, false }
 	}
 	return &Hook{
 		server:   server,
@@ -217,7 +224,7 @@ func (h *Hook) acceptSession(cl *mqtt.Client, pk packets.Packet, snap *snapshot.
 	}
 	// Mochi doesn't check that the Will topic has no wildcards, and an ALLOW rule
 	// on "x/#" matches the topic "x/#".
-	if pk.Connect.WillFlag && (!topic.ValidTopic(pk.Connect.WillTopic) || !h.rules(s, snap).CanPublish(pk.Connect.WillTopic)) {
+	if pk.Connect.WillFlag && (!topic.ValidTopic(pk.Connect.WillTopic) || !h.canPublish(h.rules(s, snap), pk.Connect.WillTopic)) {
 		h.reject(cl, s.Method, "will_not_authorized", "subject", s.Subject)
 		return false
 	}
@@ -279,17 +286,31 @@ func (h *Hook) OnACLCheck(cl *mqtt.Client, topicName string, write bool) bool {
 	}
 	rs := h.rules(s, snap)
 	if write {
-		if rs.CanPublish(topicName) {
+		if h.canPublish(rs, topicName) {
 			return true
 		}
 		h.metrics.ACLDenied("publish")
 		return false
 	}
-	if rs.CanRead(topicName) {
+	allowed := false
+	if area, ok := h.opts.WideArea(topicName); ok {
+		allowed = rs.CanReceiveWide(area)
+	} else {
+		allowed = rs.CanRead(topicName)
+	}
+	if allowed {
 		return true
 	}
 	h.metrics.ACLDenied("read")
 	return false
+}
+
+// canPublish checks a publish or Will topic, including the area of a wide-area topic.
+func (h *Hook) canPublish(rs *acl.RuleSet, topicName string) bool {
+	if area, ok := h.opts.WideArea(topicName); ok {
+		return rs.CanPublishWide(area)
+	}
+	return rs.CanPublish(topicName)
 }
 
 // rules returns the session's compiled rules for the snapshot, compiling them
@@ -381,7 +402,7 @@ func (h *Hook) stillAuthorized(cur *snapshot.Snapshot, s *Session, pk packets.Pa
 	if h.revoked(cur, s) != "" {
 		return false
 	}
-	return !pk.Connect.WillFlag || h.rules(s, cur).CanPublish(pk.Connect.WillTopic)
+	return !pk.Connect.WillFlag || h.canPublish(h.rules(s, cur), pk.Connect.WillTopic)
 }
 
 // expire disconnects a client whose token has expired. Its Will isn't published.

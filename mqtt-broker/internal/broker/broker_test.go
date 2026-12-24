@@ -500,3 +500,26 @@ func TestRestartWhileKeycloakIsDown(t *testing.T) {
 	}
 	empty.stop(3 * time.Second)
 }
+
+// TestWideAreaPublishIsAuthorized checks that the broker's own access rules know about
+// wide-area topics. The topic itself is allowed, but one cell in its area is denied.
+func TestWideAreaPublishIsAuthorized(t *testing.T) {
+	b := startBroker(t, map[string]string{"MQTT_BROKER_REGIONAL_PREFIXES": "a/geo",
+		"MQTT_BROKER_REGIONAL_MIN_PRECISION": "1", "MQTT_BROKER_REGIONAL_MAX_PRECISION": "2"})
+	b.store.mu.Lock()
+	b.store.rows.Rules = append(b.store.rows.Rules,
+		snapshot.RuleRow{RoleID: 1, TopicFilter: "a/geo/d/x/#", Action: "PUBLISH", Permission: "DENY"})
+	b.store.mu.Unlock()
+	if _, err := b.ReloadConfig(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	c := b.connect("alice", 5, packets.Properties{})
+	for topic, refused := range map[string]bool{"a/geo/d/TIM": true, "a/geo/d/y/TIM": false, "a/geo/q/TIM": false} {
+		c.publish(5, topic, []byte("x"), 1, false)
+		ack := c.expect(packets.Puback)
+		if got := len(ack) > 2 && ack[2] == packets.ErrNotAuthorized.Code; got != refused {
+			t.Errorf("%s: PUBACK % x, want refused = %v", topic, ack, refused)
+		}
+	}
+	b.stop(3 * time.Second)
+}

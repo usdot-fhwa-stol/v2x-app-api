@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,6 +20,7 @@ import (
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/kcauth"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/kcauth/kctest"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/snapshot"
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/topic"
 )
 
 var discard = slog.New(slog.DiscardHandler)
@@ -519,6 +521,49 @@ func TestWillRequiresPublishPermission(t *testing.T) {
 		if _, ok := f.hook.Session(cl); ok != tc.want {
 			t.Errorf("Will %s: session stored = %v", tc.topic, ok)
 		}
+	}
+}
+
+// TestWideArea checks that every place that authorizes a topic uses the area rules for
+// a wide-area topic. The plain check would accept the topic for the cell publisher.
+func TestWideArea(t *testing.T) {
+	const wideTopic = "R/d/n/h/1/d/p/TIM"
+	rows := baseRows()
+	rows.Roles = append(rows.Roles, snapshot.RoleRow{ID: 20, Name: "reads-cells"},
+		snapshot.RoleRow{ID: 21, Name: "publishes-area"}, snapshot.RoleRow{ID: 22, Name: "denied-cell"})
+	rows.Rules = append(rows.Rules,
+		snapshot.RuleRow{RoleID: 20, TopicFilter: "R/d/n/h/1/d/p/x/+/#", Action: "SUBSCRIBE", Permission: "ALLOW"},
+		snapshot.RuleRow{RoleID: 21, TopicFilter: "R/d/n/h/1/d/p/#", Action: "PUBLISH", Permission: "ALLOW"})
+	denied := rows
+	denied.Rules = append(slices.Clone(rows.Rules),
+		snapshot.RuleRow{RoleID: 22, TopicFilter: "R/d/n/h/1/d/p/x/y/#", Action: "PUBLISH", Permission: "DENY"})
+	f := newFixture(t, Options{WideArea: func(topicName string) (topic.Area, bool) {
+		return topic.Area{Base: "R/d/n/h/1/d/p", Rest: "/TIM", Depth: 2}, topicName == wideTopic
+	}}, rows)
+
+	reader := f.online("reader", f.as("alice", "reads-cells"))
+	f.check(reader, wideTopic, false, true)
+	f.check(reader, wideTopic, true, false)
+	f.check(reader, "R/d/n/h/1/d/p/y/z/TIM", false, false) // an ordinary topic
+
+	will := f.as("bob", "publishes-area", "denied-cell")
+	will.Connect.WillFlag, will.Connect.WillTopic = true, wideTopic
+	publisher := f.online("publisher", will)
+	f.check(publisher, wideTopic, true, true)
+
+	// A DENY for one cell refuses the whole area: for the connected client, for a Will
+	// at login, and for a login that read the configuration before the change.
+	old := f.snap.Load()
+	f.load(denied)
+	f.check(publisher, wideTopic, true, false)
+	will = f.as("bob", "publishes-area", "denied-cell")
+	will.Connect.WillFlag, will.Connect.WillTopic = true, wideTopic
+	if f.login(f.client("new"), will) || f.results.result() != "jwt will_not_authorized" {
+		t.Errorf("Will at login: %s", f.results.result())
+	}
+	s := &Session{Subject: "sub-bob", Username: "bob", Method: MethodJWT, roles: []string{"publishes-area", "denied-cell"}}
+	if f.hook.acceptSession(f.client("late"), will, old, s) || f.results.result() != "jwt configuration_changed" {
+		t.Errorf("Will after a reload during login: %s", f.results.result())
 	}
 }
 

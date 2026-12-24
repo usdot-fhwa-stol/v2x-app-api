@@ -225,6 +225,83 @@ With `MQTT_BROKER_PERSISTENCE=retained` (the default) retained messages survive
 restarts in `/data`. Sessions and queued messages never do, because the broker would have
 no validated token for them; it refuses to start with `full`.
 
+## Regional wide-area publishing
+
+Regional topics carry a geohash as one topic level per character after a prefix set in
+`MQTT_BROKER_REGIONAL_PREFIXES`. The feature is off until a prefix is set. These examples
+use the prefix `region/v1` and the default precisions, 6 to 8:
+
+```text
+region/v1/{g1}/{g2}/.../{g8}/{clientType}/{clientSubtype}/{vendorId}/{messageFormat}/{messageType}
+```
+
+A sender reaches a whole area by publishing to a shorter geohash:
+`region/v1/d/n/h/1/d/p/{clientType}/...` is the level-6 area `dnh1dp` (about
+1.2 × 0.6 km), and `region/v1/d/n/h/1/d/p/x/{clientType}/...` is the level-7 area
+`dnh1dpx` (about 150 m square). MQTT matching doesn't deliver these to subscribers of
+the cells inside the area, so the broker adds them:
+
+| Subscription | Level-6 publish `.../p/...` | Level-7 publish `.../p/x/...` |
+| ------------ | --------------------------- | ----------------------------- |
+| One cell, `.../p/x/y/#` | yes | yes |
+| A level-7 area, `.../p/x/+/#` (for example a 3×3 grid of them) | yes | yes |
+| `.../p/#` or `region/v1/#` | yes (MQTT matching) | yes (MQTT matching) |
+| Another level-6 area, `.../q/#` | no | no |
+| Another level-7 area, `.../p/z/#` | yes | no |
+
+**How a topic is read.** The levels after the prefix are the geohash up to the first
+level that isn't exactly one lowercase geohash character
+(`0123456789bcdefghjkmnpqrstuvwxyz`), and at most `MQTT_BROKER_REGIONAL_MAX_PRECISION`
+of them. What follows is the rest of the topic. Publishes are refused when:
+
+- the first level of the rest is empty or a single character. `.../p/7/TIM` could mean
+  the rest `7/TIM` or the smaller area `p7`, and a mistyped cell such as `.../p/A/y/TIM`
+  would otherwise reach the whole area `p`. Later levels can be anything;
+- there are fewer than `MQTT_BROKER_REGIONAL_MIN_PRECISION` geohash levels.
+
+MQTT 5 clients at QoS 1 or 2 get reason code 0x90 (topic name invalid); other publishes
+are acknowledged and dropped. A connection whose Last Will has an invalid regional topic
+is refused with 0x90, or with return code 5 (not authorized) on MQTT 3. Set the maximum
+precision to the length of the deepest cells your clients use: longer geohashes are
+refused.
+
+A wide-area topic stands for a region: itself and the same topic with more geohash
+levels, down to the cells. A subscription or rule applies to the message when it matches
+any topic in that region. A `+` can stand for a geohash level or a level of the rest,
+whichever matches.
+
+- **One copy per client**, on the topic as published, however many of the client's
+  subscriptions match.
+- **Publishing** needs a `PUBLISH` rule that names the area or a larger one, such as
+  `region/v1/d/n/h/1/d/p/#` or `region/v1/#`. Rights to cells don't let a client publish
+  to the area around them, even rights to all its cells such as `.../p/+/#`. A `DENY`
+  rule for any part of the area refuses the whole publish, because the message would
+  reach the denied cells. Publish to smaller areas around them instead.
+- **Receiving** needs at least one cell of the area that a `SUBSCRIBE` rule allows and
+  no `DENY` rule covers, taking all rules together. A rule for the topic as published,
+  or for a level between it and the cells, applies to all cells below that. The check
+  stops after 4,096 areas and refuses the message, which takes hundreds of rules or many
+  that mix `+` with geohash characters.
+- **Shared subscriptions** (`$share/...`) get only what MQTT matching gives them, so
+  those to single cells don't receive wide-area messages.
+
+**Retained messages.** A retained wide-area message is sent to a new subscription to
+any cell inside its area. Each connection gets it once: a client that moves and
+subscribes to new cells in the same area isn't sent it again while it is the last
+message the client received on that topic. It is sent again after the message changed,
+was published with a later expiry, or was removed and published again, and after the
+client received a non-retained message on that topic. The exception is a non-retained
+message that the client's Receive Maximum holds back for more than 5 seconds. After
+reconnecting, the client gets it once more. For large-area messages such as work-zone
+TIMs:
+
+- give each message its own topic, with a unique last level such as the TIM's packet
+  ID (`.../j2735/TIM/{packetId}`), since a topic holds one retained message, and
+  subscribe with a filter ending in `#`;
+- set the MQTT 5 Message Expiry Interval on each publish. For jpo-mec-deposit,
+  leave broker TTL policies unset for these topics;
+- publish an empty retained message to the same topic to remove one early.
+
 ## Settings
 
 Compose passes these from `.env` to the broker, except those marked with \*. There the
@@ -261,6 +338,9 @@ broker uses its defaults and the Compose `postgres` service.
 | `MQTT_BROKER_MAX_QOS` | `2` | Highest QoS granted. |
 | `MQTT_BROKER_READ_BUFFER_SIZE`, `MQTT_BROKER_WRITE_BUFFER_SIZE` | `4096` | Per-client buffers, in bytes. |
 | `MQTT_BROKER_SYS_TOPIC_INTERVAL` | `10` | Seconds between `$SYS` updates. |
+| `MQTT_BROKER_REGIONAL_PREFIXES` | | Comma-separated prefixes of regional topics, each followed by a geohash. They must not overlap. Empty turns wide-area publishing off. |
+| `MQTT_BROKER_REGIONAL_MIN_PRECISION` | `6` | Geohash length of the largest area a publish may cover, 1 to 12. |
+| `MQTT_BROKER_REGIONAL_MAX_PRECISION` | `8` | Geohash length of a cell, the smallest area; at least the minimum and at most 12. |
 | `MQTT_BROKER_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 | `MQTT_BROKER_LOG_FORMAT` | `json` | `json` or `text`. |
 
@@ -276,7 +356,9 @@ Port 8081 serves, without authentication:
   `auth_attempts_total{method,result}`,
   `acl_denied_total{action}`, `disconnects_total{reason}`, `retained_expired_total`,
   `config_reloads_total{result}`, `config_version`, `jwks_refreshes_total{result}`,
-  `jwks_keys` and `jwks_age_seconds`.
+  `jwks_keys`, `jwks_age_seconds`, and for regional topics `wide_area_publishes_total`,
+  `wide_area_subscribers_added_total`, `wide_area_retained_total{result="sent"|"skipped"}` and
+  `regional_publishes_rejected_total`.
 
 Alert on `mqtt_broker_jwks_keys == 0` (no token can log in) and on
 `mqtt_broker_jwks_age_seconds` above, for example, 1800: once Keycloak rotates its keys, a
@@ -324,7 +406,9 @@ Bash or WSL. With the stack running, from the repository root:
 | `02-auth-acl.sh` | Token claims and lifetime; token login on MQTT 5, 3.1.1 and 3.1, and over TLS when it is on; logins and tokens that must be refused; publish and subscribe rules; DENY rules |
 | `04-retained.sh` | Retained delivery, MQTT 5 publish expiry and optional policy expiry, listing and deleting through the API |
 | `05-runtime.sh` | Status, clients, disconnecting a client, rule changes on live connections, the denylist, deleting a role |
-| `06-throughput.sh` | Runs [`throughput.py`](scripts/throughput.py): J2735 traffic (BSM, SPAT, MAP, TIM and more, as UPER bytes from [`scripts/j2735`](scripts/j2735)) on `v1/g32/{geohash}/{messageId}` topics at a fixed rate. Every message must arrive byte for byte, at no less than 90% of `--rate` (see `--rate-tolerance`); reports latency and broker counters. `--max-p99-ms` also sets a latency limit. Pass `--help` for its options |
+| `06-throughput.sh` | Runs [`throughput.py`](scripts/throughput.py): J2735 traffic (BSM, SPAT, MAP, TIM and more, as UPER bytes from [`scripts/j2735`](scripts/j2735)) on `v1/g32/{geohash}/{messageId}` topics at a fixed rate. Every message must arrive byte for byte, at no less than 90% of `--rate` plus `--wide-rate` (see `--rate-tolerance`); reports latency and broker counters. `--wide-rate` and `--grid` add wide-area TIMs and 3×3 grid subscribers on the broker's first regional prefix. `--max-p99-ms` also sets a latency limit. Pass `--help` for its options |
+| `07-regional.sh` | Skipped unless the broker has a regional prefix and the default precisions. Runs [`regional.py`](scripts/regional.py) with MQTT 5 and 3.1.1 clients: wide-area publishes reach 3×3 level-7 and single-cell subscribers once each, ACL rules for areas, invalid topics refused, retained wide-area messages sent once per session, persistent sessions get messages published while offline. When the broker has a TLS certificate it also checks routing over TLS |
+| `08-regional-restart.sh` | Skipped like `07-regional.sh`. Restarts the broker between two `regional.py` phases: a retained wide-area TIM survives and reaches a new 3×3 grid subscription. Other clients are disconnected for a few seconds |
 | `cleanup.sh` | Removes what the scripts created, by exact name |
 
 To include TLS, create a certificate for local use before starting the stack. The key is
@@ -340,11 +424,15 @@ chmod 644 server.key
 #   MQTT_BROKER_TLS_KEY_FILE=/certs/server.key
 ```
 
+To run the regional checks, set `MQTT_BROKER_REGIONAL_PREFIXES=region/v1` in `.env`.
+
 Settings such as `API_URL`, `ADMIN_USER` and `TLS_CA_FILE` are listed in
 [`scripts/lib.sh`](scripts/lib.sh). New scripts can log in with its `broker_login` and
 `mqtt`, or in Python with `BrokerUsers` from [`brokerapi.py`](scripts/brokerapi.py).
 
-The broker needs Go 1.26. Its dependencies are permissively licensed: Mochi MQTT (MIT),
+The broker uses Go 1.26 and the [Mochi fork](https://github.com/usdot-fhwa-stol/server/tree/v2.7.9-v2x.7)
+pinned in `go.mod`.
+Its dependencies are permissively licensed: Mochi MQTT (MIT),
 pgx (MIT), Prometheus client_golang (Apache-2.0), golang-jwt (MIT), keyfunc (Apache-2.0) and
 Pebble (BSD-3-Clause).
 The throughput check rejects duplicate publisher and sequence IDs as well as

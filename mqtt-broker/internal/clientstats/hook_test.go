@@ -53,10 +53,13 @@ func TestTrafficAndDisconnect(t *testing.T) {
 	if got.MessagesReceived != 1 || got.MessagesSent != 1 || got.MessagesDropped != 1 {
 		t.Fatalf("messages %+v", got)
 	}
-	if got.BytesReceived != 133 || got.BytesSent != 10 {
+	// The PUBLISH has a three-byte header and a 128-byte body.
+	// The subsequent PINGREQ contributes another two bytes to both totals.
+	const receivedBytes = 3 + 128 + 2
+	if got.BytesReceived != receivedBytes || got.BytesSent != 10 {
 		t.Fatalf("bytes %+v", got)
 	}
-	if rec.inPubs != 1 || rec.inBytes != got.BytesReceived || rec.outPubs != 1 || rec.outBytes != 10 {
+	if rec.inPubs != 1 || rec.inBytes != receivedBytes || rec.outPubs != 1 || rec.outBytes != 10 {
 		t.Fatalf("listener %+v", rec)
 	}
 
