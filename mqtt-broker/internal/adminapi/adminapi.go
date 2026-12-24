@@ -35,6 +35,7 @@ type Broker interface {
 	Clients(username string, limit int) ([]broker.Client, int)
 	Client(id string) (broker.Client, bool)
 	Disconnect(id string) bool
+	Rejections(username string, limit int) ([]broker.Rejection, int)
 	Retained(filter string, limit int, withPayload bool) ([]broker.RetainedMessage, int)
 	DeleteRetained(topic string) bool
 	ReloadConfig(ctx context.Context) (uint64, error)
@@ -54,6 +55,7 @@ func Handler(b Broker, token string, registry *prometheus.Registry, log *slog.Lo
 	mux.HandleFunc("DELETE /api/v1/client", a.auth(a.disconnect))
 	mux.HandleFunc("GET /api/v1/clients/{id}", a.auth(a.client))
 	mux.HandleFunc("DELETE /api/v1/clients/{id}", a.auth(a.disconnect))
+	mux.HandleFunc("GET /api/v1/rejections", a.auth(a.rejections))
 	mux.HandleFunc("GET /api/v1/retained", a.auth(a.retained))
 	mux.HandleFunc("DELETE /api/v1/retained", a.auth(a.deleteRetained))
 	mux.HandleFunc("POST /api/v1/config/reload", a.auth(a.reload))
@@ -142,6 +144,21 @@ func (a *api) disconnect(w http.ResponseWriter, r *http.Request) {
 	}
 	a.log.Info("client disconnected by administrator", "client", id)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+type rejectionList struct {
+	Rejections []broker.Rejection `json:"rejections"`
+	Total      int                `json:"total"`
+	Truncated  bool               `json:"truncated"`
+}
+
+func (a *api) rejections(w http.ResponseWriter, r *http.Request) {
+	limit, ok := parseLimit(w, r, defaultLimit, maxLimit)
+	if !ok {
+		return
+	}
+	list, total := a.b.Rejections(r.URL.Query().Get("username"), limit)
+	writeJSON(w, http.StatusOK, rejectionList{Rejections: list, Total: total, Truncated: total > len(list)})
 }
 
 type retainedList struct {

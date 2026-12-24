@@ -41,6 +41,8 @@ type TokenValidator interface {
 type Options struct {
 	AllowAnonymous bool
 	AnonymousRole  string
+	// CheckWill validates a Will at each dispatch attempt.
+	CheckWill func(*mqtt.Client, mqtt.Will) bool
 	// WideArea returns the region of a wide-area topic name (see
 	// regional.Layout.WideArea). Such topics are checked with
 	// acl.RuleSet.CanPublishWide and CanReceiveWide. Nil means no topic is wide-area.
@@ -85,6 +87,7 @@ type Session struct {
 	roles       []string
 	expiry      *time.Timer // disconnects the client at ExpiresAt; nil for anonymous clients
 	rules       atomic.Pointer[compiledRules]
+	pendingWill atomic.Pointer[mqtt.Will]
 
 	// blocked refuses everything the connection still tries, from the moment its
 	// token is revoked or expires. Once the connection has ended, a persistent
@@ -135,7 +138,7 @@ func (h *Hook) ID() string { return "v2x-auth" }
 // Provides implements mqtt.Hook.
 func (h *Hook) Provides(b byte) bool {
 	switch b {
-	case mqtt.OnConnect, mqtt.OnConnectAuthenticate, mqtt.OnAuthPacket, mqtt.OnACLCheck, mqtt.OnDisconnect, mqtt.OnClientExpired:
+	case mqtt.OnWill, mqtt.OnConnect, mqtt.OnConnectAuthenticate, mqtt.OnAuthPacket, mqtt.OnACLCheck, mqtt.OnDisconnect, mqtt.OnClientExpired:
 		return true
 	}
 	return false
@@ -287,7 +290,7 @@ func (h *Hook) OnACLCheck(cl *mqtt.Client, topicName string, write bool) bool {
 	rs := h.rules(s, snap)
 	if write {
 		if h.canPublish(rs, topicName) {
-			return true
+			return h.willAllowed(cl, s, topicName) // CheckWill counts its own rejections
 		}
 		h.metrics.ACLDenied("publish")
 		return false
@@ -445,4 +448,21 @@ func Disconnect(server *mqtt.Server, cl *mqtt.Client, reason packets.Code) {
 	} else {
 		cl.Stop(reason)
 	}
+}
+
+// OnWill precedes the write ACL check. Mochi repeats that check at delayed
+// dispatch without calling OnPublish or OnWill again. Keep the Will with
+// this connection so a later connection using the same ID cannot inherit it.
+func (h *Hook) OnWill(cl *mqtt.Client, w mqtt.Will) (mqtt.Will, error) {
+	if h.opts.CheckWill != nil {
+		if s, ok := h.Session(cl); ok {
+			s.pendingWill.Store(&w)
+		}
+	}
+	return w, nil
+}
+
+func (h *Hook) willAllowed(cl *mqtt.Client, s *Session, topic string) bool {
+	w := s.pendingWill.Load()
+	return w == nil || w.TopicName != topic || h.opts.CheckWill(cl, *w)
 }

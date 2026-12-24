@@ -8,6 +8,8 @@ which messages the broker can route.
 Set `MQTT_BROKER_J2735_MAX_AGE` to a comma-separated list of codes and age
 limits, for example `BSM=2s,SPAT=5s`. An empty setting disables the check.
 Only configured types are checked. An unknown configuration code prevents startup.
+So does a limit of 59 seconds or more for BSM, PSM or CCM, because the age computed
+from milliseconds alone is always lower.
 
 | Message codes and IDs | Generation time source | How the broker interprets it |
 | --- | --- | --- |

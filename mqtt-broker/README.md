@@ -114,6 +114,7 @@ All need a Keycloak token with `ROLE_ADMIN`.
 | `GET /metrics` | The broker's `mqtt_broker_` Prometheus samples as JSON. |
 | `GET /clients`, `GET/DELETE /clients/{clientId}` | Connected clients and persistent sessions; DELETE disconnects and discards the session. |
 | `GET/DELETE /retained-messages` | Lists retained messages (`filter`, `limit`, `includePayload`) or deletes one (`topic`). |
+| `GET /rejections` | Recent [rejected J2735 publishes](#rejecting-old-j2735-publishes), newest first (`username`, `limit`). |
 | `POST /reload` | Reloads configuration now (not normally needed). |
 
 The runtime endpoints (`/status` and below) call the broker's internal admin API,
@@ -204,6 +205,106 @@ use it until it expires. The files are reloaded when they change, without a rest
 The container runs as UID 65532, which must be able to read both files. For the key, use
 for example `chown 65532 server.key` and `chmod 400 server.key`. The broker doesn't start
 if it can't read one of them.
+
+## Rejecting old J2735 publishes
+
+Set `MQTT_BROKER_J2735_MAX_AGE` in `.env`, then run `docker compose up -d mqtt-broker`
+to recreate the container. `docker compose restart` keeps the old value. The default is
+empty. Only listed message types are checked. Use comma-separated codes and positive
+Go durations. Unknown codes, duplicate entries and invalid durations prevent startup.
+
+```dotenv
+MQTT_BROKER_J2735_MAX_AGE=BSM=2s,PSM=2s,SPAT=5s,SDSM=5s
+```
+
+These values illustrate the syntax. Choose limits for the actual update rates
+and clock accuracy. Leave MAP and TIM without a limit until you have confirmed that their
+timestamps are refreshed when an unchanged message is published again. Otherwise the
+broker rejects messages that are still valid.
+
+At publish time, the broker checks the generation time
+before retaining or forwarding a message. A message exactly at the limit passes.
+An empty retained publish still clears the topic. The freshness check runs
+only at publish time. For retained TIMs, jpo-mec-deposit sets the MQTT 5
+Message Expiry Interval to control removal after acceptance.
+
+The broker recognizes `v1/g32/{geohash path}/{messageId}`,
+`{TYPE}/unsigned/J2735/...` and `.../j2735/{TYPE}[/{packetId}]`. It reads
+binary or hex UPER MessageFrames, the embedded frame in the provider's routed
+protobuf, and the SHA-256 IEEE 1609.2 signedData profile with embedded
+unsecuredData. It does not verify signatures. The decoder reads the frame
+and fields through the clock. It does not validate the rest of the body.
+
+| Clock | Supported codes | Interpretation |
+| --- | --- | --- |
+| Milliseconds within a minute | BSM, CCM, PSM | Use the most recent matching UTC minute, allowing one second of positive skew. The computed age is always below 59 seconds, so a limit of `59s` or more prevents startup. Whole-minute replays cannot be distinguished. |
+| Minute of year | MAP, CSR, EVA, NMEA, PDM, PVD, RSA, RTCM, TIM | Use the end of the indicated minute to avoid premature rejection. Infer the current or previous UTC year, allowing five minutes of positive skew. |
+| Minute of year and/or milliseconds | ICA, SPAT, SRM, SSM | Use available precision. Without a minute, the row for milliseconds applies, so a limit of `59s` or more never rejects the message. A single SPAT intersection can refine the frame time. Multiple intersections use only the frame time. |
+| Calendar time | PDRM, TAM, SDSM, MSCM, RUCCM, RUCRM, TLSM | Apply the encoded UTC offset when present. Assume UTC otherwise. RUCCM requires a single charger. |
+
+Missing or unavailable clocks and unsupported envelopes pass through. An event's
+start time, a TIM validity period and the provider's routing time do not establish
+generation time. This check does not protect against forged timestamps.
+
+Keep the broker and sender clocks synchronized. A message dated ahead of the
+broker clock passes only within the allowance of its clock:
+
+- **Minute of year:** up to five minutes ahead passes. Beyond that, the broker
+  assigns the minute to the previous year and rejects the message as about one
+  year old.
+- **Milliseconds only:** up to one second ahead passes. Beyond that, the broker
+  assigns the mark to the previous minute, so the age is just under one minute.
+- **Calendar time:** a future date always passes.
+
+Wills are checked when issued and again before delayed dispatch. Stale or
+malformed Wills are discarded before retention or delivery and reported like rejected publishes.
+An empty retained clear remains valid. Regional Will topics are validated at CONNECT.
+
+A rejected message is not routed or retained, and existing retained messages stay
+intact. What happens to the connection depends on the MQTT version:
+
+| Client | QoS 0 | QoS 1 and 2 |
+| --- | --- | --- |
+| MQTT 5 | Message dropped without notice; connection stays open. | PUBACK or PUBREC with an error reason code; connection stays open. |
+| MQTT 3.1 and 3.1.1 | Client disconnected at once. | Normal PUBACK or PUBREC, then the client is disconnected one second later. |
+
+**Publishers that send for several devices must use MQTT 5.** MQTT 3 can't report an
+error, so the broker has to disconnect the client. On a shared connection, such as the one
+`jpo-mec-deposit` uses for many roadside units, one unit with a wrong clock would then
+interrupt all the others. Don't limit the message types such a publisher sends until it
+connects with MQTT 5: `jpo-mec-deposit` does so for a provider loaded from the API with
+version `V5`, but its `MB_MQTT_*` settings always use MQTT 3.1.1. It should publish at QoS 1 or 2 if it needs to know about rejections.
+
+MQTT 5 clients receive one of these reason codes in PUBACK or PUBREC:
+
+| Code | Cause |
+| --- | --- |
+| `0x83` | The message is older than the limit. |
+| `0x90` | The message type doesn't match the topic. |
+| `0x99` | The envelope, frame or clock is malformed. |
+
+The reason string holds the specific error, for example
+`J2735 message age 3.701s exceeds 2s limit`. Use the code, not the text, to
+identify the cause. The string is left out if it doesn't fit the client's Maximum Packet
+Size. A client that stops reading for 10 seconds while the broker acknowledges a rejected
+message is disconnected.
+
+In the second before the disconnect, an MQTT 3 client can finish the QoS 2 handshake, and
+its other messages are handled normally. It then has no reason to send the rejected message
+again after it reconnects. The broker closes the connection without sending DISCONNECT.
+
+**Alert on `mqtt_broker_j2735_publishes_rejected_total`.** It counts every rejection by
+message type and reason. A wrong broker clock or too tight a limit rejects every message of
+a type while the connections look healthy, and QoS 0 publishers aren't told.
+
+WARN logs and `GET /rejections` show the client, topic and error without the payload. They
+get at most one entry per client ID, topic and reason each minute, and at most 100 entries
+per client ID and 10,000 in total each minute. Rejections beyond that are only counted. The
+history keeps the last 200 entries.
+
+The messages that [`06-throughput.sh`](#test-a-running-stack) sends have fixed generation
+times. Before you run it, leave the message types it sends out of this setting, or
+leave the setting empty.
 
 ## Retained messages
 
@@ -330,6 +431,7 @@ broker uses its defaults and the Compose `postgres` service.
 | `MQTT_BROKER_PERSISTENCE_SYNC` | `false` | fsync every write (slower, survives power loss). |
 | `MQTT_BROKER_MAX_CLIENTS` | `0` | Most clients connected at once; 0 is unlimited. |
 | `MQTT_BROKER_MAX_PACKET_SIZE` | `1048576` | Largest packet, in bytes. |
+| `MQTT_BROKER_J2735_MAX_AGE` | empty | Optional [per-type publish age limits](#rejecting-old-j2735-publishes). |
 | `MQTT_BROKER_MAX_INFLIGHT` | `8192` | QoS 1 and 2 messages in flight per client. |
 | `MQTT_BROKER_RECEIVE_MAXIMUM` | `1024` | MQTT 5 receive maximum. |
 | `MQTT_BROKER_MAX_CLIENT_WRITES_PENDING` | `8192` | Messages queued for a slow client before new ones are dropped. |
@@ -356,9 +458,11 @@ Port 8081 serves, without authentication:
   `auth_attempts_total{method,result}`,
   `acl_denied_total{action}`, `disconnects_total{reason}`, `retained_expired_total`,
   `config_reloads_total{result}`, `config_version`, `jwks_refreshes_total{result}`,
-  `jwks_keys`, `jwks_age_seconds`, and for regional topics `wide_area_publishes_total`,
+  `jwks_keys`, `jwks_age_seconds`, for regional topics `wide_area_publishes_total`,
   `wide_area_subscribers_added_total`, `wide_area_retained_total{result="sent"|"skipped"}` and
-  `regional_publishes_rejected_total`.
+  `regional_publishes_rejected_total`, and for
+  [J2735 age limits](#rejecting-old-j2735-publishes)
+  `j2735_publishes_rejected_total{message_type,reason}`.
 
 Alert on `mqtt_broker_jwks_keys == 0` (no token can log in) and on
 `mqtt_broker_jwks_age_seconds` above, for example, 1800: once Keycloak rotates its keys, a
@@ -430,15 +534,16 @@ Settings such as `API_URL`, `ADMIN_USER` and `TLS_CA_FILE` are listed in
 [`scripts/lib.sh`](scripts/lib.sh). New scripts can log in with its `broker_login` and
 `mqtt`, or in Python with `BrokerUsers` from [`brokerapi.py`](scripts/brokerapi.py).
 
+The throughput check rejects duplicate publisher and sequence IDs as well as
+incorrect delivery totals. MQTT 5 carries the ID in user properties. MQTT 3.1.1
+uses a 12-byte benchmark header before the UPER sample, removed before byte
+comparison. Use MQTT 5 for unmodified wire payloads.
+
 The broker uses Go 1.26 and the [Mochi fork](https://github.com/usdot-fhwa-stol/server/tree/v2.7.9-v2x.7)
 pinned in `go.mod`.
 Its dependencies are permissively licensed: Mochi MQTT (MIT),
 pgx (MIT), Prometheus client_golang (Apache-2.0), golang-jwt (MIT), keyfunc (Apache-2.0) and
 Pebble (BSD-3-Clause).
-The throughput check rejects duplicate publisher and sequence IDs as well as
-incorrect delivery totals. MQTT 5 carries the ID in user properties. MQTT 3.1.1
-uses a 12-byte benchmark header before the UPER sample, removed before byte
-comparison. Use MQTT 5 for unmodified wire payloads.
 
 ### MQTT client IDs
 

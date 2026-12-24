@@ -523,3 +523,24 @@ func TestWideAreaPublishIsAuthorized(t *testing.T) {
 	}
 	b.stop(3 * time.Second)
 }
+
+// TestInvalidWillIsNotPublished checks that the age limits also cover Wills, which
+// Mochi publishes without calling the freshness hook.
+func TestInvalidWillIsNotPublished(t *testing.T) {
+	b := startBroker(t, map[string]string{"MQTT_BROKER_J2735_MAX_AGE": "BSM=2s"})
+	c := b.dial()
+	c.send(packets.Packet{ProtocolVersion: 5, Connect: packets.ConnectParams{
+		ProtocolName: []byte("MQTT"), ClientIdentifier: "alice", Clean: true,
+		PasswordFlag: true, Password: []byte(b.kc.Token("alice", "r")),
+		WillFlag: true, WillRetain: true, WillTopic: "a/j2735/BSM", WillPayload: []byte{0, 20, 8, 0},
+	}}, packets.Connect, (*packets.Packet).ConnectEncode)
+	if body := c.expect(packets.Connack); body[1] != 0 {
+		t.Fatalf("CONNACK code %#x", body[1])
+	}
+	_ = c.Close()
+	waitFor(t, "the Will to be rejected", func() bool { _, n := b.Rejections("alice", 1); return n == 1 })
+	if messages, _ := b.Retained("a/#", 10, false); len(messages) != 0 {
+		t.Errorf("the Will was published: %+v", messages)
+	}
+	b.stop(3 * time.Second)
+}

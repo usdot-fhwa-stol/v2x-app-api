@@ -34,7 +34,7 @@ func TestDefaults(t *testing.T) {
 	}
 	if s.TCPAddress != ":1883" || s.TLSEnabled() || s.Persistence != PersistenceRetained ||
 		s.MaxMessageExpiry != 0 || s.ConfigRefresh != 5*time.Minute ||
-		s.MaxPacketSize != 1<<20 || s.AllowAnonymous {
+		s.MaxPacketSize != 1<<20 || s.AllowAnonymous || len(s.J2735MaxAge) != 0 {
 		t.Errorf("unexpected defaults: %+v", s)
 	}
 }
@@ -110,6 +110,20 @@ func TestRegional(t *testing.T) {
 		if _, err = LoadFrom(env(withRequired(map[string]string{key: value}))); err == nil || !strings.Contains(err.Error(), "MQTT_BROKER_REGIONAL_") {
 			t.Errorf("%s=%s: got %v, want an error", key, value, err)
 		}
+	}
+}
+
+func TestJ2735MaxAge(t *testing.T) {
+	s, err := LoadFrom(env(withRequired(map[string]string{"MQTT_BROKER_J2735_MAX_AGE": "BSM=2s,SPAT=5s"})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.J2735MaxAge) != 2 || s.J2735MaxAge["BSM"] != 2*time.Second || s.J2735MaxAge["SPAT"] != 5*time.Second {
+		t.Errorf("unexpected age limits: %v", s.J2735MaxAge)
+	}
+	_, err = LoadFrom(env(withRequired(map[string]string{"MQTT_BROKER_J2735_MAX_AGE": "BSM=invalid"})))
+	if err == nil || !strings.Contains(err.Error(), "MQTT_BROKER_J2735_MAX_AGE") {
+		t.Errorf("expected an age limit configuration error, got %v", err)
 	}
 }
 

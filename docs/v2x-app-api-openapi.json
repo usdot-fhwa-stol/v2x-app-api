@@ -4819,6 +4819,66 @@
         ]
       }
     },
+    "/prd/v3/admin/broker/rejections": {
+      "get": {
+        "tags": [
+          "V2X-MB Runtime"
+        ],
+        "summary": "List recent client publish rejections",
+        "description": "Recent J2735 publish rejections, newest first, with at most one entry per client, topic and reason each minute",
+        "operationId": "rejections",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "description": "Only rejections for this broker user",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Most rejections to return (1-10000, default 100)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerRejectionList"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The broker answered with an error"
+          },
+          "503": {
+            "description": "The broker is unreachable, or MQTT_BROKER_ADMIN_TOKEN isn't set"
+          },
+          "504": {
+            "description": "The broker didn't answer in time"
+          },
+          "400": {
+            "description": "Invalid limit"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/prd/v3/admin/broker/client": {
       "get": {
         "tags": [
@@ -8925,6 +8985,63 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BrokerClient"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BrokerRejection": {
+        "type": "object",
+        "description": "A recent J2735 publish rejection. MQTT 5 clients stay connected; MQTT 3 clients are disconnected",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "remoteAddress": {
+            "type": "string"
+          },
+          "listener": {
+            "type": "string"
+          },
+          "protocolVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "messageType": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "rejectedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BrokerRejectionList": {
+        "type": "object",
+        "description": "Recent client publish rejections, newest first",
+        "properties": {
+          "rejections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrokerRejection"
             }
           },
           "total": {

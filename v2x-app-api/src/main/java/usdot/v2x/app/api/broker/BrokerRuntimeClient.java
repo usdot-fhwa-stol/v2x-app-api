@@ -25,6 +25,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClient;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClientList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerMetrics;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRejectionList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerReloadResult;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRetainedMessageList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerStatus;
@@ -91,6 +92,14 @@ public class BrokerRuntimeClient {
     }
 
     public BrokerClientList clients(String username, Integer limit) {
+        return get(uri("/api/v1/clients", userQuery(username, limit)), BrokerClientList.class);
+    }
+
+    public BrokerRejectionList rejections(String username, Integer limit) {
+        return get(uri("/api/v1/rejections", userQuery(username, limit)), BrokerRejectionList.class);
+    }
+
+    private static Map<String, Object> userQuery(String username, Integer limit) {
         Map<String, Object> query = new LinkedHashMap<>();
         if (username != null && !username.isEmpty()) {
             query.put("username", username);
@@ -98,7 +107,7 @@ public class BrokerRuntimeClient {
         if (limit != null) {
             query.put("limit", limit);
         }
-        return get(uri("/api/v1/clients", query), BrokerClientList.class);
+        return query;
     }
 
     public BrokerClient client(String clientId) {
