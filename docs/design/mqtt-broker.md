@@ -362,6 +362,14 @@ rather than repeating the publish for every deeper cell. Standard MQTT matching 
 not deliver a shorter-prefix publish to clients subscribed only to deeper cell topics,
 so the broker routes these itself (`internal/regional`):
 
+- **Topics.** The levels after the prefix are the geohash up to the first level that
+  isn't exactly one lowercase geohash character, and at most the configured maximum
+  precision (the length of a cell). The first level after the geohash must be at least
+  two characters long, since a single character could be read as part of the geohash.
+  The broker refuses topics that break this rule or have fewer levels than the minimum
+  precision. A wide-area topic then stands for one region: itself and the same topic at
+  every deeper geohash down to the cells. Filters and rules apply to it when they match
+  any topic in that region.
 - **Subscribers.** A hook indexes regional subscriptions that specify deeper geohash
   levels under a configured prefix, grouped by their parent geohash prefixes. On a
   wide-area publish, it adds the indexed subscriptions whose cell filter falls within
@@ -373,13 +381,23 @@ so the broker routes these itself (`internal/regional`):
   retained messages on the ancestor geohash prefix topics that cover it. A per-session
   record of the retained wide-area messages sent (topic and payload hash, cleared on
   disconnect) keeps a moving client from receiving the same message again.
-- **Authorization.** Mochi checks each delivery against the published topic, so for
-  wide-area topics the read check must verify that **at least one cell in the published
-  region is effectively authorized** for the client after applying all `DENY` rules
-  (not merely that some `ALLOW` rule intersects the region while no single `DENY` rule
-  covers the entire region). For example, if a client has both `ALLOW` and `DENY` on
-  cell A and no other permissions in region A–Z, delivery is denied. Both live and
-  retained wide-area delivery paths must enforce this check and cover it in tests.
+- **Authorization to receive.** Mochi checks each delivery against the published topic,
+  so for wide-area topics the read check must verify that **at least one cell in the
+  published region is effectively authorized** for the client after applying all `DENY`
+  rules (not merely that some `ALLOW` rule intersects the region while no single `DENY`
+  rule covers the entire region). For example, if a client has both `ALLOW` and `DENY`
+  on cell A and no other permissions in region A–Z, delivery is denied. The check
+  considers the union of `DENY` rules across all 32 possible children at each geohash
+  level. It evaluates children that no rule names only once, and refuses the message if
+  it can't decide within a fixed number of steps. A `DENY` rule that matches the
+  published topic itself, such as `<prefix>/d/n/h/1/d/p/#`, refuses the message. An
+  `ALLOW` rule that matches it counts as an `ALLOW` on every cell in the region, so
+  `DENY` rules on all the cells still refuse the message. Both live and retained
+  wide-area delivery paths must enforce this check and cover it in tests.
+- **Authorization to publish.** An `ALLOW` rule must name the published area or a larger
+  one; rules for deeper cells never add up to the area. A `DENY` rule that matches any
+  topic in the region refuses the whole publish, because the message would reach the
+  denied cells.
 
 Mochi only offered the subscriber hook for shared subscriptions and had no hook for
 retained messages on subscribe, so the broker imports the patched Mochi v2.7.9 fork at

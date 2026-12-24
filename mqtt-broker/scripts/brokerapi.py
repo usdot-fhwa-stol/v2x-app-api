@@ -86,6 +86,12 @@ class Admin:
             if "HTTP 404" not in str(e):
                 print(f"  cleanup: {e}", file=sys.stderr)
 
+    def retained_topics(self, topic_filter):
+        """Topics of the retained messages matching a filter."""
+        q = urllib.parse.urlencode({"filter": topic_filter, "limit": 10000})
+        body = self.broker("GET", f"/retained-messages?{q}") or {}
+        return [m["topic"] for m in body.get("messages", [])]
+
 
 class BrokerUsers:
     """Temporary Keycloak users that can log in to the broker."""

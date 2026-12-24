@@ -172,6 +172,20 @@ ensure_network() {
     fi
 }
 
+# need_regional: sets REGIONAL_PREFIX to the broker's first regional prefix. Fails
+# with a message when the broker isn't configured for the regional checks.
+need_regional() {
+    REGIONAL_PREFIX=$(broker_env MQTT_BROKER_REGIONAL_PREFIXES | tr -d ' ')
+    REGIONAL_PREFIX=${REGIONAL_PREFIX%%,*}
+    export REGIONAL_PREFIX # so docker run can pass it by name
+    local precisions
+    precisions=$(broker_env MQTT_BROKER_REGIONAL_MIN_PRECISION)-$(broker_env MQTT_BROKER_REGIONAL_MAX_PRECISION)
+    if [[ -z "$REGIONAL_PREFIX" ]] || [[ "$precisions" != 6-8 && "$precisions" != - ]]; then
+        echo "  The regional checks need MQTT_BROKER_REGIONAL_PREFIXES set, such as region/v1, and precisions 6 to 8"
+        return 1
+    fi
+}
+
 # client_args USER: sets CLIENT_ARGS, the docker arguments for an MQTT client that logs in
 # as USER, a name given to broker_login or login_variant; "-" is anonymous. The clients
 # read the username and token from a file in XDG_CONFIG_HOME.
@@ -231,6 +245,7 @@ python_container() {
     docker run --rm --label "mqtt-broker-test=$$" --network "$NETWORK" \
         -v "$SCRIPTS_DIR:/scripts:ro" -v "$CERTS_DIR:/certs:ro" \
         -e ADMIN_USER -e ADMIN_PASS -e KEYCLOAK_ADMIN -e KEYCLOAK_ADMIN_PASSWORD -e KEYCLOAK_REALM -e KEYCLOAK_URL \
+        -e REGIONAL_PREFIX \
         -e PIP_ROOT_USER_ACTION=ignore -e PIP_DISABLE_PIP_VERSION_CHECK=1 -e PYTHONUNBUFFERED=1 "$@"
 }
 
