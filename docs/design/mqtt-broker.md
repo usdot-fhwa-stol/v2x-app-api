@@ -2,9 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Design. Not yet implemented: `mqtt-broker/`, `mqtt-broker-ui/` and the paths referenced below don't exist on `develop`. |
 | **Component** | New `mqtt-broker/` Go service, broker admin and token endpoints in v2x-app-api, Keycloak realm clients, migration 012 and the optional `mqtt-broker-ui/`. Mochi fork in [usdot-fhwa-stol/server](https://github.com/usdot-fhwa-stol/server). |
-| **Implementation** | [#48](https://github.com/usdot-fhwa-stol/v2x-app-api/pull/48), [#49](https://github.com/usdot-fhwa-stol/v2x-app-api/pull/49) and [#54](https://github.com/usdot-fhwa-stol/v2x-app-api/pull/54)–[#62](https://github.com/usdot-fhwa-stol/v2x-app-api/pull/62), planned for ITSA. These drafts predate the Keycloak design and need rework; the Keycloak client and token exchange PR isn't open yet. |
 | **Review** | Comment inline on the PR. |
 
 ## Goal
@@ -262,6 +260,10 @@ so it can't renew by disconnecting and reconnecting. It stays on Paho 1.2.5 and:
    arrive after, and overwrite, a newer one;
 4. sends all publishes on the second connection, then closes the first with a normal
    DISCONNECT.
+
+**Use QoS 1 or 2 for retained TIM updates and clears.** QoS 0 has no broker
+acknowledgement, so the publisher cannot confirm that the broker processed the
+last update or clear before switching connections.
 
 **The two connections must use distinct MQTT client IDs**, for example by alternating the
 suffixes `-a` and `-b`. With the same ID, the broker would treat the second connection as a
@@ -552,7 +554,7 @@ Work is split into focused, independently testable PRs stacked in dependency ord
 2. **Database schema (`feature/mqtt-broker-schema`)** — Migration 012 (roles, ACL rules, retained policies, subject denylist), `init-db.sql`, triggers, SQL tests. Migration 012 is unreleased and is edited in place, so test databases that already ran it must be reset.
 3. **Config admin API (`feature/mqtt-broker-admin-api`)** — Java JPA models, repositories, admin service/controller for roles, ACL rules, retained policies and the denylist, OpenAPI.
 4. **Broker core (`feature/mqtt-broker-core`)** — Go domain packages (`topic`, `acl`, `retention/policy`, `settings`, `snapshot`, `store`, `reload`, `tlsconf`) and `kcauth` (JWKS cache and token validation).
-5. **Keycloak client and token exchange (new)** — `v2x-mb` client in `realm.json`, setup script for existing realms, `check_keycloak_realm.py`, `POST /prd/v3/broker/token`, an API JWT validator that rejects broker tokens, and the `KEYCLOAK_JWT` auth type, its migration and `tokenPath` in `GET /prd/v3/providers`.
+5. **Keycloak client and token exchange** — `v2x-mb` client in `realm.json`, setup script for existing realms, `check_keycloak_realm.py`, `POST /prd/v3/broker/token`, an API JWT validator that rejects broker tokens, and the `KEYCLOAK_JWT` auth type, its migration and `tokenPath` in `GET /prd/v3/providers`.
 6. **Broker hooks (`feature/mqtt-broker-hooks`)** — Mochi fork dependency and `auth`, `retention`, `clientstats`, and `metrics` hooks.
 7. **Broker service (`feature/mqtt-broker-service`)** — Server wiring, internal `:8081` admin API, CLI entrypoint, Dockerfile, Compose service with issuer and JWKS settings, and CI.
 8. **Runtime admin API (`feature/mqtt-broker-runtime-api`)** — Java `BrokerRuntimeClient`, runtime endpoints, Prometheus-to-JSON exposition, OpenAPI.
