@@ -40,6 +40,10 @@ func (f *fakeBroker) Disconnect(id string) bool {
 	f.disconnected = id
 	return id == "known"
 }
+func (f *fakeBroker) Rejections(username string, limit int) ([]broker.Rejection, int) {
+	f.lastLimit = limit
+	return []broker.Rejection{{ClientID: "c1", Username: username, MessageType: "BSM", Reason: "stale"}}, 2
+}
 func (f *fakeBroker) Retained(filter string, limit int, withPayload bool) ([]broker.RetainedMessage, int) {
 	f.lastFilter, f.lastLimit, f.lastWithBytes = filter, limit, withPayload
 	return []broker.RetainedMessage{{Topic: "a/b", PayloadSize: 1}}, 1
@@ -118,6 +122,24 @@ func TestClients(t *testing.T) {
 	}
 	if rec := serve(t, b, "t", http.MethodDelete, "/api/v1/clients/known", "t"); rec.Code != http.StatusNoContent || b.disconnected != "known" {
 		t.Errorf("disconnect = %d", rec.Code)
+	}
+}
+
+func TestRejections(t *testing.T) {
+	b := &fakeBroker{}
+	rec := serve(t, b, "t", http.MethodGet, "/api/v1/rejections?username=obu-1&limit=1", "t")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("rejections = %d", rec.Code)
+	}
+	var list rejectionList
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	if list.Total != 2 || !list.Truncated || len(list.Rejections) != 1 || list.Rejections[0].Username != "obu-1" || b.lastLimit != 1 {
+		t.Errorf("list = %+v", list)
+	}
+	if rec := serve(t, b, "t", http.MethodGet, "/api/v1/rejections?limit=0", "t"); rec.Code != http.StatusBadRequest {
+		t.Errorf("limit=0 = %d", rec.Code)
 	}
 }
 

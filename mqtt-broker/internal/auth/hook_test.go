@@ -567,6 +567,39 @@ func TestWideArea(t *testing.T) {
 	}
 }
 
+func TestDelayedWillIsCheckedAgain(t *testing.T) {
+	fresh := true
+	f := newFixture(t, Options{CheckWill: func(_ *mqtt.Client, w mqtt.Will) bool { return fresh && string(w.Payload) == "sample" }}, baseRows())
+	denied := &deniedCounter{}
+	f.hook.metrics = denied
+	cl := f.client("car")
+	if !f.login(cl, f.as("alice")) {
+		t.Fatal("login failed")
+	}
+	w := mqtt.Will{TopicName: "BSM/alice/x", Payload: []byte("sample"), WillDelayInterval: 5}
+	if _, err := f.hook.OnWill(cl, w); err != nil {
+		t.Fatal(err)
+	}
+	if !f.hook.OnACLCheck(cl, w.TopicName, true) {
+		t.Fatal("fresh Will denied")
+	}
+	f.hook.OnDisconnect(cl, nil, false)
+	fresh = false
+	if f.hook.OnACLCheck(cl, w.TopicName, true) {
+		t.Fatal("stale delayed Will allowed")
+	}
+	if denied.n != 0 {
+		t.Errorf("stale Will counted as %d ACL denials", denied.n)
+	}
+}
+
+type deniedCounter struct {
+	noMetrics
+	n int
+}
+
+func (c *deniedCounter) ACLDenied(string) { c.n++ }
+
 func TestSessionOwnerIsTheSubject(t *testing.T) {
 	f := newFixture(t, Options{AllowAnonymous: true}, baseRows())
 	withSubject := func(username, subject string) packets.Packet {

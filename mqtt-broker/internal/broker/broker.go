@@ -24,6 +24,7 @@ import (
 
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/auth"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/clientstats"
+	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/freshness"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/kcauth"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/metrics"
 	"github.com/usdot-fhwa-stol/v2x-app-api/mqtt-broker/internal/regional"
@@ -54,6 +55,7 @@ type Broker struct {
 	auth      *auth.Hook
 	traffic   *clientstats.Hook
 	retention *retention.Hook
+	freshness *freshness.Hook
 	config    *reload.Manager
 	keys      *kcauth.Keys
 	metrics   *metrics.Metrics
@@ -122,9 +124,13 @@ func newBroker(s *settings.Settings, db configStore, log *slog.Logger) (*Broker,
 	b.keys.OnRefresh(b.metrics.JWKSRefresh)
 	b.metrics.RegisterJWKS(b.keys.Status)
 
+	if len(s.J2735MaxAge) > 0 {
+		b.freshness = freshness.NewHook(s.J2735MaxAge, b.metrics)
+	}
 	b.auth = auth.NewHook(server, b.config.Current, kcauth.NewValidator(s.JWTIssuer, b.keys), auth.Options{
 		AllowAnonymous: s.AllowAnonymous,
 		AnonymousRole:  s.AnonymousRole,
+		CheckWill:      b.freshness.CheckWill,
 		WideArea:       s.Regional.WideArea,
 	}, b.metrics, log)
 	if err := server.AddHook(b.auth, nil); err != nil {
@@ -162,6 +168,13 @@ func newBroker(s *settings.Settings, db configStore, log *slog.Logger) (*Broker,
 		}
 		log.Info("regional wide-area publishing enabled", "prefixes", s.Regional.Prefixes,
 			"min_precision", s.Regional.MinPrecision, "max_precision", s.Regional.MaxPrecision)
+	}
+
+	if b.freshness != nil {
+		if err := server.AddHook(b.freshness, nil); err != nil {
+			return nil, fmt.Errorf("add J2735 freshness hook: %w", err)
+		}
+		log.Info("J2735 age limits enabled", "limits", s.J2735MaxAge)
 	}
 
 	b.config.OnChange(func(old, cur *snapshot.Snapshot) {
@@ -448,6 +461,16 @@ func (b *Broker) Clients(username string, limit int) ([]Client, int) {
 		out = append(out, b.describe(all[id], false))
 	}
 	return out, len(ids)
+}
+
+// Rejection describes a recent J2735 publish rejection. A rejected MQTT 5 client stays
+// connected; an MQTT 3 client is disconnected.
+type Rejection = freshness.Rejection
+
+// Rejections returns recent J2735 rejections newest-first, optionally filtered
+// by username, up to limit, and the total matching count.
+func (b *Broker) Rejections(username string, limit int) ([]Rejection, int) {
+	return b.freshness.RecentRejections(username, limit)
 }
 
 // Client returns one client with its subscriptions.

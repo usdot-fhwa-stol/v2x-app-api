@@ -79,6 +79,27 @@ public final class BrokerRuntimeDtos {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "A recent J2735 publish rejection. MQTT 5 clients stay connected; MQTT 3 clients are disconnected")
+    public record BrokerRejection(
+            String clientId,
+            String username,
+            String remoteAddress,
+            String listener,
+            int protocolVersion,
+            String topic,
+            String messageType,
+            String reason,
+            String error,
+            Instant rejectedAt) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "Recent client publish rejections, newest first")
+    public record BrokerRejectionList(List<BrokerRejection> rejections, int total, boolean truncated) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     @Schema(description = "A retained message")
     public record BrokerRetainedMessage(
             String topic,

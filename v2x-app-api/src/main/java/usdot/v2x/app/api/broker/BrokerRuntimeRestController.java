@@ -23,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClient;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerClientList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerMetrics;
+import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRejectionList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerReloadResult;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerRetainedMessageList;
 import usdot.v2x.app.api.models.dto.broker.BrokerRuntimeDtos.BrokerStatus;
@@ -101,6 +102,15 @@ public class BrokerRuntimeRestController {
         runtimeClient.disconnect(clientId);
         log.info("Broker client '{}' disconnected by {}", clientId, securityContextUtils.getCurrentUsername());
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/rejections")
+    @Operation(summary = "List recent client publish rejections", description = "Recent J2735 publish rejections, newest first, with at most one entry per client, topic and reason each minute", security = @SecurityRequirement(name = "BearerAuth"))
+    @ApiResponse(responseCode = "400", description = "Invalid limit", content = @Content)
+    public BrokerRejectionList rejections(
+            @Parameter(description = "Only rejections for this broker user") @RequestParam(name = "username", required = false) String username,
+            @Parameter(description = "Most rejections to return (1-10000, default 100)") @RequestParam(name = "limit", required = false) Integer limit) {
+        return runtimeClient.rejections(username, limit);
     }
 
     @GetMapping("/retained-messages")
