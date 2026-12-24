@@ -376,7 +376,7 @@ Mochi only offered the subscriber hook for shared subscriptions and had no hook 
 retained messages on subscribe, so the broker imports the patched Mochi v2.7.9 fork at
 [usdot-fhwa-stol/server](https://github.com/usdot-fhwa-stol/server) directly as
 `github.com/usdot-fhwa-stol/server/v2` (pinned in `mqtt-broker/go.mod` to an immutable
-release tag such as `v2.7.9-v2x.6`). Patches are kept minimal (session ownership,
+release tag). Patches are kept minimal (session ownership,
 routing/retained hooks, QoS queue cleanup, and a data race fix) and maintained by the
 `v2x-app-api` maintainers, who track upstream Mochi security releases and cherry-pick
 fixes until equivalent hooks land upstream and the fork can be dropped.
