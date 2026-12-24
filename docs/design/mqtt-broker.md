@@ -305,7 +305,8 @@ ownership uses `sub`, which, unlike a username, never changes: a client can't ta
 session that belongs to another subject.
 
 - **Publish:** allowed when an `ALLOW` filter matches the topic and no `DENY` filter
-  does.
+  does. A Will is checked at login, where its topic must also be free of wildcards, and
+  again when it is published.
 - **Subscribe:** allowed when an `ALLOW` filter covers the requested filter (every topic
   the filter matches is also matched by the rule) and no `DENY` filter covers it
   entirely. `$share/{group}/` is removed first.
@@ -508,7 +509,7 @@ are managed in Keycloak. It runs as an opt-in Docker Compose service under the
   process metrics stay on the broker scrape. Listener byte and publish totals
   (`listener_*{listener}`) and `disconnects_total{reason}` use a fixed label set.
   Per-client publish, byte and drop totals are on the client admin record, not
-  Prometheus labels.
+  Prometheus labels. They last as long as the client's session.
 - Logs: JSON (or text) via `log/slog`, with connection rejections at `info` and
   reasons such as `jwt_invalid`, `jwt_expired`, `jwt_bad_audience`, `jwt_bad_client`,
   `jwt_unknown_role`, `username_mismatch` and `subject_denied`. Metrics use the same fixed
