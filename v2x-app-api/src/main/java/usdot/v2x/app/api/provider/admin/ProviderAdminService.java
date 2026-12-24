@@ -714,7 +714,8 @@ public class ProviderAdminService {
         try {
             uri = new URI(value);
         } catch (URISyntaxException e) {
-            throw new IllegalArgumentException(field + " is not a valid URL", e);
+            // e's message quotes the URL, which may contain a password
+            throw new IllegalArgumentException(field + " is not a valid URL");
         }
         String scheme = uri.getScheme() == null ? null : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!"https".equals(scheme) && !"http".equals(scheme)) {
